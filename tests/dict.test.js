@@ -98,7 +98,7 @@ describe('词典导入 / 使用 / 加词', () => {
     expect(await fillTrackFromDict(bank2.id)).toBe(2);
     const filled = await getTrack(bank2.id);
     expect(filled.words[0].phonetic).toBe('/a/');
-    expect(filled.words[1].meaning).toBe('n 香蕉');
+    expect(filled.words[1].meaning).toBe('n. 香蕉');
   });
 
   it('手动加词进最少份，乱序轨同步追加，同词去重', async () => {

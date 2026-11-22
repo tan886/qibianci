@@ -6,7 +6,7 @@ import {
   clearKnown,
   addWordToBank,
 } from '../data/db.js';
-import { enrichWords, getDictEntry } from '../data/dict.js';
+import { enrichWords, getDictEntry, formatPos } from '../data/dict.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
 import { speak } from '../platform/speech.js';
 
@@ -308,7 +308,10 @@ export async function renderWordList(app) {
       let meaning = meaningInput.value.trim();
       if (!sentence && !meaning) {
         const entry = await getDictEntry(word);
-        if (entry?.meaning) meaning = entry.pos ? `${entry.pos} ${entry.meaning}` : entry.meaning;
+        if (entry?.meaning) {
+          const pos = formatPos(entry.pos);
+          meaning = pos ? `${pos} ${entry.meaning}` : entry.meaning;
+        }
       }
       try {
         const res = await addWordToBank(bankId, { word, meaning });

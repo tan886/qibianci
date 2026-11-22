@@ -72,7 +72,7 @@ try {
       mimeType: 'application/json',
       buffer: Buffer.from(WORDS, 'utf8'),
     });
-    await page.getByText('解析 8 条').waitFor();
+    await page.getByText('解析 8 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
     await page.click('[data-action="main"]');

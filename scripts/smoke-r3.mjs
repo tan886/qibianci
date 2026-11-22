@@ -82,7 +82,7 @@ try {
       mimeType: 'application/json',
       buffer: Buffer.from(WORDS, 'utf8'),
     });
-    await page.getByText('解析 5 条').waitFor();
+    await page.getByText('解析 5 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
     await page.click('[data-action="main"]');
@@ -149,7 +149,7 @@ try {
     await page.fill('#bank-name', 'R3加词');
     await page.fill('#import-text', 'dragon');
     await page.click('[data-action="parse"]');
-    await page.getByText('解析 1 条').waitFor();
+    await page.getByText('解析 1 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
     await page.click('[data-action="main"]');

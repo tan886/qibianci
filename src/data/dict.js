@@ -20,6 +20,17 @@ function keyOf(word) {
   return String(word || '').trim().toLowerCase();
 }
 
+export function formatPos(pos) {
+  const value = String(pos || '').trim();
+  if (!value) return '';
+  return /^[A-Za-z]+$/.test(value) ? `${value}.` : value;
+}
+
+function meaningWithPos(entry) {
+  const pos = formatPos(entry?.pos);
+  return pos ? `${pos} ${entry.meaning}` : entry.meaning;
+}
+
 function get(store, key) {
   return openDB().then((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(store, 'readonly');
@@ -80,7 +91,7 @@ export function applyDictEntry(word, entry) {
   const out = { ...word };
   if (!out.phonetic && entry.phonetic) out.phonetic = entry.phonetic;
   if (!out.meaning && entry.meaning) {
-    out.meaning = entry.pos ? `${entry.pos} ${entry.meaning}` : entry.meaning;
+    out.meaning = meaningWithPos(entry);
   }
   return out;
 }
@@ -108,7 +119,7 @@ export async function enrichItems(items) {
     const out = { ...item };
     if (!out.phonetic && entry.phonetic) out.phonetic = entry.phonetic;
     if (!out.meaning && entry.meaning) {
-      out.meaning = entry.pos ? `${entry.pos} ${entry.meaning}` : entry.meaning;
+      out.meaning = meaningWithPos(entry);
     }
     return out;
   });
@@ -179,7 +190,7 @@ export async function fillTrackFromDict(trackId) {
     const patch = {};
     if (!word.phonetic && entry.phonetic) patch.phonetic = entry.phonetic;
     if (!word.meaning && entry.meaning) {
-      patch.meaning = entry.pos ? `${entry.pos} ${entry.meaning}` : entry.meaning;
+      patch.meaning = meaningWithPos(entry);
     }
     if (patch.phonetic || patch.meaning) patches[word.id] = patch;
   }

@@ -90,7 +90,7 @@ try {
       mimeType: 'application/json',
       buffer: Buffer.from(WORDS, 'utf8'),
     });
-    await page.getByText('解析 4 条').waitFor();
+    await page.getByText('解析 4 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
   });

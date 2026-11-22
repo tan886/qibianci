@@ -7,7 +7,7 @@ import { splitIntoParts } from '../core/split.js';
 import { makeId } from '../core/ids.js';
 
 const DB_NAME = 'qibianci';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -45,6 +45,10 @@ export function openDB() {
       }
       if (!db.objectStoreNames.contains('kv')) {
         db.createObjectStore('kv', { keyPath: 'key' });
+      }
+      // v2：语音缓存。升级只新增 store，绝不删除已有数据。
+      if (!db.objectStoreNames.contains('tts')) {
+        db.createObjectStore('tts', { keyPath: 'key' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -688,8 +692,8 @@ export async function deleteBank(bankId) {
 
 /* ---------------- 备份 ---------------- */
 
-/** 导出全部词库、轨道、进度、设置、打卡等；不含学习草稿 */
-export async function exportAll() {
+/** 导出全部词库、轨道、进度、设置、打卡等；不含学习草稿与语音缓存 */
+export async function exportAll({ includeKeys = false } = {}) {
   await flushAll();
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -699,11 +703,18 @@ export async function exportAll() {
     const kvReq = tx.objectStore('kv').getAll();
     tx.oncomplete = () => resolve({
       version: 1,
+      backupVersion: 2,
       app: 'qibianci',
       exportedAt: now(),
       banks: banksReq.result || [],
       tracks: tracksReq.result || [],
-      kv: (kvReq.result || []).filter((row) => !String(row?.key || '').startsWith('studyDraft:')),
+      kv: (kvReq.result || []).filter((row) => {
+        const key = String(row?.key || '');
+        if (key.startsWith('studyDraft:')) return false;
+        if (key === 'baiduToken') return false;
+        if (!includeKeys && key === 'baiduKeys') return false;
+        return true;
+      }),
     });
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('导出被中止'));

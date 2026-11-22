@@ -2,9 +2,14 @@ import { listBanks, getTrack, shuffleTrackId } from '../data/db.js';
 import { getSettings, saveSettings } from '../data/settings.js';
 import { setTimeOffset, formatOffset } from '../core/clock.js';
 import { MINUTE, HOUR, DAY } from '../core/constants.js';
-import { esc, toast, confirmDialog } from './dom.js';
+import { esc, toast, confirmDialog, openSheet } from './dom.js';
 import { syncReminder } from '../platform/notifications.js';
-import { exportBackup, restoreBackupFromText } from '../platform/backup.js';
+import { exportBackup, restoreBackupFromFile, estimateBackupSize } from '../platform/backup.js';
+import { ttsSettingsHtml, wireTtsSettings } from './ttsSettings.js';
+
+function formatMb(bytes) {
+  return (Number(bytes || 0) / 1024 / 1024).toFixed(1);
+}
 
 export function applyTheme(theme) {
   document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
@@ -28,6 +33,7 @@ export async function renderSettings(app) {
   const banks = await listBanks();
   const bank = banks.find((b) => b.id === bankId) || null;
   const rndTrack = bank ? await getTrack(shuffleTrackId(bank.id)) : null;
+  const ttsHtml = await ttsSettingsHtml(settings);
 
   const offsetChips = rndTrack
     ? rndTrack.words.slice(0, 10).map((w, i) => `
@@ -70,6 +76,8 @@ export async function renderSettings(app) {
         <div class="muted settings-note">通知由 Android 本地通知发送，浏览器预览不会定时提醒。</div>
       </div>
 
+      ${ttsHtml}
+
       <div class="settings-group">
         <div class="settings-title">我的数据</div>
         <div class="card settings-card">
@@ -79,7 +87,7 @@ export async function renderSettings(app) {
         <div class="muted settings-note">数据只存在本机，卸载或清数据会丢失，请定期导出备份。</div>
       </div>
 
-      <input type="file" id="backup-file" accept=".json,application/json" hidden />
+      <input type="file" id="backup-file" accept=".json,.zip,application/json,application/zip" hidden />
 
       <details class="card dev-card">
         <summary>开发选项</summary>
@@ -103,6 +111,7 @@ export async function renderSettings(app) {
   `;
 
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
+  await wireTtsSettings(app);
 
   app.root.querySelectorAll('[data-offset]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -154,13 +163,8 @@ export async function renderSettings(app) {
     toast(enabled ? '已开启复习提醒（每天 20:00）' : '已关闭复习提醒');
   });
 
-  app.root.querySelector('[data-export]').addEventListener('click', async () => {
-    try {
-      const res = await exportBackup();
-      toast(res.native ? '备份已生成，请保存分享文件' : '备份已下载');
-    } catch (err) {
-      toast(err.message || '导出失败');
-    }
+  app.root.querySelector('[data-export]').addEventListener('click', () => {
+    openExportSheet(app);
   });
 
   const fileInput = app.root.querySelector('#backup-file');
@@ -168,25 +172,106 @@ export async function renderSettings(app) {
   fileInput.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
     e.target.value = '';
     const ok = await confirmDialog({
       title: '导入备份？',
-      message: '导入会用备份里的词库、进度和设置覆盖当前全部数据，且不可撤销。',
+      message: '导入会用备份里的词库、进度和设置覆盖当前全部数据，且不可撤销。zip 备份里的发音缓存会按缓存键合并，已存在的跳过。',
       confirmText: '覆盖导入',
       danger: true,
     });
     if (!ok) return;
     try {
-      await restoreBackupFromText(text);
+      let lastShown = 0;
+      const res = await restoreBackupFromFile(file, {
+        onProgress: ({ done, total }) => {
+          if (done - lastShown >= 50 || done === total) {
+            lastShown = done;
+            toast(`音频 ${done} / ${total}`);
+          }
+        },
+      });
       const next = await getSettings();
       setTimeOffset(next.timeOffsetMs || 0);
       applyTheme(next.theme);
       if (next.reminder) syncReminder(true).catch(() => {});
-      toast('备份已导入');
+      if (res.kind === 'zip') {
+        toast(`备份已导入 · 音频新增 ${res.audio.imported} / 跳过 ${res.audio.skipped}`);
+      } else {
+        toast('备份已导入');
+      }
       app.navigate('home');
     } catch (err) {
       toast(err.message || '导入失败');
+    }
+  });
+}
+
+function openExportSheet(app) {
+  const body = document.createElement('div');
+  body.innerHTML = `
+    <label class="check-row">
+      <input type="checkbox" data-include-tts checked />
+      <span><b>包含发音缓存</b><small>默认开；换手机后不用重新消耗百度额度</small></span>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" data-include-keys />
+      <span><b>包含语音密钥</b><small>默认关；打开后密钥会明文保存在备份里</small></span>
+    </label>
+    <div class="key-warn" data-key-warn hidden>密钥会以明文保存在备份里，不要把备份发给别人。</div>
+    <div class="tts-size-line" data-size>正在计算备份大小…</div>
+    <div class="key-warn" data-large hidden>文件较大，分享可能较慢，但可以继续。</div>
+  `;
+  const sheet = openSheet({
+    title: '导出备份',
+    subtitle: '选择要包含的内容',
+    body,
+    footer: `
+      <button class="btn-ghost" type="button" data-cancel>取消</button>
+      <button class="btn-primary" type="button" data-ok>导出</button>
+    `,
+  });
+
+  const ttsBox = body.querySelector('[data-include-tts]');
+  const keyBox = body.querySelector('[data-include-keys]');
+  const warn = body.querySelector('[data-key-warn]');
+  const large = body.querySelector('[data-large]');
+  const sizeEl = body.querySelector('[data-size]');
+  let bytes = 0;
+
+  const refresh = async () => {
+    warn.hidden = !keyBox.checked;
+    sizeEl.textContent = '正在计算备份大小…';
+    try {
+      bytes = await estimateBackupSize({ includeTts: ttsBox.checked });
+      sizeEl.textContent = `预计文件大小：${formatMb(bytes)} MB${ttsBox.checked ? '（zip，含音频）' : '（纯 JSON）'}`;
+      large.hidden = !(ttsBox.checked && bytes > 150 * 1024 * 1024);
+    } catch (err) {
+      sizeEl.textContent = '无法计算大小，仍可继续导出';
+    }
+  };
+  ttsBox.addEventListener('change', refresh);
+  keyBox.addEventListener('change', refresh);
+  refresh();
+
+  sheet.footer.querySelector('[data-cancel]').addEventListener('click', () => sheet.close());
+  sheet.footer.querySelector('[data-ok]').addEventListener('click', async () => {
+    const includeTts = ttsBox.checked;
+    const includeKeys = keyBox.checked;
+    sheet.close();
+    toast('正在生成备份…');
+    try {
+      const res = await exportBackup({
+        includeTts,
+        includeKeys,
+        onProgress: ({ phase, done, total }) => {
+          if (phase === 'pack' && (done % 50 === 0 || done === total)) {
+            toast(`正在打包音频 ${done} / ${total}`);
+          }
+        },
+      });
+      toast(res.native ? `备份已生成：${res.fileName}` : `备份已下载：${res.fileName}`);
+    } catch (err) {
+      toast(err.message || '导出失败');
     }
   });
 }

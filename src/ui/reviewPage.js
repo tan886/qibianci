@@ -18,6 +18,7 @@ import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
+import { prefetchTts } from '../platform/baiduTts.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -219,6 +220,7 @@ function runSession({
       return;
     }
     card.setWord(word, progressOf(word), { expanded: false });
+    prefetchTts(session.queue.slice(session.index + 1, session.index + 4).map((w) => w.word)).catch(() => {});
     session.cardShownAt = now();
     updateInfo();
   }

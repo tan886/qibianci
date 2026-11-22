@@ -10,6 +10,11 @@ export const DEFAULT_SETTINGS = {
   reminder: false,
   reminderTime: '20:00',
   timeOffsetMs: 0,
+  ttsPer: 0,
+  ttsSpd: 5,
+  ttsPit: 5,
+  ttsVol: 5,
+  ttsCustomPer: false,
 };
 
 export async function getSettings() {

@@ -1,13 +1,7 @@
-let synth = null;
+import { speakText } from './baiduTts.js';
+import { toast } from '../ui/dom.js';
 
-function getSynth() {
-  if (synth) return synth;
-  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-  synth = window.speechSynthesis;
-  return synth;
-}
-
-/** 发音前清洗词形：去掉括号注释，只留字母数字、空格、撇号、连字符 */
+/** 清洗词形：去掉括号注释，只留字母数字、空格、撇号、连字符 */
 export function cleanSpeechText(word) {
   return String(word || '')
     .replace(/\([^)]*\)/g, ' ')
@@ -16,20 +10,19 @@ export function cleanSpeechText(word) {
     .trim();
 }
 
-export function speak(word) {
-  const text = cleanSpeechText(word);
-  if (!text) return false;
-  const engine = getSynth();
-  if (!engine) return false;
-  try {
-    engine.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.9;
-    engine.speak(utterance);
-    return true;
-  } catch (err) {
-    console.warn('发音失败', err);
-    return false;
-  }
+/**
+ * 兼容旧调用：同步返回是否提交了朗读任务。
+ * 先查本地缓存 → 百度合成 → 系统 TTS；失败时内部 toast。
+ */
+export function speak(text, params = null) {
+  const value = String(text || '').trim();
+  if (!value) return false;
+  speakText(value, { params })
+    .then((res) => {
+      if (!res?.ok) toast(res?.message || '发音失败');
+    })
+    .catch((err) => toast(err?.message || '发音失败'));
+  return true;
 }
+
+export { speakText };

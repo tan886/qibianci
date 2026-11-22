@@ -21,6 +21,7 @@ import { createCard } from './card.js';
 import { esc, toast, formatClock } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
+import { prefetchTts } from '../platform/baiduTts.js';
 import { syncReminder } from '../platform/notifications.js';
 
 function simplePage(app, title, sub, actionText = '返回首页') {
@@ -194,6 +195,7 @@ export async function renderStudy(app) {
       return;
     }
     card.setWord(word, progressOf(word), { expanded: false });
+    prefetchTts(session.queue.slice(session.cursor + 1, session.cursor + 4).map((w) => w.word)).catch(() => {});
     updateStudyInfo();
   }
 
@@ -209,6 +211,10 @@ export async function renderStudy(app) {
       return;
     }
     card.setWord(word, progressOf(word), { expanded: false });
+    const nextIds = session.reviewIds.slice(session.reviewIndex + 1, session.reviewIndex + 4);
+    prefetchTts(nextIds
+      .map((id) => track.words.find((w) => w.id === id)?.word)
+      .filter(Boolean)).catch(() => {});
     updateStudyInfo();
   }
 

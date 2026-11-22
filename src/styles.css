@@ -2308,3 +2308,130 @@ html[data-theme="light"] .cz-example {
 .sort-note {
   line-height: 1.6;
 }
+
+/* ---------- 学习趋势 ---------- */
+
+.trend-card {
+  margin-top: 12px;
+  padding: 16px;
+}
+
+.trend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trend-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.trend-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.trend-tabs button {
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--hint);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.trend-tabs button.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.trend-legend {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 10px;
+  color: var(--hint);
+}
+
+.trend-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+
+.trend-dot.new {
+  background: var(--primary);
+}
+
+.trend-dot.review {
+  background: var(--amber);
+}
+
+.trend-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 112px;
+  margin-top: 10px;
+  padding-bottom: 18px;
+}
+
+.trend-col {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.trend-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 90px;
+}
+
+.trend-bar {
+  width: 5px;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #8b93f8, #6e76e0);
+}
+
+.trend-bar.review {
+  background: linear-gradient(180deg, #fbbf6a, #d97706);
+}
+
+.trend-chart.dense .trend-bar {
+  width: 3px;
+}
+
+.trend-label {
+  position: absolute;
+  bottom: -16px;
+  font-size: 8px;
+  color: var(--hint);
+  white-space: nowrap;
+}
+
+.trend-empty {
+  padding: 26px 0 18px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--hint);
+  line-height: 1.8;
+}
+
+.settings-note {
+  margin: 8px 4px 0;
+  line-height: 1.6;
+}
+
+.settings-card .action-row:last-child {
+  border-bottom: 0;
+}

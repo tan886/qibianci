@@ -12,19 +12,15 @@ import {
   saveProgressEntry,
   setKnown,
 } from '../data/db.js';
-import { getSettings } from '../data/settings.js';
+import { getSettings, saveSettings } from '../data/settings.js';
+import { getStreakInfo, maybeCheckin } from '../data/activity.js';
 import { now } from '../core/clock.js';
-import { STUDY, MINUTE, HOUR, DAY } from '../core/constants.js';
+import { STUDY, MINUTE, HOUR } from '../core/constants.js';
 import { createCard } from './card.js';
 import { esc, toast, formatClock } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-
-function startOfDay(ts) {
-  const d = new Date(ts);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
+import { syncReminder } from '../platform/notifications.js';
 
 function simplePage(app, title, sub, actionText = '返回首页') {
   app.root.innerHTML = `
@@ -350,10 +346,9 @@ export async function renderStudy(app) {
 
     const partWords = track.words.filter((w) => Number(w.part) === session.part);
     const n = partWords.length;
-    const todayStart = startOfDay(ts);
-    const todayNew = Object.values(track.progress)
-      .filter((p) => p && p.firstStudyAt >= todayStart && p.firstStudyAt < todayStart + DAY)
-      .length;
+    await maybeCheckin(ts);
+    const streakInfo = await getStreakInfo(ts);
+    const todayNew = streakInfo.todayWords;
 
     app.root.innerHTML = `
       <div class="page finish-page">
@@ -365,11 +360,18 @@ export async function renderStudy(app) {
           <span class="finish-pill"><b>${formatClock(ts + 12 * HOUR)}</b> 12小时后（第4遍）· ${n}词</span>
         </div>
         <button class="finish-link" type="button" data-reminder>开启复习提醒（每天 20:00）</button>
-        <div class="finish-today">今日已学 <b>${todayNew}</b> 个单词</div>
+        <div class="finish-today">${streakInfo.streakDays > 0 ? `🔥 连续打卡 ${streakInfo.streakDays} 天 · ` : ''}今日已学 <b>${todayNew}</b> 个单词</div>
         <button class="primary-btn wide" type="button" data-home>返回首页</button>
       </div>
     `;
-    app.root.querySelector('[data-reminder]').addEventListener('click', () => toast('复习提醒将在阶段 6 开放'));
+    app.root.querySelector('[data-reminder]').addEventListener('click', async (e) => {
+      await saveSettings({ reminder: true });
+      const res = await syncReminder(true);
+      if (!res.native) toast('复习提醒已保存，APK 内每天 20:00 生效');
+      else if (res.ok) toast('已开启复习提醒（每天 20:00）');
+      else toast('通知权限未开启，请到系统设置里允许');
+      e.currentTarget.textContent = '复习提醒已开启（每天 20:00）';
+    });
     app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
     app.setCleanup(null);
   }

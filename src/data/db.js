@@ -24,6 +24,13 @@ function clearFlushTimer(trackId) {
   }
 }
 
+function resetCaches() {
+  for (const timer of flushTimers.values()) clearTimeout(timer);
+  flushTimers.clear();
+  dirtyTracks.clear();
+  trackCache.clear();
+}
+
 export function openDB() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
@@ -54,10 +61,7 @@ export async function closeDB() {
 }
 
 export async function deleteDB() {
-  for (const timer of flushTimers.values()) clearTimeout(timer);
-  flushTimers.clear();
-  dirtyTracks.clear();
-  trackCache.clear();
+  resetCaches();
   await closeDB();
   await new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(DB_NAME);
@@ -680,6 +684,76 @@ export async function deleteBank(bankId) {
   await dropTrack(baseId);
   await dropTrack(shuffleTrackId(baseId));
   await remove('banks', baseId);
+}
+
+/* ---------------- 备份 ---------------- */
+
+/** 导出全部词库、轨道、进度、设置、打卡等；不含学习草稿 */
+export async function exportAll() {
+  await flushAll();
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['banks', 'tracks', 'kv'], 'readonly');
+    const banksReq = tx.objectStore('banks').getAll();
+    const tracksReq = tx.objectStore('tracks').getAll();
+    const kvReq = tx.objectStore('kv').getAll();
+    tx.oncomplete = () => resolve({
+      version: 1,
+      app: 'qibianci',
+      exportedAt: now(),
+      banks: banksReq.result || [],
+      tracks: tracksReq.result || [],
+      kv: (kvReq.result || []).filter((row) => !String(row?.key || '').startsWith('studyDraft:')),
+    });
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('导出被中止'));
+  });
+}
+
+/**
+ * 导入备份：整库替换（调用方必须先让用户确认）。
+ * 只做字段兜底，不校验/迁移业务算法；缺失的可选字段由读取方默认处理。
+ */
+export async function importAll(data) {
+  if (!data || !Array.isArray(data.banks) || !Array.isArray(data.tracks) || !Array.isArray(data.kv)) {
+    throw new Error('备份文件格式不正确');
+  }
+  const banks = data.banks
+    .filter((b) => b && b.id)
+    .map((b) => ({ ...b, trackMode: b.trackMode === 'rnd' ? 'rnd' : 'seq' }));
+  const tracks = data.tracks
+    .filter((t) => t && t.trackId)
+    .map((t) => ({
+      ...t,
+      plan: t.plan || null,
+      words: Array.isArray(t.words)
+        ? t.words.map((w) => ({ ...w, part: Number(w.part) || 0 }))
+        : [],
+      progress: t.progress && typeof t.progress === 'object' ? t.progress : {},
+    }));
+  if (!banks.length) throw new Error('备份里没有词库');
+
+  const db = await openDB();
+  resetCaches();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(['banks', 'tracks', 'kv'], 'readwrite');
+    const bankStore = tx.objectStore('banks');
+    const trackStore = tx.objectStore('tracks');
+    const kvStore = tx.objectStore('kv');
+    bankStore.clear();
+    trackStore.clear();
+    kvStore.clear();
+    for (const bank of banks) bankStore.put(bank);
+    for (const track of tracks) trackStore.put(track);
+    for (const row of data.kv) {
+      if (row && row.key) kvStore.put(row);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('导入被中止'));
+  });
+  resetCaches();
+  return { banks: banks.length, tracks: tracks.length };
 }
 
 /* ---------------- kv（设置 / 打卡等，阶段 6 使用） ---------------- */

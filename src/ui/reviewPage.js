@@ -11,24 +11,11 @@ import { getSettings } from '../data/settings.js';
 import { now } from '../core/clock.js';
 import { calcUpcomingReviews, findEarlyStage, getRoundLabel } from '../core/scheduler.js';
 import { applyReviewRating, applyFreeReviewRating } from '../core/review.js';
-import { DAY } from '../core/constants.js';
+import { getStreakInfo, maybeCheckin } from '../data/activity.js';
 import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-
-function startOfDay(ts) {
-  const d = new Date(ts);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-function todayNewCount(track, ts) {
-  const start = startOfDay(ts);
-  return Object.values(track.progress || {})
-    .filter((p) => p && p.firstStudyAt >= start && p.firstStudyAt < start + DAY)
-    .length;
-}
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -406,18 +393,21 @@ export async function renderReviewPage(app) {
       onFinish: async () => {
         await appendMarkedReviewLog(track.trackId, log);
         const remaining = track.words.filter((w) => track.progress[w.id]?.marked);
-        const ts2 = now();
+        const t = now();
+        await maybeCheckin(t);
+        const streakInfo = await getStreakInfo(t);
         app.root.innerHTML = `
           <div class="page finish-page review-done">
             <div class="done-icon">🎉</div>
             <h1 class="finish-title">难词本复习完成</h1>
-            <div class="done-streak">共 ${stats.total} 词 · 认识 ${stats.known} · 不认识 ${stats.unknown}</div>
+            <div class="done-streak">${streakInfo.streakDays > 0 ? `🔥 连续打卡 ${streakInfo.streakDays} 天` : '开始你的打卡之旅'}</div>
+            <div class="muted" style="margin-top:6px">共 ${stats.total} 词 · 认识 ${stats.known} · 不认识 ${stats.unknown}</div>
             <div class="marked-summary">
               <div><b>${stats.total}</b><span>总数</span></div>
               <div><b>${stats.known}</b><span>认识</span></div>
               <div><b>${stats.unknown}</b><span>不认识</span></div>
             </div>
-            <div class="done-stat">今日已学 <b>${todayNewCount(track, ts2)}</b> 个单词</div>
+            <div class="done-stat">今日已学 <b>${streakInfo.todayWords}</b> 个单词</div>
             <button class="primary-btn wide" type="button" data-home>返回首页</button>
           </div>
         `;
@@ -472,13 +462,15 @@ export async function renderReviewPage(app) {
       },
       onFinish: async () => {
         const t = now();
+        await maybeCheckin(t);
+        const info = await getStreakInfo(t);
         const partWords = track.words.filter((w) => Number(w.part) === part);
         const hardCount = partWords.filter((w) => track.progress[w.id]?.marked).length;
         completionPage(app, {
           title: '本份已再巩固一遍',
-          todayNew: todayNewCount(track, t),
+          todayNew: info.todayWords,
           hardCount,
-          streakText: '开始你的打卡之旅',
+          streakText: info.streakDays > 0 ? `🔥 连续打卡 ${info.streakDays} 天` : '开始你的打卡之旅',
         });
       },
     });
@@ -550,12 +542,14 @@ export async function renderReviewPage(app) {
     },
     onFinish: async () => {
       const t = now();
+      await maybeCheckin(t);
+      const info = await getStreakInfo(t);
       const hardCount = partWords.filter((w) => track.progress[w.id]?.marked).length;
       completionPage(app, {
         title: '今日打卡成功！',
-        todayNew: todayNewCount(track, t),
+        todayNew: info.todayWords,
         hardCount,
-        streakText: '开始你的打卡之旅',
+        streakText: info.streakDays > 0 ? `🔥 连续打卡 ${info.streakDays} 天` : '开始你的打卡之旅',
       });
     },
   });

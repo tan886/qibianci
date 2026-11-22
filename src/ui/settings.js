@@ -2,7 +2,9 @@ import { listBanks, getTrack, shuffleTrackId } from '../data/db.js';
 import { getSettings, saveSettings } from '../data/settings.js';
 import { setTimeOffset, formatOffset } from '../core/clock.js';
 import { MINUTE, HOUR, DAY } from '../core/constants.js';
-import { esc, toast } from './dom.js';
+import { esc, toast, confirmDialog } from './dom.js';
+import { syncReminder } from '../platform/notifications.js';
+import { exportBackup, restoreBackupFromText } from '../platform/backup.js';
 
 export function applyTheme(theme) {
   document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
@@ -60,6 +62,25 @@ export async function renderSettings(app) {
         </div>
       </div>
 
+      <div class="settings-group">
+        <div class="settings-title">提醒</div>
+        <div class="card settings-card">
+          ${switchRow('reminder', '复习提醒', '每天 20:00 本地通知，需系统通知权限', settings.reminder)}
+        </div>
+        <div class="muted settings-note">通知由 Android 本地通知发送，浏览器预览不会定时提醒。</div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">我的数据</div>
+        <div class="card settings-card">
+          <button class="action-row" type="button" data-export><span>导出备份</span><span class="chev">›</span></button>
+          <button class="action-row" type="button" data-import><span>导入备份</span><span class="chev">›</span></button>
+        </div>
+        <div class="muted settings-note">数据只存在本机，卸载或清数据会丢失，请定期导出备份。</div>
+      </div>
+
+      <input type="file" id="backup-file" accept=".json,application/json" hidden />
+
       <details class="card dev-card">
         <summary>开发选项</summary>
         <div class="dev-body">
@@ -114,5 +135,58 @@ export async function renderSettings(app) {
     e.target.value = n;
     await saveSettings({ dailyGoal: n });
     toast(`每日目标：${n} 词`);
+  });
+
+  app.root.querySelector('[data-setting="reminder"]').addEventListener('change', async (e) => {
+    const enabled = e.target.checked;
+    await saveSettings({ reminder: enabled });
+    const res = await syncReminder(enabled);
+    if (!res.native) {
+      toast(enabled ? '已保存，APK 内会在每天 20:00 提醒' : '已关闭复习提醒');
+      return;
+    }
+    if (enabled && !res.ok) {
+      e.target.checked = false;
+      await saveSettings({ reminder: false });
+      toast('通知权限未开启，请到系统设置里允许');
+      return;
+    }
+    toast(enabled ? '已开启复习提醒（每天 20:00）' : '已关闭复习提醒');
+  });
+
+  app.root.querySelector('[data-export]').addEventListener('click', async () => {
+    try {
+      const res = await exportBackup();
+      toast(res.native ? '备份已生成，请保存分享文件' : '备份已下载');
+    } catch (err) {
+      toast(err.message || '导出失败');
+    }
+  });
+
+  const fileInput = app.root.querySelector('#backup-file');
+  app.root.querySelector('[data-import]').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    e.target.value = '';
+    const ok = await confirmDialog({
+      title: '导入备份？',
+      message: '导入会用备份里的词库、进度和设置覆盖当前全部数据，且不可撤销。',
+      confirmText: '覆盖导入',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await restoreBackupFromText(text);
+      const next = await getSettings();
+      setTimeOffset(next.timeOffsetMs || 0);
+      applyTheme(next.theme);
+      if (next.reminder) syncReminder(true).catch(() => {});
+      toast('备份已导入');
+      app.navigate('home');
+    } catch (err) {
+      toast(err.message || '导入失败');
+    }
   });
 }

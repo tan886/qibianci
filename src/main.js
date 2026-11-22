@@ -11,6 +11,7 @@ import { renderStudy } from './ui/study.js';
 import { renderWordList } from './ui/wordlist.js';
 import { renderQuickBrush } from './ui/quickbrush.js';
 import { renderHardCreated } from './ui/hardCreated.js';
+import { syncReminder } from './platform/notifications.js';
 
 const root = document.querySelector('#app');
 
@@ -98,6 +99,7 @@ async function boot() {
   const settings = await getSettings();
   setTimeOffset(settings.timeOffsetMs || 0);
   applyTheme(settings.theme);
+  if (settings.reminder) syncReminder(true).catch(() => {});
 
   window.addEventListener('hashchange', () => scheduleRender());
   if (!location.hash) history.replaceState(null, '', '#/home');

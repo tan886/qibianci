@@ -1,4 +1,5 @@
 import { getBank, getCurrentTrackId, getTrack, saveProgressEntry } from '../data/db.js';
+import { enrichWords } from '../data/dict.js';
 import { now } from '../core/clock.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
@@ -32,6 +33,8 @@ export async function renderQuickBrush(app) {
   }
 
   const progress = track.progress || {};
+  const displayMap = await enrichWords(track.words);
+  const displayOf = (word) => (word ? (displayMap.get(word.id) || word) : word);
   const state = {
     range: 'all',
     queue: [],
@@ -89,7 +92,8 @@ export async function renderQuickBrush(app) {
   const zoneEl = app.root.querySelector('[data-zone]');
 
   function renderZone(word) {
-    if (!word) {
+    const display = displayOf(word);
+    if (!display) {
       zoneEl.innerHTML = '';
       return;
     }
@@ -99,7 +103,7 @@ export async function renderQuickBrush(app) {
     }
     zoneEl.innerHTML = `
       <div class="cz-meaning-card qb-meaning" data-collapse>
-        <div class="cz-meaning">${esc(word.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
+        <div class="cz-meaning">${esc(display.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
       </div>
     `;
   }
@@ -147,7 +151,7 @@ export async function renderQuickBrush(app) {
       return;
     }
     wordBtn.disabled = false;
-    wordBtn.textContent = word.word;
+    wordBtn.textContent = displayOf(word).word;
     state.showMeaning = false;
     renderZone(word);
     countEl.textContent = `第 ${state.index + 1} / ${state.queue.length} 个`;

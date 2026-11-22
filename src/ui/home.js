@@ -15,6 +15,7 @@ import { now, getTimeOffset, formatOffset } from '../core/clock.js';
 import { hasTrendData } from '../core/trend.js';
 import { weekdayShort, monthDay, dateKey } from '../core/dates.js';
 import { getTrend } from '../data/activity.js';
+import { fillTrackFromDict } from '../data/dict.js';
 import { esc, toast, openSheet, confirmDialog, formatRemaining } from './dom.js';
 import { openSplitDialog } from './splitDialog.js';
 
@@ -496,6 +497,7 @@ async function openPlanSheet(data) {
     ${data.hasProgress
       ? '<div class="note-line">已有学习进度，重新分份将在后续版本提供。</div>'
       : '<button class="action-row" type="button" data-action="resplit"><span>重新分份</span><span class="chev">›</span></button>'}
+    <button class="action-row" type="button" data-action="fill-dict"><span>用词典补全音标和释义</span><span class="chev">›</span></button>
     ${data.overview.hasShuffle ? '<button class="action-row" type="button" data-action="remove-rnd"><span>删除乱序轨</span><span class="chev">›</span></button>' : ''}
     <button class="action-row danger" type="button" data-action="delete"><span>删除词库</span><span class="chev">›</span></button>
   `;
@@ -520,6 +522,17 @@ async function openPlanSheet(data) {
         await app.refresh();
       },
     });
+  });
+
+  body.querySelector('[data-action="fill-dict"]')?.addEventListener('click', async () => {
+    try {
+      const n = await fillTrackFromDict(data.current.trackId);
+      toast(n ? `已用词典补全 ${n} 个词` : '没有需要补全的词，或词典里没有这些词');
+      sheet.close();
+      await app.refresh();
+    } catch (err) {
+      toast(err.message || '补全失败');
+    }
   });
 
   body.querySelector('[data-action="remove-rnd"]')?.addEventListener('click', async () => {

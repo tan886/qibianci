@@ -14,6 +14,7 @@ import { applyReviewRating, applyFreeReviewRating } from '../core/review.js';
 import { isSpellingCorrect, applySpellingSuccess, applySpellingMiss } from '../core/spelling.js';
 import { getStreakInfo, maybeCheckin } from '../data/activity.js';
 import { bumpDailyCounter } from '../data/counters.js';
+import { enrichWords } from '../data/dict.js';
 import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
@@ -141,6 +142,7 @@ function runSession({
   settings,
   allowSmartRepeat = false,
   spell = false,
+  displayMap = null,
   onRating,
   onKnown,
   onFinish,
@@ -184,6 +186,11 @@ function runSession({
     return word ? track.progress[word.id] : null;
   }
 
+  function displayOf(word) {
+    if (!word) return word;
+    return displayMap?.get(word.id) || word;
+  }
+
   function rememberSeen(word) {
     if (!word) return;
     if (session.seen.some((w) => w.id === word.id)) return;
@@ -219,7 +226,7 @@ function runSession({
       showCard();
       return;
     }
-    card.setWord(word, progressOf(word), { expanded: false });
+    card.setWord(displayOf(word), progressOf(word), { expanded: false });
     prefetchTts(session.queue.slice(session.index + 1, session.index + 4).map((w) => w.word)).catch(() => {});
     session.cardShownAt = now();
     updateInfo();
@@ -338,7 +345,7 @@ function runSession({
     }
     peekIndex = session.seen.length - 1;
     const word = session.seen[peekIndex];
-    card.setPeek(word, progressOf(word));
+    card.setPeek(displayOf(word), progressOf(word));
   }
 
   function handlePeekPrev() {
@@ -348,7 +355,7 @@ function runSession({
     }
     peekIndex -= 1;
     const word = session.seen[peekIndex];
-    card.setPeek(word, progressOf(word));
+    card.setPeek(displayOf(word), progressOf(word));
   }
 
   showCard();
@@ -418,6 +425,7 @@ export async function renderReviewPage(app) {
 
     const stats = { total: markedWords.length, known: 0, unknown: 0 };
     const log = [];
+    const displayMap = await enrichWords(markedWords);
     runSession({
       app,
       bank,
@@ -428,6 +436,7 @@ export async function renderReviewPage(app) {
       infoTitle: `难词本 · ${markedWords.length} 词`,
       settings: { ...settings, smartRepeat: false },
       allowSmartRepeat: false,
+      displayMap,
       onRating: async (word, rating, { ts: t }) => {
         log.push({ wordId: word.id, rating, at: t, stage: -1, source: 'marked' });
         await bumpDailyCounter(track.trackId, 'review', 1, t);
@@ -496,6 +505,7 @@ export async function renderReviewPage(app) {
       infoTitle: `第 ${part} 份 · 自主复习`,
       settings,
       allowSmartRepeat: false,
+      displayMap: await enrichWords(queue),
       onRating: async (word, rating, { ts: t }) => {
         const p = applyFreeReviewRating(track.progress[word.id] || {}, rating, t);
         await saveProgressEntry(track.trackId, word.id, p, part);
@@ -577,6 +587,7 @@ export async function renderReviewPage(app) {
     settings,
     allowSmartRepeat: true,
     spell: true,
+    displayMap: await enrichWords(queue),
     onSpellSubmit: async (word, value, { ts: t }) => {
       const p = track.progress[word.id] || {};
       await bumpDailyCounter(track.trackId, 'review', 1, t);

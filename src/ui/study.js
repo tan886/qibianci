@@ -15,6 +15,7 @@ import {
 import { getSettings, saveSettings } from '../data/settings.js';
 import { getStreakInfo, maybeCheckin } from '../data/activity.js';
 import { bumpDailyCounter } from '../data/counters.js';
+import { enrichWords } from '../data/dict.js';
 import { now } from '../core/clock.js';
 import { STUDY, MINUTE, HOUR } from '../core/constants.js';
 import { createCard } from './card.js';
@@ -113,6 +114,9 @@ export async function renderStudy(app) {
   if (session.groupStart > session.cursor) session.groupStart = 0;
   if (session.groupNo < 1) session.groupNo = 1;
 
+  const displayMap = await enrichWords(queue);
+  const displayOf = (word) => (word ? (displayMap.get(word.id) || word) : word);
+
   const card = createCard({
     onAnswer: (rating) => handleAnswer(rating),
     onMark: (word) => handleMark(word),
@@ -194,7 +198,7 @@ export async function renderStudy(app) {
       showCurrentStudyWord();
       return;
     }
-    card.setWord(word, progressOf(word), { expanded: false });
+    card.setWord(displayOf(word), progressOf(word), { expanded: false });
     prefetchTts(session.queue.slice(session.cursor + 1, session.cursor + 4).map((w) => w.word)).catch(() => {});
     updateStudyInfo();
   }
@@ -210,7 +214,7 @@ export async function renderStudy(app) {
       showReviewCard();
       return;
     }
-    card.setWord(word, progressOf(word), { expanded: false });
+    card.setWord(displayOf(word), progressOf(word), { expanded: false });
     const nextIds = session.reviewIds.slice(session.reviewIndex + 1, session.reviewIndex + 4);
     prefetchTts(nextIds
       .map((id) => track.words.find((w) => w.id === id)?.word)
@@ -442,7 +446,7 @@ export async function renderStudy(app) {
     }
     peekIndex = session.seen.length - 1;
     const word = session.seen[peekIndex];
-    card.setPeek(word, progressOf(word));
+    card.setPeek(displayOf(word), progressOf(word));
   }
 
   function handlePeekPrev() {
@@ -452,7 +456,7 @@ export async function renderStudy(app) {
     }
     peekIndex -= 1;
     const word = session.seen[peekIndex];
-    card.setPeek(word, progressOf(word));
+    card.setPeek(displayOf(word), progressOf(word));
   }
 
   function draftPayload() {

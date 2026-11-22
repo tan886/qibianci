@@ -88,6 +88,8 @@ export function createCard(options = {}) {
     const wordSize = len > 22 ? 'tiny' : len > 14 ? 'small' : '';
     const showExamples = hasExamples(word) && state.exampleOpen;
     const etym = etymText(word.etymology);
+    let meaningText = String(word.meaning || '');
+    if (meaningText.length > 60) meaningText = `${meaningText.slice(0, 60)}…`;
     const notches = Array.from({ length: 7 }, (_, i) => (
       `<span class="cz-notch ${i < stage ? 'passed' : ''}"></span>`
     )).join('');
@@ -148,7 +150,7 @@ export function createCard(options = {}) {
                 <div class="cz-meaning-wrap">
                   <div class="cz-meaning-card" data-act="collapse">
                     <div class="cz-meaning-row">
-                      <div class="cz-meaning">${esc(word.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
+                      <div class="cz-meaning">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
                       ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
                     </div>
                     ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}

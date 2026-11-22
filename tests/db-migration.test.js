@@ -33,12 +33,13 @@ function openV1WithData() {
 
 afterAll(async () => { await deleteDB(); });
 
-describe('IndexedDB v1 → v2 迁移', () => {
-  it('只新增 tts store，旧词库 / 进度 / 设置不丢', async () => {
+describe('IndexedDB v1 → v3 迁移', () => {
+  it('只新增 tts / dict store，旧词库 / 进度 / 设置不丢', async () => {
     await deleteDB();
     await openV1WithData();
     const db = await openDB();
     expect(db.objectStoreNames.contains('tts')).toBe(true);
+    expect(db.objectStoreNames.contains('dict')).toBe(true);
     expect(db.objectStoreNames.contains('banks')).toBe(true);
     expect(db.objectStoreNames.contains('tracks')).toBe(true);
     expect(db.objectStoreNames.contains('kv')).toBe(true);

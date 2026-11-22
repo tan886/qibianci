@@ -4,7 +4,9 @@ import {
   getTrack,
   toggleMark,
   clearKnown,
+  addWordToBank,
 } from '../data/db.js';
+import { enrichWords, getDictEntry } from '../data/dict.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
 import { speak } from '../platform/speech.js';
 
@@ -38,6 +40,7 @@ export async function renderWordList(app) {
 
   const progress = track.progress || {};
   const plan = track.plan;
+  const displayMap = await enrichWords(track.words);
   const partCount = plan?.partCount || Math.max(0, ...track.words.map((w) => Number(w.part) || 0));
   const order = new Map(track.words.map((w, i) => [w.id, i]));
   const state = {
@@ -47,6 +50,7 @@ export async function renderWordList(app) {
     showWord: true,
     showMeaning: true,
     showSyllable: true,
+    expandedMeanings: new Set(),
   };
 
   const markedCount = () => track.words.filter((w) => progress[w.id]?.marked).length;
@@ -57,7 +61,10 @@ export async function renderWordList(app) {
       <header class="topbar">
         <button class="icon-btn" type="button" data-action="back" aria-label="返回">‹</button>
         <div class="topbar-title">${esc(bank.name)} · 词表</div>
-        <button class="topbar-text-btn" type="button" data-selftest>自测</button>
+        <div class="topbar-actions">
+          <button class="topbar-text-btn" type="button" data-selftest>自测</button>
+          <button class="topbar-text-btn" type="button" data-add-word>+ 加词</button>
+        </div>
       </header>
 
       <div class="wl-tools">
@@ -94,10 +101,11 @@ export async function renderWordList(app) {
     if (state.tab === 'known') list = list.filter((w) => progress[w.id]?.known);
     if (state.part) list = list.filter((w) => Number(w.part) === state.part);
     if (q) {
-      list = list.filter((w) => (
-        String(w.word || '').toLowerCase().includes(q)
-        || String(w.meaning || '').toLowerCase().includes(q)
-      ));
+      list = list.filter((w) => {
+        const display = displayMap.get(w.id) || w;
+        return String(display.word || '').toLowerCase().includes(q)
+          || String(display.meaning || '').toLowerCase().includes(q);
+      });
     }
     return list.slice().sort((a, b) => (
       (Number(a.part) - Number(b.part))
@@ -109,17 +117,27 @@ export async function renderWordList(app) {
     const p = progress[word.id] || {};
     const marked = !!p.marked;
     const partTag = Number(word.part) ? `第${word.part}份` : '未分份';
+    const display = displayMap.get(word.id) || word;
+    const fullMeaning = String(display.meaning || '');
+    const isLong = fullMeaning.length > 60;
+    const expanded = state.expandedMeanings.has(word.id);
+    const shownMeaning = isLong && !expanded ? `${fullMeaning.slice(0, 60)}…` : fullMeaning;
     return `
       <div class="wl-row" data-row="${word.id}">
         <div class="wl-left">
           <span class="wl-part">${partTag}</span>
           ${state.showWord ? `
-            <button class="wl-word" type="button" data-speak="${word.id}">${esc(word.word)}</button>
-            ${word.phonetic ? `<div class="wl-phonetic">${esc(word.phonetic)}</div>` : ''}
-            ${state.showSyllable && word.syllables ? `<div class="wl-syllable">${esc(word.syllables)}</div>` : ''}
+            <button class="wl-word" type="button" data-speak="${word.id}">${esc(display.word)}</button>
+            ${display.phonetic ? `<div class="wl-phonetic">${esc(display.phonetic)}</div>` : ''}
+            ${state.showSyllable && display.syllables ? `<div class="wl-syllable">${esc(display.syllables)}</div>` : ''}
           ` : ''}
         </div>
-        ${state.showMeaning ? `<div class="wl-meaning">${esc(word.meaning) || '—'}</div>` : ''}
+        ${state.showMeaning ? `
+          <div class="wl-meaning">
+            ${esc(shownMeaning) || '—'}
+            ${isLong ? `<button class="wl-expand" type="button" data-expand="${word.id}">${expanded ? '收起' : '展开'}</button>` : ''}
+          </div>
+        ` : ''}
         <button class="wl-mark ${marked ? 'on' : ''}" type="button" data-mark="${word.id}">
           ${marked ? '已在难词本' : '加入难词本'}
         </button>
@@ -207,6 +225,7 @@ export async function renderWordList(app) {
 
   $('[data-quick]').addEventListener('click', () => app.navigate('quickbrush'));
   $('[data-selftest]').addEventListener('click', () => app.navigate('self-test'));
+  $('[data-add-word]').addEventListener('click', () => openAddWord());
 
   clearBtn.addEventListener('click', async () => {
     const ok = await confirmDialog({
@@ -222,6 +241,14 @@ export async function renderWordList(app) {
   });
 
   rowsEl.addEventListener('click', async (e) => {
+    const expandBtn = e.target.closest('[data-expand]');
+    if (expandBtn) {
+      const id = expandBtn.dataset.expand;
+      if (state.expandedMeanings.has(id)) state.expandedMeanings.delete(id);
+      else state.expandedMeanings.add(id);
+      renderRows();
+      return;
+    }
     const speakBtn = e.target.closest('[data-speak]');
     if (speakBtn) {
       const word = track.words.find((w) => w.id === speakBtn.dataset.speak);
@@ -247,4 +274,48 @@ export async function renderWordList(app) {
   app.setCleanup(null);
   renderParts();
   renderRows();
+
+  function openAddWord() {
+    const body = document.createElement('div');
+    body.innerHTML = `
+      <label class="field-label" for="add-word">单词</label>
+      <input class="text-input" id="add-word" placeholder="例如 apple" autocomplete="off" />
+      <label class="field-label spaced" for="add-meaning">释义（可选）</label>
+      <input class="text-input" id="add-meaning" placeholder="留空会尝试从词典补全" autocomplete="off" />
+      <div class="muted dict-detect">已分份的词库会放进数据量最少的份；顺序轨和乱序轨会同步添加。</div>
+    `;
+    const sheet = openSheet({
+      title: '加词',
+      subtitle: bank.name,
+      body,
+      footer: `
+        <button class="btn-ghost" type="button" data-cancel>取消</button>
+        <button class="btn-primary" type="button" data-save>保存</button>
+      `,
+    });
+    const wordInput = body.querySelector('#add-word');
+    const meaningInput = body.querySelector('#add-meaning');
+    wordInput.focus();
+    sheet.footer.querySelector('[data-cancel]').addEventListener('click', () => sheet.close());
+    sheet.footer.querySelector('[data-save]').addEventListener('click', async () => {
+      const word = wordInput.value.trim();
+      if (!word) {
+        toast('请先填写单词');
+        return;
+      }
+      let meaning = meaningInput.value.trim();
+      if (!meaning) {
+        const entry = await getDictEntry(word);
+        if (entry?.meaning) meaning = entry.pos ? `${entry.pos} ${entry.meaning}` : entry.meaning;
+      }
+      try {
+        const res = await addWordToBank(bankId, { word, meaning });
+        sheet.close();
+        toast(`已加入「${res.word.word}」${res.part ? ` · 第 ${res.part} 份` : ''}`);
+        await app.refresh();
+      } catch (err) {
+        toast(err.message || '加词失败');
+      }
+    });
+  }
 }

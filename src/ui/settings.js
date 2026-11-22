@@ -6,6 +6,8 @@ import { esc, toast, confirmDialog, openSheet } from './dom.js';
 import { syncReminder } from '../platform/notifications.js';
 import { exportBackup, restoreBackupFromFile, estimateBackupSize } from '../platform/backup.js';
 import { ttsSettingsHtml, wireTtsSettings } from './ttsSettings.js';
+import { wireDictImport } from './dictSettings.js';
+import { countDict } from '../data/dict.js';
 
 function formatMb(bytes) {
   return (Number(bytes || 0) / 1024 / 1024).toFixed(1);
@@ -34,6 +36,7 @@ export async function renderSettings(app) {
   const bank = banks.find((b) => b.id === bankId) || null;
   const rndTrack = bank ? await getTrack(shuffleTrackId(bank.id)) : null;
   const ttsHtml = await ttsSettingsHtml(settings);
+  const dictCount = await countDict();
 
   const offsetChips = rndTrack
     ? rndTrack.words.slice(0, 10).map((w, i) => `
@@ -83,11 +86,13 @@ export async function renderSettings(app) {
         <div class="card settings-card">
           <button class="action-row" type="button" data-export><span>导出备份</span><span class="chev">›</span></button>
           <button class="action-row" type="button" data-import><span>导入备份</span><span class="chev">›</span></button>
+          <button class="action-row" type="button" data-dict-import><span>导入词典</span><span class="chev">›</span></button>
         </div>
-        <div class="muted settings-note">数据只存在本机，卸载或清数据会丢失，请定期导出备份。</div>
+        <div class="muted settings-note">数据只存在本机，卸载或清数据会丢失，请定期导出备份。${dictCount ? ` 已导入词典 ${dictCount} 条。` : ''}</div>
       </div>
 
       <input type="file" id="backup-file" accept=".json,.zip,application/json,application/zip" hidden />
+      <input type="file" id="dict-file" accept=".csv,.tsv,.json,.txt,text/plain,text/csv,application/json" hidden />
 
       <details class="card dev-card">
         <summary>开发选项</summary>
@@ -112,6 +117,7 @@ export async function renderSettings(app) {
 
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
   await wireTtsSettings(app);
+  wireDictImport(app);
 
   app.root.querySelectorAll('[data-offset]').forEach((btn) => {
     btn.addEventListener('click', async () => {

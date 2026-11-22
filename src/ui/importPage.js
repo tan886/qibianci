@@ -1,4 +1,5 @@
 import { listBanks, getTrack, createBankFromItems } from '../data/db.js';
+import { enrichItems } from '../data/dict.js';
 import { parseText, parseFile } from '../core/importer.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
 
@@ -174,9 +175,10 @@ export async function renderImport(app) {
     if (!state.result?.items.length) return;
     const name = $('#bank-name').value.trim() || '未命名词库';
     try {
-      const { bank } = await createBankFromItems(name, state.result.items);
+      const items = await enrichItems(state.result.items);
+      const { bank } = await createBankFromItems(name, items);
       await app.setCurrentBankId(bank.id);
-      toast(`已导入「${bank.name}」${state.result.items.length} 词`);
+      toast(`已导入「${bank.name}」${items.length} 词`);
       app.navigate('home');
     } catch (err) {
       toast(err.message || '导入失败');

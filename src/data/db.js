@@ -7,7 +7,7 @@ import { splitIntoParts } from '../core/split.js';
 import { makeId } from '../core/ids.js';
 
 const DB_NAME = 'qibianci';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise = null;
 
@@ -49,6 +49,10 @@ export function openDB() {
       // v2：语音缓存。升级只新增 store，绝不删除已有数据。
       if (!db.objectStoreNames.contains('tts')) {
         db.createObjectStore('tts', { keyPath: 'key' });
+      }
+      // v3：词典（音标 / 释义 / 词性），键为小写单词。
+      if (!db.objectStoreNames.contains('dict')) {
+        db.createObjectStore('dict', { keyPath: 'word' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -621,6 +625,71 @@ export async function updateWordMeaning(trackId, wordId, meaning) {
   word.meaning = String(meaning || '').trim();
   await persistTrackNow(track);
   return word;
+}
+
+/**
+ * 手动加词：加到当前词库，已分份时放进数据量最少的份（不重排已有 part），
+ * 乱序轨存在时同步追加到末尾。同一词库内按小写单词去重。
+ */
+export async function addWordToBank(bankId, { word, meaning = '' } = {}) {
+  const baseId = stripTrackId(bankId);
+  const seq = await getTrack(baseId);
+  if (!seq) throw new Error('词库不存在');
+  const clean = String(word || '').replace(/\s+/g, ' ').trim();
+  if (!clean) throw new Error('单词不能为空');
+  const key = clean.toLowerCase();
+  if (seq.words.some((w) => String(w.word || '').toLowerCase() === key)) {
+    throw new Error('这个词已经在词库里了');
+  }
+
+  let part = 0;
+  if (seq.plan) {
+    const counts = new Map();
+    for (let i = 1; i <= seq.plan.partCount; i += 1) counts.set(i, 0);
+    for (const w of seq.words) {
+      const p = Number(w.part) || 0;
+      if (counts.has(p)) counts.set(p, counts.get(p) + 1);
+    }
+    let best = 1;
+    for (const [p, count] of counts.entries()) {
+      if (count < counts.get(best)) best = p;
+    }
+    part = best;
+  }
+
+  const created = makeWord({ word: clean, meaning }, part);
+  seq.words.push(created);
+  await persistTrackNow(seq);
+
+  const rnd = await getTrack(shuffleTrackId(baseId));
+  if (rnd) {
+    rnd.words.push(makeWord({ ...created }, part));
+    await persistTrackNow(rnd);
+  }
+  return { word: created, part };
+}
+
+/** 按 id 批量补全单词表字段（词典补全用） */
+export async function applyWordPatches(trackId, patches = {}) {
+  const track = await getTrack(trackId);
+  if (!track) throw new Error('轨道不存在');
+  let changed = 0;
+  for (const word of track.words) {
+    const patch = patches[word.id];
+    if (!patch) continue;
+    let touched = false;
+    if (patch.phonetic && !word.phonetic) {
+      word.phonetic = String(patch.phonetic);
+      touched = true;
+    }
+    if (patch.meaning && !word.meaning) {
+      word.meaning = String(patch.meaning);
+      touched = true;
+    }
+    if (touched) changed += 1;
+  }
+  if (changed) await persistTrackNow(track);
+  return changed;
 }
 
 /** 批量清掉 known；不传 wordIds 时清该轨全部已认识 */

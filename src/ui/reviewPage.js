@@ -36,9 +36,11 @@ function simplePage(app, title, sub) {
 }
 
 function waitingPage(app, { bank, track, part, stage, groups, ts }) {
+  const sentence = (bank.kind || 'word') === 'sentence';
+  const itemName = sentence ? '句子' : '单词';
   const hasStarted = Object.values(track.progress || {}).some((p) => p && Number(p.stage) >= 2);
   if (!hasStarted) {
-    simplePage(app, '这份词本还没开始学', '学完一份后，这里会出现要复习的单词');
+    simplePage(app, `这份${sentence ? '句库' : '词本'}还没开始学`, `学完一份后，这里会出现要复习的${itemName}`);
     return;
   }
 
@@ -103,21 +105,23 @@ function waitingPage(app, { bank, track, part, stage, groups, ts }) {
   app.setCleanup(null);
 }
 
-function completionPage(app, { title, todayNew, hardCount, streakText }) {
+function completionPage(app, { title, todayNew, hardCount, streakText, sentence = false }) {
   app.root.innerHTML = `
     <div class="page finish-page review-done">
       <div class="done-icon">🎉</div>
       <h1 class="finish-title">${esc(title)}</h1>
       <div class="done-streak">${esc(streakText)}</div>
-      <div class="done-stat">今日已学 <b>${todayNew}</b> 个单词</div>
+      <div class="done-stat">今日已学 <b>${todayNew}</b> 个词/句</div>
       ${hardCount ? `
         <button class="hard-card" type="button" data-hard>
           🔥 本份还有 ${hardCount} 个难词没攻克，建议来一轮攻坚遍 ›
         </button>
       ` : ''}
-      <button class="finish-selftest" type="button" data-selftest>
-        极速自测 · 30 秒检测今日记忆效果
-      </button>
+      ${sentence ? '' : `
+        <button class="finish-selftest" type="button" data-selftest>
+          极速自测 · 30 秒检测今日记忆效果
+        </button>
+      `}
       <button class="primary-btn wide" type="button" data-home>返回首页</button>
     </div>
   `;
@@ -142,6 +146,7 @@ function runSession({
   settings,
   allowSmartRepeat = false,
   spell = false,
+  sentence = false,
   displayMap = null,
   onRating,
   onKnown,
@@ -162,6 +167,7 @@ function runSession({
 
   const card = createCard({
     spell,
+    sentence,
     onAnswer: (rating) => handleAnswer(rating),
     onKnown: () => handleKnown(),
     onMark: (word) => handleMark(word),
@@ -392,6 +398,10 @@ export async function renderReviewPage(app) {
     simplePage(app, '还没有词库', '先去导入一个词库再来复习');
     return;
   }
+  const sentence = (bank.kind || 'word') === 'sentence';
+  const unit = sentence ? '句' : '词';
+  const itemName = sentence ? '句子' : '单词';
+  const displayFor = async (queue) => (sentence ? null : enrichWords(queue));
 
   const trackId = await getCurrentTrackId(bankId);
   const track = await getTrack(trackId);
@@ -419,13 +429,13 @@ export async function renderReviewPage(app) {
       return pb - pa;
     });
     if (!markedWords.length) {
-      simplePage(app, '难词本还是空的', '在背词卡或词表里点「难词本」把词加进来');
+      simplePage(app, '难词本还是空的', `在背${itemName}卡或${sentence ? '句表' : '词表'}里点「难词本」把${itemName}加进来`);
       return;
     }
 
     const stats = { total: markedWords.length, known: 0, unknown: 0 };
     const log = [];
-    const displayMap = await enrichWords(markedWords);
+    const displayMap = await displayFor(markedWords);
     runSession({
       app,
       bank,
@@ -433,9 +443,10 @@ export async function renderReviewPage(app) {
       queue: markedWords,
       part: 0,
       stage: 4,
-      infoTitle: `难词本 · ${markedWords.length} 词`,
+      infoTitle: `难词本 · ${markedWords.length} ${unit}`,
       settings: { ...settings, smartRepeat: false },
       allowSmartRepeat: false,
+      sentence,
       displayMap,
       onRating: async (word, rating, { ts: t }) => {
         log.push({ wordId: word.id, rating, at: t, stage: -1, source: 'marked' });
@@ -459,13 +470,13 @@ export async function renderReviewPage(app) {
             <div class="done-icon">🎉</div>
             <h1 class="finish-title">难词本复习完成</h1>
             <div class="done-streak">${streakInfo.streakDays > 0 ? `🔥 连续打卡 ${streakInfo.streakDays} 天` : '开始你的打卡之旅'}</div>
-            <div class="muted" style="margin-top:6px">共 ${stats.total} 词 · 认识 ${stats.known} · 不认识 ${stats.unknown}</div>
+            <div class="muted" style="margin-top:6px">共 ${stats.total} ${unit} · 认识 ${stats.known} · 不认识 ${stats.unknown}</div>
             <div class="marked-summary">
               <div><b>${stats.total}</b><span>总数</span></div>
               <div><b>${stats.known}</b><span>认识</span></div>
               <div><b>${stats.unknown}</b><span>不认识</span></div>
             </div>
-            <div class="done-stat">今日已学 <b>${streakInfo.todayWords}</b> 个单词</div>
+            <div class="done-stat">今日已学 <b>${streakInfo.todayWords}</b> 个词/句</div>
             <button class="primary-btn wide" type="button" data-home>返回首页</button>
           </div>
         `;
@@ -491,7 +502,7 @@ export async function renderReviewPage(app) {
         && p.firstStudyAt;
     });
     if (!queue.length) {
-      simplePage(app, '本份暂无可自主复习的单词', '本份还没有学满七遍的单词，先学完再来巩固吧');
+      simplePage(app, `本份暂无可自主复习的${itemName}`, `本份还没有学满七遍的${itemName}，先学完再来巩固吧`);
       return;
     }
 
@@ -505,7 +516,8 @@ export async function renderReviewPage(app) {
       infoTitle: `第 ${part} 份 · 自主复习`,
       settings,
       allowSmartRepeat: false,
-      displayMap: await enrichWords(queue),
+      sentence,
+      displayMap: await displayFor(queue),
       onRating: async (word, rating, { ts: t }) => {
         const p = applyFreeReviewRating(track.progress[word.id] || {}, rating, t);
         await saveProgressEntry(track.trackId, word.id, p, part);
@@ -531,6 +543,7 @@ export async function renderReviewPage(app) {
           todayNew: info.todayWords,
           hardCount,
           streakText: info.streakDays > 0 ? `🔥 连续打卡 ${info.streakDays} 天` : '开始你的打卡之旅',
+          sentence,
         });
       },
     });
@@ -587,7 +600,8 @@ export async function renderReviewPage(app) {
     settings,
     allowSmartRepeat: true,
     spell: true,
-    displayMap: await enrichWords(queue),
+    sentence,
+    displayMap: await displayFor(queue),
     onSpellSubmit: async (word, value, { ts: t }) => {
       const p = track.progress[word.id] || {};
       await bumpDailyCounter(track.trackId, 'review', 1, t);
@@ -637,6 +651,7 @@ export async function renderReviewPage(app) {
         todayNew: info.todayWords,
         hardCount,
         streakText: info.streakDays > 0 ? `🔥 连续打卡 ${info.streakDays} 天` : '开始你的打卡之旅',
+        sentence,
       });
     },
   });

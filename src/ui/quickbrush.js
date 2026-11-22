@@ -27,14 +27,18 @@ export async function renderQuickBrush(app) {
   }
   const trackId = await getCurrentTrackId(bankId);
   const track = await getTrack(trackId);
+  const sentence = (bank.kind || 'word') === 'sentence';
   if (!track || !track.words.length) {
-    simplePage(app, '词表还是空的', '先导入单词再来');
+    simplePage(app, `${sentence ? '句表' : '词表'}还是空的`, `先导入${sentence ? '句子' : '单词'}再来`);
     return;
   }
 
   const progress = track.progress || {};
-  const displayMap = await enrichWords(track.words);
-  const displayOf = (word) => (word ? (displayMap.get(word.id) || word) : word);
+  const displayMap = sentence ? null : await enrichWords(track.words);
+  const displayOf = (word) => {
+    if (!word) return word;
+    return displayMap?.get(word.id) || word;
+  };
   const state = {
     range: 'all',
     queue: [],
@@ -71,10 +75,10 @@ export async function renderQuickBrush(app) {
 
       <div class="qb-main">
         <div class="qb-word-line">
-          <button class="qb-word" type="button" data-speak>—</button>
+          <button class="qb-word ${sentence ? 'sentence' : ''}" type="button" data-speak>—</button>
           <button class="cz-speaker qb-speaker" type="button" data-speak2 aria-label="发音">🔊</button>
         </div>
-        <div class="qb-hint">点单词可听发音</div>
+        <div class="qb-hint">点${sentence ? '句子' : '单词'}可听发音</div>
         <div class="qb-meaning-zone" data-zone></div>
         <div class="qb-count" data-count></div>
       </div>
@@ -144,7 +148,7 @@ export async function renderQuickBrush(app) {
     const word = currentWord();
     if (!word) {
       if (state.range === 'marked') {
-        setDone('这个范围没有难词', true);
+        setDone(sentence ? '这个范围没有难句' : '这个范围没有难词', true);
       } else {
         setDone(state.queue.length ? '刷完了 🎉' : '词表还是空的', !!state.queue.length);
       }

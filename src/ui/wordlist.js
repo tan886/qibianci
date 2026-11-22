@@ -33,14 +33,16 @@ export async function renderWordList(app) {
   }
   const trackId = await getCurrentTrackId(bankId);
   const track = await getTrack(trackId);
+  const sentence = (bank.kind || 'word') === 'sentence';
   if (!track || !track.words.length) {
-    simplePage(app, '词表还是空的', '先导入单词再来');
+    simplePage(app, `${sentence ? '句表' : '词表'}还是空的`, `先导入${sentence ? '句子' : '单词'}再来`);
     return;
   }
 
   const progress = track.progress || {};
   const plan = track.plan;
-  const displayMap = await enrichWords(track.words);
+  const unit = sentence ? '句' : '词';
+  const displayMap = sentence ? null : await enrichWords(track.words);
   const partCount = plan?.partCount || Math.max(0, ...track.words.map((w) => Number(w.part) || 0));
   const order = new Map(track.words.map((w, i) => [w.id, i]));
   const state = {
@@ -60,20 +62,20 @@ export async function renderWordList(app) {
     <div class="page wordlist-page">
       <header class="topbar">
         <button class="icon-btn" type="button" data-action="back" aria-label="返回">‹</button>
-        <div class="topbar-title">${esc(bank.name)} · 词表</div>
+        <div class="topbar-title">${esc(bank.name)} · ${sentence ? '句表' : '词表'}</div>
         <div class="topbar-actions">
-          <button class="topbar-text-btn" type="button" data-selftest>自测</button>
-          <button class="topbar-text-btn" type="button" data-add-word>+ 加词</button>
+          ${sentence ? '' : '<button class="topbar-text-btn" type="button" data-selftest>自测</button>'}
+          <button class="topbar-text-btn" type="button" data-add-word>${sentence ? '+ 加句' : '+ 加词'}</button>
         </div>
       </header>
 
       <div class="wl-tools">
-        <button class="mini-chip active" type="button" data-toggle="word">单词</button>
-        <button class="mini-chip active" type="button" data-toggle="meaning">释义</button>
-        <button class="mini-chip active" type="button" data-toggle="syllable">音节</button>
+        <button class="mini-chip active" type="button" data-toggle="word">${sentence ? '句子' : '单词'}</button>
+        <button class="mini-chip active" type="button" data-toggle="meaning">${sentence ? '译文' : '释义'}</button>
+        ${sentence ? '' : '<button class="mini-chip active" type="button" data-toggle="syllable">音节</button>'}
       </div>
 
-      <input class="text-input wl-search" id="wl-search" placeholder="输入单词或中文释义，搜整个词库" />
+      <input class="text-input wl-search" id="wl-search" placeholder="${sentence ? '输入句子或中文译文，搜整个句库' : '输入单词或中文释义，搜整个词库'}" />
 
       <div class="wl-tabs">
         <button class="wl-tab active" type="button" data-tab="all">全部</button>
@@ -102,7 +104,7 @@ export async function renderWordList(app) {
     if (state.part) list = list.filter((w) => Number(w.part) === state.part);
     if (q) {
       list = list.filter((w) => {
-        const display = displayMap.get(w.id) || w;
+        const display = displayMap?.get(w.id) || w;
         return String(display.word || '').toLowerCase().includes(q)
           || String(display.meaning || '').toLowerCase().includes(q);
       });
@@ -117,7 +119,7 @@ export async function renderWordList(app) {
     const p = progress[word.id] || {};
     const marked = !!p.marked;
     const partTag = Number(word.part) ? `第${word.part}份` : '未分份';
-    const display = displayMap.get(word.id) || word;
+    const display = displayMap?.get(word.id) || word;
     const fullMeaning = String(display.meaning || '');
     const isLong = fullMeaning.length > 60;
     const expanded = state.expandedMeanings.has(word.id);
@@ -127,9 +129,9 @@ export async function renderWordList(app) {
         <div class="wl-left">
           <span class="wl-part">${partTag}</span>
           ${state.showWord ? `
-            <button class="wl-word" type="button" data-speak="${word.id}">${esc(display.word)}</button>
-            ${display.phonetic ? `<div class="wl-phonetic">${esc(display.phonetic)}</div>` : ''}
-            ${state.showSyllable && display.syllables ? `<div class="wl-syllable">${esc(display.syllables)}</div>` : ''}
+            <button class="wl-word ${sentence ? 'sentence' : ''}" type="button" data-speak="${word.id}">${esc(display.word)}</button>
+            ${!sentence && display.phonetic ? `<div class="wl-phonetic">${esc(display.phonetic)}</div>` : ''}
+            ${!sentence && state.showSyllable && display.syllables ? `<div class="wl-syllable">${esc(display.syllables)}</div>` : ''}
           ` : ''}
         </div>
         ${state.showMeaning ? `
@@ -224,7 +226,7 @@ export async function renderWordList(app) {
   });
 
   $('[data-quick]').addEventListener('click', () => app.navigate('quickbrush'));
-  $('[data-selftest]').addEventListener('click', () => app.navigate('self-test'));
+  $('[data-selftest]')?.addEventListener('click', () => app.navigate('self-test'));
   $('[data-add-word]').addEventListener('click', () => openAddWord());
 
   clearBtn.addEventListener('click', async () => {
@@ -278,14 +280,14 @@ export async function renderWordList(app) {
   function openAddWord() {
     const body = document.createElement('div');
     body.innerHTML = `
-      <label class="field-label" for="add-word">单词</label>
-      <input class="text-input" id="add-word" placeholder="例如 apple" autocomplete="off" />
-      <label class="field-label spaced" for="add-meaning">释义（可选）</label>
-      <input class="text-input" id="add-meaning" placeholder="留空会尝试从词典补全" autocomplete="off" />
-      <div class="muted dict-detect">已分份的词库会放进数据量最少的份；顺序轨和乱序轨会同步添加。</div>
+      <label class="field-label" for="add-word">${sentence ? '英文句子' : '单词'}</label>
+      <input class="text-input" id="add-word" placeholder="${sentence ? '例如 The cat is sleeping.' : '例如 apple'}" autocomplete="off" />
+      <label class="field-label spaced" for="add-meaning">${sentence ? '中文翻译' : '释义（可选）'}</label>
+      <input class="text-input" id="add-meaning" placeholder="${sentence ? '例如 猫在睡觉。' : '留空会尝试从词典补全'}" autocomplete="off" />
+      <div class="muted dict-detect">${sentence ? '已分份的句库会放进数据量最少的份；顺序轨和乱序轨会同步添加。' : '已分份的词库会放进数据量最少的份；顺序轨和乱序轨会同步添加。'}</div>
     `;
     const sheet = openSheet({
-      title: '加词',
+      title: sentence ? '加句' : '加词',
       subtitle: bank.name,
       body,
       footer: `
@@ -300,11 +302,11 @@ export async function renderWordList(app) {
     sheet.footer.querySelector('[data-save]').addEventListener('click', async () => {
       const word = wordInput.value.trim();
       if (!word) {
-        toast('请先填写单词');
+        toast(`请先填写${sentence ? '英文句子' : '单词'}`);
         return;
       }
       let meaning = meaningInput.value.trim();
-      if (!meaning) {
+      if (!sentence && !meaning) {
         const entry = await getDictEntry(word);
         if (entry?.meaning) meaning = entry.pos ? `${entry.pos} ${entry.meaning}` : entry.meaning;
       }
@@ -314,7 +316,7 @@ export async function renderWordList(app) {
         toast(`已加入「${res.word.word}」${res.part ? ` · 第 ${res.part} 份` : ''}`);
         await app.refresh();
       } catch (err) {
-        toast(err.message || '加词失败');
+        toast(err.message || '添加失败');
       }
     });
   }

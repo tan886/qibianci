@@ -82,12 +82,14 @@ export function createCard(options = {}) {
     const marked = !!p?.marked;
     const isPeek = state.peek;
     const expanded = state.expanded;
-    const canSpell = !isPeek && state.spellEnabled && stage > 1 && options.onSpellSubmit;
+    const sentence = !!options.sentence;
+    const canSpell = !sentence && !isPeek && state.spellEnabled && stage > 1 && options.onSpellSubmit;
     const canKnown = !isPeek && options.onKnown;
     const len = String(word.word || '').length;
     const wordSize = len > 22 ? 'tiny' : len > 14 ? 'small' : '';
-    const showExamples = hasExamples(word) && state.exampleOpen;
-    const etym = etymText(word.etymology);
+    const sentenceSize = len <= 40 ? 's40' : (len <= 90 ? 's90' : 'smore');
+    const showExamples = !sentence && hasExamples(word) && state.exampleOpen;
+    const etym = sentence ? '' : etymText(word.etymology);
     let meaningText = String(word.meaning || '');
     if (meaningText.length > 60) meaningText = `${meaningText.slice(0, 60)}…`;
     const notches = Array.from({ length: 7 }, (_, i) => (
@@ -134,29 +136,34 @@ export function createCard(options = {}) {
           </div>
         ` : `
           <div class="cz-word-block">
-            <div class="cz-word-row">
-              <span class="cz-word ${wordSize}">${esc(word.word)}</span>
-              <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
-            </div>
-            ${(word.phonetic || word.syllables) ? `
-              <div class="cz-sub">
-                ${word.phonetic ? `<span class="cz-phonetic">${esc(word.phonetic)}</span>` : ''}
-                ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
+            ${sentence ? `
+              <div class="cz-sentence ${sentenceSize}">${esc(word.word)}</div>
+              <button class="cz-speaker cz-speaker-below" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+            ` : `
+              <div class="cz-word-row">
+                <span class="cz-word ${wordSize}">${esc(word.word)}</span>
+                <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
               </div>
-            ` : ''}
+              ${(word.phonetic || word.syllables) ? `
+                <div class="cz-sub">
+                  ${word.phonetic ? `<span class="cz-phonetic">${esc(word.phonetic)}</span>` : ''}
+                  ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
+                </div>
+              ` : ''}
+            `}
 
             <div class="cz-slot">
               ${expanded ? `
                 <div class="cz-meaning-wrap">
                   <div class="cz-meaning-card" data-act="collapse">
                     <div class="cz-meaning-row">
-                      <div class="cz-meaning">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
+                      <div class="cz-meaning ${sentence ? 'sentence' : ''}">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
                       ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
                     </div>
                     ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
                   </div>
                   <div class="cz-divider"></div>
-                  ${hasExamples(word) ? `
+                  ${!sentence && hasExamples(word) ? `
                     <button class="cz-ex-toggle" type="button" data-act="example">
                       例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
                     </button>
@@ -167,7 +174,7 @@ export function createCard(options = {}) {
                   </button>
                 </div>
               ` : `
-                <button class="cz-reveal" type="button" data-act="expand">轻点查看释义</button>
+                <button class="cz-reveal" type="button" data-act="expand">${sentence ? '轻点查看译文' : '轻点查看释义'}</button>
               `}
             </div>
           </div>

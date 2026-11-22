@@ -7,6 +7,8 @@ import {
   resplitPlan,
   deleteBank,
   removeShuffleTrack,
+  kvGet,
+  kvSet,
 } from '../data/db.js';
 import { isBankCompleted, bankCompleteHint } from '../core/stats.js';
 import { calcUpcomingReviews, totalDueCount } from '../core/scheduler.js';
@@ -24,10 +26,16 @@ let trendRange = 7;
 let trendSelected = null;
 
 async function loadHome() {
-  const banks = await listBanks();
-  if (!banks.length) return { banks: [] };
-  const bankId = await appRef.getCurrentBankId();
-  const bank = banks.find((b) => b.id === bankId) || banks[0];
+  const allBanks = await listBanks();
+  const kind = (await kvGet('homeKind', 'word')) === 'sentence' ? 'sentence' : 'word';
+  const banks = allBanks.filter((b) => (b.kind || 'word') === kind);
+  if (!banks.length) return { banks: [], allBanks, kind };
+  let bankId = await appRef.getCurrentBankId();
+  let bank = banks.find((b) => b.id === bankId);
+  if (!bank) {
+    bank = banks[0];
+    await appRef.setCurrentBankId(bank.id);
+  }
   const overview = await getTrackOverview(bank.id);
   const current = await getCurrentTrack(bank.id);
   const mode = overview.mode;
@@ -36,9 +44,11 @@ async function loadHome() {
   const progress = current?.progress || {};
   const ts = now();
   const groups = calcUpcomingReviews(progress, ts);
-  const trend = await getTrend(trendRange, ts);
+  const trend = await getTrend(trendRange, ts, kind);
   return {
     banks,
+    allBanks,
+    kind,
     bank,
     overview,
     current,
@@ -62,12 +72,12 @@ function statusChip(data) {
   return { text: '未开始', cls: '' };
 }
 
-function dueBarText(data) {
+function dueBarText(data, unit = '词') {
   if (data.dueGroups.length) {
     const first = data.dueGroups[0];
     return {
       title: `${data.dueGroups.length} 份待复习`,
-      sub: `第${first.part}份 · ${first.label} · ${first.count}词${data.dueGroups.length > 1 ? ' 等' : ''}`,
+      sub: `第${first.part}份 · ${first.label} · ${first.count}${unit}${data.dueGroups.length > 1 ? ' 等' : ''}`,
       cta: '去复习 →',
       cls: 'amber',
     };
@@ -83,7 +93,7 @@ function dueBarText(data) {
   }
   return {
     title: '暂无到期复习',
-    sub: data.plan && data.hasProgress ? '记忆正在巩固中，明天再见' : '这份词本还没开始学',
+    sub: data.plan && data.hasProgress ? '记忆正在巩固中，明天再见' : '这份内容还没开始学',
     cta: '',
     cls: 'muted',
   };
@@ -97,7 +107,7 @@ function trendScale(buckets) {
   };
 }
 
-function trendChartHtml(buckets, range) {
+function trendChartHtml(buckets, range, unit = '词') {
   const { max, ticks } = trendScale(buckets);
   const todayKey = dateKey(now());
   const selected = trendSelected == null ? todayKey : trendSelected;
@@ -128,7 +138,7 @@ function trendChartHtml(buckets, range) {
               ${isSelected && current ? `
                 <span class="trend-bubble ${edge}" style="bottom:${h + 20}px">
                   <b>${isToday ? '今天' : `${new Date(b.ts).getMonth() + 1}月${new Date(b.ts).getDate()}日`}</b>
-                  <span>新学 ${b.newCount} 词 · 复习 ${b.reviewCount} 次 · 共 ${total}</span>
+                  <span>新学 ${b.newCount} ${unit} · 复习 ${b.reviewCount} 次 · 共 ${total}</span>
                 </span>
               ` : ''}
               ${showValue ? `<span class="trend-value" style="bottom:${h + 3}px">${total}</span>` : ''}
@@ -147,6 +157,8 @@ function trendChartHtml(buckets, range) {
 
 function trendCardHtml(data) {
   const has = hasTrendData(data.trend);
+  const kind = data.kind || 'word';
+  const unit = kind === 'sentence' ? '句' : '词';
   return `
     <div class="card trend-card" id="trend-card">
       <div class="trend-head">
@@ -157,13 +169,31 @@ function trendCardHtml(data) {
         </div>
       </div>
       ${has
-        ? trendChartHtml(data.trend, trendRange)
+        ? trendChartHtml(data.trend, trendRange, unit)
         : `<div class="trend-empty">最近 ${trendRange} 天还没有学习记录</div>`}
     </div>
   `;
 }
 
+function tabbarHtml(kind) {
+  return `
+    <nav class="home-tabs">
+      <button class="home-tab ${kind === 'word' ? 'active' : ''}" type="button" data-home-kind="word">
+        <span class="home-tab-icon">📖</span>单词
+      </button>
+      <button class="home-tab ${kind === 'sentence' ? 'active' : ''}" type="button" data-home-kind="sentence">
+        <span class="home-tab-icon">💬</span>句子
+      </button>
+    </nav>
+  `;
+}
+
 function homeHtml(data) {
+  const kind = data.kind || 'word';
+  const sentence = kind === 'sentence';
+  const unit = sentence ? '句' : '词';
+  const bankWord = sentence ? '句库' : '词库';
+  const itemName = sentence ? '句子' : '单词';
   const chip = statusChip(data);
   const total = data.stats.totalWords;
   const mastered = data.stats.masteredWords;
@@ -175,22 +205,22 @@ function homeHtml(data) {
     : '';
 
   const subtitle = !plan
-    ? (total ? `共 ${total} 词 · 还没有学习计划` : '词库还是空的，先去导入单词')
+    ? (total ? `共 ${total} ${unit} · 还没有学习计划` : `${bankWord}还是空的，先去导入${itemName}`)
     : isBankCompleted(plan)
       ? bankCompleteHint(data.stats)
-      : `共 ${plan.partCount} 份 · 本份约 ${averagePartSize(total, plan.partCount)} 词`;
+      : `共 ${plan.partCount} 份 · 本份约 ${averagePartSize(total, plan.partCount)} ${unit}`;
 
   let mainLabel = '开始学习 →';
-  if (!total) mainLabel = '词库为空';
+  if (!total) mainLabel = `${bankWord}为空`;
   else if (plan && isBankCompleted(plan)) mainLabel = '自主复习 →';
   else if (plan && data.hasProgress) mainLabel = '继续学习 →';
 
-  const due = dueBarText(data);
+  const due = dueBarText(data, unit);
   const seqPct = data.overview.seq?.totalPercent ?? 0;
   const rndPct = data.overview.rnd ? data.overview.rnd.totalPercent : null;
 
   return `
-    <div class="page home-page">
+    <div class="page home-page has-tabbar">
       ${banner}
       <div class="home-head">
         <div class="home-title-row">
@@ -199,12 +229,12 @@ function homeHtml(data) {
         </div>
         <div class="bank-row">
           <button class="bank-picker" type="button" data-action="banks">
-            <span class="bank-book">📖</span>
+            <span class="bank-book">${sentence ? '💬' : '📖'}</span>
             <span class="bank-name">${esc(data.bank.name)}</span>
             <span class="chev">▾</span>
           </button>
           ${data.due > 0 ? `<span class="due-badge">${data.due}</span>` : ''}
-          <button class="add-btn" type="button" data-action="import" aria-label="导入词库">+</button>
+          <button class="add-btn" type="button" data-action="import" aria-label="导入${bankWord}">+</button>
         </div>
       </div>
 
@@ -219,17 +249,17 @@ function homeHtml(data) {
         <div class="mc-sub">${esc(subtitle)}</div>
         <div class="mc-quick">
           <button class="mini-chip" type="button" data-action="quickbrush">速刷</button>
-          <button class="mini-chip" type="button" data-action="wordlist">词表</button>
-          <button class="mini-chip" type="button" data-action="selftest">自测</button>
+          <button class="mini-chip" type="button" data-action="wordlist">${sentence ? '句表' : '词表'}</button>
+          ${sentence ? '' : '<button class="mini-chip" type="button" data-action="selftest">自测</button>'}
         </div>
         <div class="mc-percent">${pct}%</div>
         <div class="mc-percent-label">掌握度</div>
         <div class="progress-track">
           <div class="progress-fill" style="width:${pct}%"></div>
           <span class="progress-dot" style="left:${pct}%"></span>
-          <span class="progress-text">${mastered} / ${total} 词</span>
+          <span class="progress-text">${mastered} / ${total} ${unit}</span>
         </div>
-        <div class="mc-foot">${plan ? `已掌握 ${mastered} 词 · 第 ${currentPart}/${plan.partCount} 份` : `已掌握 ${mastered} 词 · 尚未分份`}</div>
+        <div class="mc-foot">${plan ? `已掌握 ${mastered} ${unit} · 第 ${currentPart}/${plan.partCount} 份` : `已掌握 ${mastered} ${unit} · 尚未分份`}</div>
         <button class="primary-btn wide" type="button" data-action="main">${mainLabel}</button>
       </div>
 
@@ -254,16 +284,18 @@ function homeHtml(data) {
       </div>
 
       ${trendCardHtml(data)}
+      ${tabbarHtml(kind)}
     </div>
   `;
 }
 
-function emptyHtml() {
+function emptyHtml(kind) {
+  const sentence = kind === 'sentence';
   const banner = getTimeOffset() !== 0
     ? `<div class="time-banner">时间偏移中：${formatOffset(getTimeOffset())}</div>`
     : '';
   return `
-    <div class="page home-page">
+    <div class="page home-page has-tabbar">
       ${banner}
       <div class="home-head">
         <div class="home-title-row">
@@ -272,11 +304,12 @@ function emptyHtml() {
         </div>
       </div>
       <div class="empty-state">
-        <div class="empty-emoji">📚</div>
-        <div class="empty-title">还没有选择词库</div>
-        <div class="empty-sub">挑选一个词库，开始你的七遍学习之旅</div>
-        <button class="primary-btn" type="button" data-action="import">导入词库</button>
+        <div class="empty-emoji">${sentence ? '💬' : '📚'}</div>
+        <div class="empty-title">还没有${sentence ? '句库' : '选择词库'}</div>
+        <div class="empty-sub">${sentence ? '导入一个句库，开始七遍背句子' : '挑选一个词库，开始你的七遍学习之旅'}</div>
+        <button class="primary-btn" type="button" data-action="import">导入${sentence ? '句库' : '词库'}</button>
       </div>
+      ${tabbarHtml(kind)}
     </div>
   `;
 }
@@ -292,14 +325,30 @@ export async function renderHome(app) {
   }
 
   if (!data.banks.length) {
-    app.root.innerHTML = emptyHtml();
+    app.root.innerHTML = emptyHtml(data.kind);
     app.root.querySelector('[data-action="settings"]').addEventListener('click', () => app.navigate('settings'));
     app.root.querySelector('[data-action="import"]').addEventListener('click', () => app.navigate('import'));
+    wireHomeTabs(data.kind);
     return;
   }
 
   app.root.innerHTML = homeHtml(data);
   wireHome(data);
+}
+
+async function wireHomeTabs(kind) {
+  const app = appRef;
+  app.root.querySelectorAll('[data-home-kind]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const next = btn.dataset.homeKind === 'sentence' ? 'sentence' : 'word';
+      if (next === kind) return;
+      await kvSet('homeKind', next);
+      const all = await listBanks();
+      const target = all.find((b) => (b.kind || 'word') === next);
+      if (target) await app.setCurrentBankId(target.id);
+      await app.refresh();
+    });
+  });
 }
 
 function wireHome(data) {
@@ -326,6 +375,7 @@ function wireHome(data) {
     el.addEventListener('click', () => handleTrack(data, el.dataset.track));
   });
 
+  wireHomeTabs(data.kind);
   wireTrend(data);
 }
 
@@ -369,8 +419,11 @@ function wireTrend(data) {
 
 async function handleMain(data) {
   const app = appRef;
+  const sentence = (data.kind || 'word') === 'sentence';
+  const unit = sentence ? '句' : '词';
+  const itemName = sentence ? '句子' : '单词';
   if (!data.stats.totalWords) {
-    toast('词库还是空的，先导入单词');
+    toast(`${sentence ? '句库' : '词库'}还是空的，先导入${itemName}`);
     return;
   }
   if (!data.plan) {
@@ -378,8 +431,10 @@ async function handleMain(data) {
       bank: data.bank,
       total: data.stats.totalWords,
       title: '分几份？',
-      subtitle: `共 ${data.stats.totalWords} 个单词待学，你想分成几份？`,
+      subtitle: `共 ${data.stats.totalWords} 个${itemName}待学，你想分成几份？`,
       confirmText: '开始学习',
+      unit,
+      perPart: sentence ? 15 : 60,
       onConfirm: async ({ partCount, mode }) => {
         const { plan } = await createPlan(data.bank.id, { partCount, mode });
         toast(`已分为 ${plan.partCount} 份`);
@@ -409,13 +464,13 @@ function openFreeReviewPicker(data) {
     .map(([part, count]) => ({ part, count }))
     .sort((a, b) => a.part - b.part);
   if (!parts.length) {
-    toast('还没有学满七遍的单词');
+    toast(`还没有学满七遍的${(data.kind || 'word') === 'sentence' ? '句子' : '单词'}`);
     return;
   }
   const body = document.createElement('div');
   body.innerHTML = parts.map((p) => `
     <button class="action-row" type="button" data-part="${p.part}">
-      <span>第 ${p.part} 份 · ${p.count} 词</span>
+      <span>第 ${p.part} 份 · ${p.count} ${(data.kind || 'word') === 'sentence' ? '句' : '词'}</span>
       <span class="chev">›</span>
     </button>
   `).join('');
@@ -447,6 +502,8 @@ async function handleTrack(data, mode) {
 
 async function openBankSwitcher(data) {
   const app = appRef;
+  const sentence = (data.kind || 'word') === 'sentence';
+  const unit = sentence ? '句' : '词';
   const rows = await Promise.all(data.banks.map(async (bank) => {
     const track = await getCurrentTrack(bank.id);
     return { bank, due: track ? totalDueCount(track.progress) : 0 };
@@ -458,14 +515,14 @@ async function openBankSwitcher(data) {
     <button class="bank-item ${bank.id === data.bank.id ? 'current' : ''}" type="button" data-bank="${bank.id}">
       <span class="bank-item-main">
         <span class="bank-item-name">${esc(bank.name)}</span>
-        <span class="bank-item-sub ${due ? 'amber' : ''}">${due ? `${due} 词待复习` : '暂无待复习'}</span>
+        <span class="bank-item-sub ${due ? 'amber' : ''}">${due ? `${due} ${unit}待复习` : '暂无待复习'}</span>
       </span>
       ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
     </button>
   `).join('');
 
   const sheet = openSheet({
-    title: '切换词库',
+    title: sentence ? '切换句库' : '切换词库',
     body,
     footer: '<button class="ghost-btn wide" type="button" data-cancel>取消</button>',
   });
@@ -488,22 +545,26 @@ async function openPlanSheet(data) {
   }
 
   const plan = data.plan;
+  const sentence = (data.kind || 'word') === 'sentence';
+  const unit = sentence ? '句' : '词';
+  const bankWord = sentence ? '句库' : '词库';
+  const itemName = sentence ? '句子' : '单词';
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="sheet-info">
-      <div class="sheet-kv"><span>词库</span><b>${esc(data.bank.name)}</b></div>
-      <div class="sheet-kv"><span>学习计划</span><b>第 ${Math.min(plan.currentPart, plan.partCount)}/${plan.partCount} 份 · 共 ${data.stats.totalWords} 词</b></div>
+      <div class="sheet-kv"><span>${bankWord}</span><b>${esc(data.bank.name)}</b></div>
+      <div class="sheet-kv"><span>学习计划</span><b>第 ${Math.min(plan.currentPart, plan.partCount)}/${plan.partCount} 份 · 共 ${data.stats.totalWords} ${unit}</b></div>
     </div>
     ${data.hasProgress
       ? '<div class="note-line">已有学习进度，重新分份将在后续版本提供。</div>'
       : '<button class="action-row" type="button" data-action="resplit"><span>重新分份</span><span class="chev">›</span></button>'}
-    <button class="action-row" type="button" data-action="fill-dict"><span>用词典补全音标和释义</span><span class="chev">›</span></button>
+    ${sentence ? '' : '<button class="action-row" type="button" data-action="fill-dict"><span>用词典补全音标和释义</span><span class="chev">›</span></button>'}
     ${data.overview.hasShuffle ? '<button class="action-row" type="button" data-action="remove-rnd"><span>删除乱序轨</span><span class="chev">›</span></button>' : ''}
-    <button class="action-row danger" type="button" data-action="delete"><span>删除词库</span><span class="chev">›</span></button>
+    <button class="action-row danger" type="button" data-action="delete"><span>删除${bankWord}</span><span class="chev">›</span></button>
   `;
 
   const sheet = openSheet({
-    title: '本词库学习计划',
+    title: `本${bankWord}学习计划`,
     subtitle: plan.bankName || data.bank.name,
     body,
   });
@@ -514,8 +575,10 @@ async function openPlanSheet(data) {
       bank: data.bank,
       total: data.stats.totalWords,
       title: '重新分份？',
-      subtitle: `共 ${data.stats.totalWords} 个单词，重新选择份数`,
+      subtitle: `共 ${data.stats.totalWords} 个${itemName}，重新选择份数`,
       confirmText: '确认分份',
+      unit,
+      perPart: sentence ? 15 : 60,
       onConfirm: async ({ partCount, mode }) => {
         const { plan: next } = await resplitPlan(data.current.trackId, { partCount, mode });
         toast(`已重新分为 ${next.partCount} 份`);
@@ -551,7 +614,7 @@ async function openPlanSheet(data) {
 
   body.querySelector('[data-action="delete"]')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
-      title: '删除词库？',
+      title: `删除${bankWord}？`,
       message: `「${data.bank.name}」的两条轨道和全部进度都会被删除。`,
       confirmText: '删除',
       danger: true,
@@ -559,7 +622,7 @@ async function openPlanSheet(data) {
     if (!ok) return;
     await deleteBank(data.bank.id);
     sheet.close();
-    toast('词库已删除');
+    toast(`${bankWord}已删除`);
     await app.refresh();
   });
 }

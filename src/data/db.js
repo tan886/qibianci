@@ -133,13 +133,18 @@ export function shuffleTrackId(bankId) {
 
 /* ---------------- banks ---------------- */
 
+function normalizeBank(bank) {
+  if (!bank) return bank;
+  return { ...bank, kind: bank.kind === 'sentence' ? 'sentence' : 'word' };
+}
+
 export async function listBanks() {
   const banks = await getAll('banks');
-  return banks.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  return banks.map(normalizeBank).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 }
 
 export function getBank(bankId) {
-  return get('banks', bankId);
+  return get('banks', bankId).then(normalizeBank);
 }
 
 async function saveBank(bank) {
@@ -278,6 +283,7 @@ export async function createBankFromItems(name, items, meta = {}) {
     name: bankName,
     createdAt: ts,
     trackMode: 'seq',
+    kind: meta.kind === 'sentence' ? 'sentence' : 'word',
     sourceBankId: meta.sourceBankId || null,
     isShuffleBank: !!meta.isShuffleBank,
   };
@@ -800,7 +806,11 @@ export async function importAll(data) {
   }
   const banks = data.banks
     .filter((b) => b && b.id)
-    .map((b) => ({ ...b, trackMode: b.trackMode === 'rnd' ? 'rnd' : 'seq' }));
+    .map((b) => ({
+      ...b,
+      kind: b.kind === 'sentence' ? 'sentence' : 'word',
+      trackMode: b.trackMode === 'rnd' ? 'rnd' : 'seq',
+    }));
   const tracks = data.tracks
     .filter((t) => t && t.trackId)
     .map((t) => ({

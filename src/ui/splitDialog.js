@@ -7,9 +7,11 @@ export async function openSplitDialog({
   title,
   subtitle,
   confirmText = '开始学习',
+  unit = '词',
+  perPart = 60,
   onConfirm,
 }) {
-  const def = defaultPartsSelection(total);
+  const def = defaultPartsSelection(total, perPart);
   let parts = def.preset || def.custom || 1;
   let isPreset = !!def.preset;
   let sequential = false;
@@ -35,7 +37,7 @@ export async function openSplitDialog({
     </button>
 
     <div class="switch-row">
-      <span class="option-text"><b>不打乱单词顺序</b><small>从最前面开始，一段一段往后切</small></span>
+      <span class="option-text"><b>不打乱${unit}顺序</b><small>从最前面开始，一段一段往后切</small></span>
       <label class="switch">
         <input type="checkbox" data-seq />
         <span class="switch-track"></span>
@@ -66,7 +68,7 @@ export async function openSplitDialog({
     evenCard.classList.toggle('selected', !sequential);
     seqSwitch.checked = sequential;
     seqNote.hidden = !sequential;
-    hint.textContent = `分为 ${parts} 份，每份约 ${averagePartSize(total, parts)} 个单词`;
+    hint.textContent = `分为 ${parts} 份，每份约 ${averagePartSize(total, parts)} 个${unit}`;
   };
 
   body.querySelectorAll('[data-preset]').forEach((btn) => {

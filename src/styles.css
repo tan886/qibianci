@@ -1582,6 +1582,45 @@ html[data-theme="light"] .icon-btn {
   font-size: 27px;
 }
 
+.cz-sentence {
+  width: 100%;
+  max-height: calc(1.35em * 6);
+  overflow-y: auto;
+  padding: 0 2px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  word-break: break-word;
+  color: var(--text);
+  scrollbar-width: none;
+}
+
+.cz-sentence::-webkit-scrollbar {
+  display: none;
+}
+
+.cz-sentence.s40 {
+  font-size: 26px;
+}
+
+.cz-sentence.s90 {
+  font-size: 22px;
+}
+
+.cz-sentence.smore {
+  font-size: 19px;
+}
+
+.cz-speaker-below {
+  margin-top: 16px;
+}
+
+.cz-meaning.sentence {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
 .cz-speaker {
   flex: 0 0 33px;
   width: 33px;
@@ -2120,6 +2159,12 @@ html[data-theme="light"] .cz-example {
   word-break: break-word;
 }
 
+.wl-word.sentence {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 .wl-phonetic {
   font-size: 10px;
   font-style: italic;
@@ -2209,6 +2254,20 @@ html[data-theme="light"] .cz-example {
 .qb-word:disabled {
   color: var(--hint);
   font-size: 24px;
+}
+
+.qb-word.sentence {
+  max-width: 320px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.4;
+  max-height: calc(1.4em * 6);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.qb-word.sentence::-webkit-scrollbar {
+  display: none;
 }
 
 .qb-speaker {
@@ -3092,4 +3151,98 @@ html[data-theme="light"] .trend-caret {
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-2);
+}
+
+/* ---------- 首页底部 Tab（只出现在两个首页） ---------- */
+
+.home-page.has-tabbar {
+  padding-bottom: calc(78px + env(safe-area-inset-bottom));
+}
+
+.home-tabs {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(20, 21, 34, 0.94);
+  border-top: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="light"] .home-tabs {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.home-tab {
+  flex: 1;
+  padding: 9px 8px;
+  border-radius: 12px;
+  color: var(--hint);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.home-tab.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.home-tab-icon {
+  font-size: 15px;
+}
+
+/* ---------- 导入类型切换 / 句子预览 ---------- */
+
+.kind-switch {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--card-2);
+}
+
+.kind-btn {
+  flex: 1;
+  padding: 8px;
+  border-radius: 9px;
+  color: var(--hint);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kind-btn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.pair-hint {
+  margin: 6px 0 8px;
+  font-size: 11px;
+  color: var(--amber);
+}
+
+.prow-sentence {
+  align-items: flex-start;
+}
+
+.prow-sentence .prow-word {
+  flex: 1.2;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.prow-sentence .prow-meaning {
+  flex: 1;
+  line-height: 1.45;
 }

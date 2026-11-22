@@ -37,10 +37,10 @@ export function splitIntoParts(words, parts, mode = 'even') {
  * 「分几份？」弹层的默认选中：
  * 总数 >= 300 → 预设 10；否则 → 自定义 max(1, round(总数 / 60))。
  */
-export function defaultPartsSelection(total) {
+export function defaultPartsSelection(total, perPart = 60) {
   const n = Math.max(0, Number(total) || 0);
-  if (n >= 300) return { preset: 10, custom: null };
-  return { preset: null, custom: Math.max(1, Math.round(n / 60)) };
+  if (n >= 300 && perPart === 60) return { preset: 10, custom: null };
+  return { preset: null, custom: Math.max(1, Math.round(n / perPart)) };
 }
 
 /** 「分为 N 份，每份约 M 个单词」里的 M。 */

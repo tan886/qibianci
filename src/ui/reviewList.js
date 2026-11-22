@@ -4,13 +4,14 @@ import {
   getTrackOverview,
   createBankFromItems,
   createPlan,
+  kvGet,
 } from '../data/db.js';
 import { calcUpcomingReviews } from '../core/scheduler.js';
 import { now } from '../core/clock.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openSplitDialog } from './splitDialog.js';
 
-function cardHtml(group, ts, due) {
+function cardHtml(group, ts, due, unit = '词') {
   const percent = Math.min(100, Math.round((group.stage / 7) * 100));
   const sub = due
     ? `已完成前 ${group.stage} 遍 · 现在就可以复习`
@@ -19,7 +20,7 @@ function cardHtml(group, ts, due) {
     <div class="review-card">
       <div class="rc-head">
         <div class="rc-title">第 ${group.part} 份 · ${group.label}</div>
-        <div class="rc-count">${group.count} 词</div>
+        <div class="rc-count">${group.count} ${unit}</div>
       </div>
       <div class="rc-sub">${esc(sub)}</div>
       <div class="thin-track"><div class="thin-fill" style="width:${percent}%"></div></div>
@@ -32,8 +33,9 @@ function cardHtml(group, ts, due) {
   `;
 }
 
-function hardPanel(app, { bank, track, markedWords }) {
+function hardPanel(app, { bank, track, markedWords, sentence = false }) {
   let sort = 'markedAt';
+  const unit = sentence ? '句' : '词';
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="sort-row">
@@ -44,10 +46,10 @@ function hardPanel(app, { bank, track, markedWords }) {
   `;
   const sheet = openSheet({
     title: '难词本',
-    subtitle: `${markedWords.length} 个标记词`,
+    subtitle: `${markedWords.length} 个标记${unit}`,
     body,
     footer: `
-      <button class="ghost-btn" type="button" data-generate>生成词本</button>
+      <button class="ghost-btn" type="button" data-generate>${sentence ? '生成句本' : '生成词本'}</button>
       <button class="primary-btn" type="button" data-start>直接复习</button>
     `,
   });
@@ -69,9 +71,11 @@ function hardPanel(app, { bank, track, markedWords }) {
     await openSplitDialog({
       bank,
       total: markedWords.length,
-      title: '难词本组成词本',
-      subtitle: '将难词本组成独立词本，从第 1 遍重新开始完整 7 遍复习',
-      confirmText: '生成词本',
+      title: sentence ? '难句本组成句本' : '难词本组成词本',
+      subtitle: `将难词本组成独立${sentence ? '句本' : '词本'}，从第 1 遍重新开始完整 7 遍复习`,
+      confirmText: sentence ? '生成句本' : '生成词本',
+      unit: sentence ? '句' : '词',
+      perPart: sentence ? 15 : 60,
       onConfirm: async ({ partCount, mode }) => {
         const items = markedWords.map((w) => ({
           word: w.word,
@@ -79,8 +83,11 @@ function hardPanel(app, { bank, track, markedWords }) {
           phonetic: w.phonetic,
           syllables: w.syllables,
         }));
-        const name = `难词本·${track.name || bank.name}`;
-        const { bank: newBank } = await createBankFromItems(name, items, { sourceBankId: bank.id });
+        const name = `${sentence ? '难句本' : '难词本'}·${track.name || bank.name}`;
+        const { bank: newBank } = await createBankFromItems(name, items, {
+          sourceBankId: bank.id,
+          kind: sentence ? 'sentence' : 'word',
+        });
         await createPlan(newBank.id, { partCount, mode });
         await app.setCurrentBankId(newBank.id);
         toast(`已生成「${newBank.name}」`);
@@ -90,11 +97,11 @@ function hardPanel(app, { bank, track, markedWords }) {
   });
 }
 
-function freePanel(app, { freeParts }) {
+function freePanel(app, { freeParts, unit = '词' }) {
   const body = document.createElement('div');
   body.innerHTML = freeParts.map((p) => `
     <button class="action-row" type="button" data-part="${p.part}">
-      <span>第 ${p.part} 份 · ${p.count} 词</span>
+      <span>第 ${p.part} 份 · ${p.count} ${unit}</span>
       <span class="chev">›</span>
     </button>
   `).join('');
@@ -114,7 +121,13 @@ function freePanel(app, { freeParts }) {
 export async function renderReviewList(app) {
   const banks = await listBanks();
   const bankId = await app.getCurrentBankId();
-  const bank = banks.find((b) => b.id === bankId) || banks[0];
+  const homeKind = (await kvGet('homeKind', 'word')) === 'sentence' ? 'sentence' : 'word';
+  const bank = banks.find((b) => b.id === bankId && (b.kind || 'word') === homeKind)
+    || banks.find((b) => (b.kind || 'word') === homeKind)
+    || banks.find((b) => b.id === bankId);
+  const sentence = (bank?.kind || 'word') === 'sentence';
+  const unit = sentence ? '句' : '词';
+  const itemName = sentence ? '句子' : '单词';
 
   if (!bank) {
     app.root.innerHTML = `
@@ -125,8 +138,8 @@ export async function renderReviewList(app) {
           <div class="topbar-spacer"></div>
         </header>
         <div class="empty-state">
-          <div class="empty-title">还没有词库</div>
-          <div class="empty-sub">先去导入一个词库再来复习</div>
+          <div class="empty-title">还没有${sentence ? '句库' : '词库'}</div>
+          <div class="empty-sub">先去导入一个${sentence ? '句库' : '词库'}再来复习</div>
           <button class="primary-btn" type="button" data-action="back">返回首页</button>
         </div>
       </div>
@@ -166,15 +179,15 @@ export async function renderReviewList(app) {
   const freeCount = freeParts.reduce((n, p) => n + p.count, 0);
 
   const summary = dueGroups.length
-    ? `${dueGroups.length} 份待复习 · 共 ${dueWords} 词`
+    ? `${dueGroups.length} 份待复习 · 共 ${dueWords} ${unit}`
     : '暂无到期 · 下面是要等的';
 
   let content = '';
   if (!plan || !hasStarted) {
     content = `
       <div class="empty-state small">
-        <div class="empty-title">这份词本还没开始学</div>
-        <div class="empty-sub">学完一份后，这里会出现要复习的单词</div>
+        <div class="empty-title">这份${sentence ? '句库' : '词本'}还没开始学</div>
+        <div class="empty-sub">学完一份后，这里会出现要复习的${itemName}</div>
         <button class="primary-btn" type="button" data-action="back">返回首页</button>
       </div>
     `;
@@ -188,10 +201,10 @@ export async function renderReviewList(app) {
     `;
   } else {
     const dueHtml = dueGroups.length
-      ? `<div class="section-title">选一份开始复习</div>${dueGroups.map((g) => cardHtml(g, ts, true)).join('')}`
+      ? `<div class="section-title">选一份开始复习</div>${dueGroups.map((g) => cardHtml(g, ts, true, unit)).join('')}`
       : '';
     const waitHtml = waitingGroups.length
-      ? `<div class="section-title">${dueGroups.length ? '下面是要等的' : '暂无到期 · 下面是要等的'}</div>${waitingGroups.map((g) => cardHtml(g, ts, false)).join('')}`
+      ? `<div class="section-title">${dueGroups.length ? '下面是要等的' : '暂无到期 · 下面是要等的'}</div>${waitingGroups.map((g) => cardHtml(g, ts, false, unit)).join('')}`
       : '';
     content = dueHtml + waitHtml;
   }
@@ -216,8 +229,8 @@ export async function renderReviewList(app) {
           <span class="chev" data-more-chev>▾</span>
         </button>
         <div class="more-panel" hidden>
-          <button class="action-row" type="button" data-hard><span>难词本 · ${markedWords.length} 词</span><span class="chev">›</span></button>
-          <button class="action-row" type="button" data-free><span>自主复习 · ${freeCount} 词</span><span class="chev">›</span></button>
+          <button class="action-row" type="button" data-hard><span>难词本 · ${markedWords.length} ${unit}</span><span class="chev">›</span></button>
+          <button class="action-row" type="button" data-free><span>自主复习 · ${freeCount} ${unit}</span><span class="chev">›</span></button>
         </div>
       </div>
 
@@ -249,15 +262,15 @@ export async function renderReviewList(app) {
       toast('难词本还是空的');
       return;
     }
-    hardPanel(app, { bank, track: current, markedWords });
+    hardPanel(app, { bank, track: current, markedWords, sentence });
   });
 
   app.root.querySelector('[data-free]').addEventListener('click', () => {
     if (!freeParts.length) {
-      toast('还没有学满七遍的单词');
+      toast(`还没有学满七遍的${itemName}`);
       return;
     }
-    freePanel(app, { freeParts });
+    freePanel(app, { freeParts, unit });
   });
 
   app.setCleanup(null);

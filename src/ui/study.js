@@ -46,6 +46,9 @@ export async function renderStudy(app) {
     simplePage(app, '还没有词库', '先去导入一个词库，再开始学习');
     return;
   }
+  const sentence = (bank.kind || 'word') === 'sentence';
+  const unit = sentence ? '句' : '词';
+  const itemName = sentence ? '句子' : '单词';
 
   const trackId = await getCurrentTrackId(bankId);
   const track = await getTrack(trackId);
@@ -55,7 +58,7 @@ export async function renderStudy(app) {
   }
   const plan = track.plan;
   if (plan.currentPart > plan.partCount) {
-    simplePage(app, '词库已学完', '七遍已学完，可以随时自主复习');
+    simplePage(app, `${sentence ? '句库' : '词库'}已学完`, '七遍已学完，可以随时自主复习');
     return;
   }
 
@@ -83,7 +86,7 @@ export async function renderStudy(app) {
   }
 
   if (!queue.length) {
-    simplePage(app, '本份没有需要学的单词', '这些词可能已经认识或学过了，去复习里看看吧');
+    simplePage(app, `本份没有需要学的${itemName}`, `这些${itemName}可能已经认识或学过了，去复习里看看吧`);
     return;
   }
 
@@ -114,10 +117,14 @@ export async function renderStudy(app) {
   if (session.groupStart > session.cursor) session.groupStart = 0;
   if (session.groupNo < 1) session.groupNo = 1;
 
-  const displayMap = await enrichWords(queue);
-  const displayOf = (word) => (word ? (displayMap.get(word.id) || word) : word);
+  const displayMap = sentence ? null : await enrichWords(queue);
+  const displayOf = (word) => {
+    if (!word) return word;
+    return displayMap?.get(word.id) || word;
+  };
 
   const card = createCard({
+    sentence,
     onAnswer: (rating) => handleAnswer(rating),
     onMark: (word) => handleMark(word),
     onEdit: (word) => handleEdit(word),
@@ -365,14 +372,14 @@ export async function renderStudy(app) {
     app.root.innerHTML = `
       <div class="page finish-page">
         <div class="finish-badge">本份已完成</div>
-        <h1 class="finish-title">本份 ${n} 词学完</h1>
-        <p class="finish-sub">全部 ${n} 个单词已学完 · 这份单词从此是你的了</p>
+        <h1 class="finish-title">本份 ${n} ${unit}学完</h1>
+        <p class="finish-sub">全部 ${n} 个${itemName}已学完 · 这份${itemName}从此是你的了</p>
         <div class="finish-pills">
-          <span class="finish-pill"><b>${formatClock(ts + 30 * MINUTE)}</b> 30分钟后（第3遍）· ${n}词</span>
-          <span class="finish-pill"><b>${formatClock(ts + 12 * HOUR)}</b> 12小时后（第4遍）· ${n}词</span>
+          <span class="finish-pill"><b>${formatClock(ts + 30 * MINUTE)}</b> 30分钟后（第3遍）· ${n}${unit}</span>
+          <span class="finish-pill"><b>${formatClock(ts + 12 * HOUR)}</b> 12小时后（第4遍）· ${n}${unit}</span>
         </div>
         <button class="finish-link" type="button" data-reminder>开启复习提醒（每天 20:00）</button>
-        <div class="finish-today">${streakInfo.streakDays > 0 ? `🔥 连续打卡 ${streakInfo.streakDays} 天 · ` : ''}今日已学 <b>${todayNew}</b> 个单词</div>
+        <div class="finish-today">${streakInfo.streakDays > 0 ? `🔥 连续打卡 ${streakInfo.streakDays} 天 · ` : ''}今日已学 <b>${todayNew}</b> 个词/句</div>
         <button class="primary-btn wide" type="button" data-home>返回首页</button>
       </div>
     `;

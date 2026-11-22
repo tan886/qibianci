@@ -1,0 +1,562 @@
+import {
+  getBank,
+  getCurrentTrackId,
+  getTrack,
+  saveProgressEntry,
+  toggleMark,
+  updateWordMeaning,
+  appendMarkedReviewLog,
+} from '../data/db.js';
+import { getSettings } from '../data/settings.js';
+import { now } from '../core/clock.js';
+import { calcUpcomingReviews, findEarlyStage, getRoundLabel } from '../core/scheduler.js';
+import { applyReviewRating, applyFreeReviewRating } from '../core/review.js';
+import { DAY } from '../core/constants.js';
+import { createCard } from './card.js';
+import { esc, toast, openSheet, formatRemaining } from './dom.js';
+import { openMeaningEditor } from './wordEditor.js';
+import { speak } from '../platform/speech.js';
+
+function startOfDay(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function todayNewCount(track, ts) {
+  const start = startOfDay(ts);
+  return Object.values(track.progress || {})
+    .filter((p) => p && p.firstStudyAt >= start && p.firstStudyAt < start + DAY)
+    .length;
+}
+
+function simplePage(app, title, sub) {
+  app.root.innerHTML = `
+    <div class="page">
+      <div class="empty-state">
+        <div class="empty-title">${esc(title)}</div>
+        <div class="empty-sub">${esc(sub)}</div>
+        <button class="primary-btn" type="button" data-home>返回首页</button>
+      </div>
+    </div>
+  `;
+  app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+  app.setCleanup(null);
+}
+
+function waitingPage(app, { bank, track, part, stage, groups, ts }) {
+  const hasStarted = Object.values(track.progress || {}).some((p) => p && Number(p.stage) >= 2);
+  if (!hasStarted) {
+    simplePage(app, '这份词本还没开始学', '学完一份后，这里会出现要复习的单词');
+    return;
+  }
+
+  const waiting = groups.filter((g) => g.nextReviewAt > ts);
+  const due = groups.filter((g) => g.due);
+  let earlyPart = part;
+  let earlyStage = stage;
+  if (!earlyPart && groups.length) earlyPart = groups[0].part;
+  if (!earlyStage) earlyStage = findEarlyStage(track.progress, earlyPart);
+  if (!earlyStage && groups.length) {
+    const g = groups.find((x) => x.part === earlyPart) || groups[0];
+    earlyPart = g.part;
+    earlyStage = g.stage;
+  }
+
+  const rows = (waiting.length ? waiting : groups).map((g) => {
+    const percent = Math.min(100, Math.round((g.stage / 7) * 100));
+    const left = g.nextReviewAt - ts;
+    return `
+      <div class="wait-row">
+        <div class="wait-head">
+          <span>第 ${g.part} 份 · ${g.label}</span>
+          <span>${g.nextReviewAt > ts ? `${formatRemaining(left)}后` : '现在可以复习'}</span>
+        </div>
+        <div class="thin-track"><div class="thin-fill" style="width:${percent}%"></div></div>
+      </div>
+    `;
+  }).join('');
+
+  app.root.innerHTML = `
+    <div class="page review-wait">
+      <header class="topbar">
+        <button class="icon-btn" type="button" data-action="back" aria-label="返回">‹</button>
+        <div class="topbar-title">复习</div>
+        <div class="topbar-spacer"></div>
+      </header>
+
+      <div class="empty-state small">
+        <div class="empty-title">还没到复习时间</div>
+        <div class="empty-sub">现在复习会浪费一次记忆周期 · 到点我会提醒你</div>
+      </div>
+
+      <div class="card wait-card">
+        <div class="wait-title">${esc(bank.name)}${track.mode === 'rnd' ? ' · 乱序轨' : ''}</div>
+        ${rows || '<div class="mini-empty">记忆正在巩固中，明天再见</div>'}
+      </div>
+
+      <div class="wait-actions">
+        ${earlyStage ? '<button class="primary-btn wide" type="button" data-early>提前复习</button>' : ''}
+        ${due.length ? '<button class="ghost-btn wide" type="button" data-due>有到期任务，去复习列表</button>' : ''}
+        <button class="ghost-btn wide" type="button" data-home>返回首页</button>
+      </div>
+    </div>
+  `;
+
+  app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('review-list'));
+  app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+  app.root.querySelector('[data-early]')?.addEventListener('click', () => {
+    app.navigate(`review-session?part=${earlyPart}&stage=${earlyStage}&early=1`);
+  });
+  app.root.querySelector('[data-due]')?.addEventListener('click', () => app.navigate('review-list'));
+  app.setCleanup(null);
+}
+
+function completionPage(app, { title, todayNew, hardCount, streakText }) {
+  app.root.innerHTML = `
+    <div class="page finish-page review-done">
+      <div class="done-icon">🎉</div>
+      <h1 class="finish-title">${esc(title)}</h1>
+      <div class="done-streak">${esc(streakText)}</div>
+      <div class="done-stat">今日已学 <b>${todayNew}</b> 个单词</div>
+      ${hardCount ? `
+        <button class="hard-card" type="button" data-hard>
+          🔥 本份还有 ${hardCount} 个难词没攻克，建议来一轮攻坚遍 ›
+        </button>
+      ` : ''}
+      <button class="primary-btn wide" type="button" data-home>返回首页</button>
+    </div>
+  `;
+  app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+  app.root.querySelector('[data-hard]')?.addEventListener('click', () => {
+    app.navigate('review-session?marked=1&sort=markedAt');
+  });
+  app.setCleanup(null);
+}
+
+function runSession({
+  app,
+  bank,
+  track,
+  queue,
+  part,
+  stage,
+  infoTitle,
+  settings,
+  allowSmartRepeat = false,
+  onRating,
+  onKnown,
+  onFinish,
+}) {
+  const session = {
+    queue: [...queue],
+    index: 0,
+    part,
+    stage,
+    cardShownAt: now(),
+    smartCounts: new Map(),
+    seen: [],
+    finished: false,
+  };
+
+  const card = createCard({
+    onAnswer: (rating) => handleAnswer(rating),
+    onKnown: () => handleKnown(),
+    onMark: (word) => handleMark(word),
+    onEdit: (word) => handleEdit(word),
+    onSpeak: (word) => {
+      if (!speak(word.word)) toast('系统 TTS 不可用');
+    },
+    onPeek: () => handlePeek(),
+    onPeekPrev: () => handlePeekPrev(),
+  });
+
+  app.root.innerHTML = '';
+  app.root.appendChild(card.el);
+  app.setCleanup(null);
+
+  let advancing = false;
+  let peekIndex = -1;
+
+  function progressOf(word) {
+    return word ? track.progress[word.id] : null;
+  }
+
+  function rememberSeen(word) {
+    if (!word) return;
+    if (session.seen.some((w) => w.id === word.id)) return;
+    session.seen.push(word);
+    if (session.seen.length > 60) session.seen.shift();
+  }
+
+  function updateInfo() {
+    const total = session.queue.length;
+    const percent = total ? Math.round((session.index / total) * 100) : 0;
+    card.updateInfo({
+      title: infoTitle,
+      countdown: '不限时',
+      meta: `已复习 ${session.index} / ${total}`,
+      percent,
+    });
+  }
+
+  async function finish() {
+    if (session.finished) return;
+    session.finished = true;
+    await onFinish({ session });
+  }
+
+  function showCard() {
+    if (session.index >= session.queue.length) {
+      finish();
+      return;
+    }
+    const word = session.queue[session.index];
+    if (!word) {
+      session.index += 1;
+      showCard();
+      return;
+    }
+    card.setWord(word, progressOf(word), { expanded: false });
+    session.cardShownAt = now();
+    updateInfo();
+  }
+
+  function maybeRepeat(word, rating, dwell) {
+    if (!allowSmartRepeat || !settings.smartRepeat) return;
+    const count = session.smartCounts.get(word.id) || 0;
+    if (count >= 3) return;
+    let reason = '';
+    if (rating === 'unfamiliar') reason = 'unfamiliar';
+    else if (dwell >= 12_000 && session.stage >= 4) reason = 'dwell';
+    if (!reason) return;
+    session.smartCounts.set(word.id, count + 1);
+    session.queue.push(word);
+    toast(reason === 'unfamiliar' ? '已加入加练，稍后再出现一次' : '这个词刚才想了较久，再加练一次');
+  }
+
+  async function advance() {
+    session.index += 1;
+    updateInfo();
+    if (session.index >= session.queue.length) {
+      await finish();
+    } else {
+      showCard();
+    }
+  }
+
+  async function handleAnswer(rating) {
+    if (advancing || card.isPeek) return;
+    const word = session.queue[session.index];
+    if (!word) return;
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 250);
+
+    const ts = now();
+    const dwell = ts - session.cardShownAt;
+    maybeRepeat(word, rating, dwell);
+    await onRating(word, rating, { ts, dwell, session });
+    rememberSeen(word);
+    await advance();
+  }
+
+  async function handleKnown() {
+    if (advancing || card.isPeek) return;
+    const word = session.queue[session.index];
+    if (!word) return;
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 250);
+
+    app.root.querySelector('.st-known')?.classList.add('done');
+    await onKnown(word, { ts: now(), session });
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    rememberSeen(word);
+    await advance();
+  }
+
+  async function handleMark(word) {
+    if (!word) return;
+    try {
+      const p = await toggleMark(track.trackId, word.id, session.part);
+      track.progress[word.id] = p;
+      card.setProgress(p);
+      if (navigator.vibrate) navigator.vibrate(20);
+      toast(p.marked ? '已加入难词本' : '已移出难词本');
+    } catch (err) {
+      toast(err.message || '标记失败');
+    }
+  }
+
+  function handleEdit(word) {
+    if (!word) return;
+    openMeaningEditor(word, async (value) => {
+      await updateWordMeaning(track.trackId, word.id, value);
+      word.meaning = value;
+      card.rerender();
+    });
+  }
+
+  function handlePeek() {
+    if (!session.seen.length) {
+      toast('还没有更早的词');
+      return;
+    }
+    peekIndex = session.seen.length - 1;
+    const word = session.seen[peekIndex];
+    card.setPeek(word, progressOf(word));
+  }
+
+  function handlePeekPrev() {
+    if (peekIndex <= 0) {
+      toast('已经是最早的词了');
+      return;
+    }
+    peekIndex -= 1;
+    const word = session.seen[peekIndex];
+    card.setPeek(word, progressOf(word));
+  }
+
+  showCard();
+  return session;
+}
+
+function hardDetailSheet(app, track, markedWords) {
+  const body = document.createElement('div');
+  body.innerHTML = `
+    <div class="hard-detail">
+      ${markedWords.map((w) => `
+        <div class="prow">
+          <span class="prow-word">${esc(w.word)}</span>
+          <span class="prow-meaning">${esc(w.meaning)}</span>
+          <span class="badge">第${w.part || '?'}份</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  const sheet = openSheet({
+    title: '还有难词没攻克',
+    subtitle: `共 ${markedWords.length} 个，建议再来一轮`,
+    body,
+    footer: '<button class="ghost-btn wide" type="button" data-close>关闭</button>',
+  });
+  sheet.footer.querySelector('[data-close]').addEventListener('click', () => sheet.close());
+}
+
+export async function renderReviewPage(app) {
+  const query = app.getQuery();
+  const bankId = await app.getCurrentBankId();
+  const bank = bankId ? await getBank(bankId) : null;
+  if (!bank) {
+    simplePage(app, '还没有词库', '先去导入一个词库再来复习');
+    return;
+  }
+
+  const trackId = await getCurrentTrackId(bankId);
+  const track = await getTrack(trackId);
+  if (!track?.plan) {
+    simplePage(app, '还没有学习计划', '先在首页开始学习一份');
+    return;
+  }
+
+  const ts = now();
+  const progress = track.progress || {};
+  const plan = track.plan;
+  const settings = await getSettings();
+  const free = query.get('free') === '1';
+  const markedMode = query.get('marked') === '1';
+
+  if (markedMode) {
+    const sort = query.get('sort') === 'part' ? 'part' : 'markedAt';
+    let markedWords = track.words.filter((w) => progress[w.id]?.marked);
+    markedWords = markedWords.slice().sort((a, b) => {
+      const pa = progress[a.id]?.markedAt || 0;
+      const pb = progress[b.id]?.markedAt || 0;
+      if (sort === 'part') {
+        return (Number(a.part) - Number(b.part)) || (pb - pa);
+      }
+      return pb - pa;
+    });
+    if (!markedWords.length) {
+      simplePage(app, '难词本还是空的', '在背词卡或词表里点「难词本」把词加进来');
+      return;
+    }
+
+    const stats = { total: markedWords.length, known: 0, unknown: 0 };
+    const log = [];
+    runSession({
+      app,
+      bank,
+      track,
+      queue: markedWords,
+      part: 0,
+      stage: 4,
+      infoTitle: `难词本 · ${markedWords.length} 词`,
+      settings: { ...settings, smartRepeat: false },
+      allowSmartRepeat: false,
+      onRating: async (word, rating, { ts: t }) => {
+        log.push({ wordId: word.id, rating, at: t, stage: -1, source: 'marked' });
+        if (rating === 'remember') stats.known += 1;
+        else stats.unknown += 1;
+      },
+      onKnown: async (word, { ts: t }) => {
+        log.push({ wordId: word.id, rating: 'remember', at: t, stage: -1, source: 'marked', known: true });
+        stats.known += 1;
+        toast('已归入我认识的词');
+      },
+      onFinish: async () => {
+        await appendMarkedReviewLog(track.trackId, log);
+        const remaining = track.words.filter((w) => track.progress[w.id]?.marked);
+        const ts2 = now();
+        app.root.innerHTML = `
+          <div class="page finish-page review-done">
+            <div class="done-icon">🎉</div>
+            <h1 class="finish-title">难词本复习完成</h1>
+            <div class="done-streak">共 ${stats.total} 词 · 认识 ${stats.known} · 不认识 ${stats.unknown}</div>
+            <div class="marked-summary">
+              <div><b>${stats.total}</b><span>总数</span></div>
+              <div><b>${stats.known}</b><span>认识</span></div>
+              <div><b>${stats.unknown}</b><span>不认识</span></div>
+            </div>
+            <div class="done-stat">今日已学 <b>${todayNewCount(track, ts2)}</b> 个单词</div>
+            <button class="primary-btn wide" type="button" data-home>返回首页</button>
+          </div>
+        `;
+        app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+        app.setCleanup(null);
+        if (remaining.length && app.getRoute() === 'review-session') {
+          setTimeout(() => {
+            if (app.getRoute() === 'review-session') hardDetailSheet(app, track, remaining);
+          }, 1500);
+        }
+      },
+    });
+    return;
+  }
+
+  if (free) {
+    const part = Math.min(Number(query.get('part')) || plan.currentPart, plan.partCount);
+    const queue = track.words.filter((w) => {
+      const p = progress[w.id];
+      return Number(w.part) === part
+        && p
+        && Number(p.stage) >= 7
+        && p.firstStudyAt;
+    });
+    if (!queue.length) {
+      simplePage(app, '本份暂无可自主复习的单词', '本份还没有学满七遍的单词，先学完再来巩固吧');
+      return;
+    }
+
+    runSession({
+      app,
+      bank,
+      track,
+      queue,
+      part,
+      stage: 7,
+      infoTitle: `第 ${part} 份 · 自主复习`,
+      settings,
+      allowSmartRepeat: false,
+      onRating: async (word, rating, { ts: t }) => {
+        const p = applyFreeReviewRating(track.progress[word.id] || {}, rating, t);
+        await saveProgressEntry(track.trackId, word.id, p, part);
+        track.progress[word.id] = p;
+      },
+      onKnown: async (word, { ts: t }) => {
+        const p = applyFreeReviewRating(track.progress[word.id] || {}, 'remember', t);
+        p.known = true;
+        p.knownAt = t;
+        await saveProgressEntry(track.trackId, word.id, p, part);
+        track.progress[word.id] = p;
+        toast('已归入我认识的词');
+      },
+      onFinish: async () => {
+        const t = now();
+        const partWords = track.words.filter((w) => Number(w.part) === part);
+        const hardCount = partWords.filter((w) => track.progress[w.id]?.marked).length;
+        completionPage(app, {
+          title: '本份已再巩固一遍',
+          todayNew: todayNewCount(track, t),
+          hardCount,
+          streakText: '开始你的打卡之旅',
+        });
+      },
+    });
+    return;
+  }
+
+  let part = Number(query.get('part')) || 0;
+  let stage = Number(query.get('stage')) || 0;
+  const early = query.get('early') === '1';
+  const groups = calcUpcomingReviews(progress, ts);
+  const dueGroups = groups.filter((g) => g.due);
+
+  if (!part) {
+    if (dueGroups.length) {
+      part = dueGroups[0].part;
+      stage = dueGroups[0].stage;
+    } else {
+      part = Math.min(plan.currentPart, plan.partCount);
+      stage = findEarlyStage(progress, part);
+    }
+  }
+  if (!stage) stage = findEarlyStage(progress, part);
+
+  if (!part || !stage || stage < 2 || stage >= 7) {
+    waitingPage(app, { bank, track, part, stage, groups, ts });
+    return;
+  }
+
+  const partWords = track.words.filter((w) => Number(w.part) === Number(part));
+  const queue = partWords.filter((w) => {
+    const p = progress[w.id];
+    if (!p) return false;
+    if (Number(p.stage) !== Number(stage)) return false;
+    if (!p.firstStudyAt) return false;
+    if (early) return true;
+    return p.nextReviewAt != null && p.nextReviewAt > 0 && p.nextReviewAt <= ts;
+  });
+
+  if (!queue.length) {
+    waitingPage(app, { bank, track, part, stage, groups, ts });
+    return;
+  }
+
+  if (early) toast(`提前复习：只复习第 ${stage + 1} 遍`);
+
+  runSession({
+    app,
+    bank,
+    track,
+    queue,
+    part,
+    stage,
+    infoTitle: `第 ${part} 份 · ${getRoundLabel(stage + 1)}${early ? ' · 提前' : ''}`,
+    settings,
+    allowSmartRepeat: true,
+    onRating: async (word, rating, { ts: t, dwell }) => {
+      const p = applyReviewRating(track.progress[word.id] || {}, rating, t);
+      if (dwell >= 5_000) {
+        p.hesitateCount = (Number(p.hesitateCount) || 0) + 1;
+      }
+      await saveProgressEntry(track.trackId, word.id, p, part);
+      track.progress[word.id] = p;
+    },
+    onKnown: async (word, { ts: t }) => {
+      const p = applyReviewRating(track.progress[word.id] || {}, 'remember', t, { known: true });
+      await saveProgressEntry(track.trackId, word.id, p, part);
+      track.progress[word.id] = p;
+      toast('已归入我认识的词 · 学习计划里不再出现');
+    },
+    onFinish: async () => {
+      const t = now();
+      const hardCount = partWords.filter((w) => track.progress[w.id]?.marked).length;
+      completionPage(app, {
+        title: '今日打卡成功！',
+        todayNew: todayNewCount(track, t),
+        hardCount,
+        streakText: '开始你的打卡之旅',
+      });
+    },
+  });
+}

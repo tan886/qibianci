@@ -1,0 +1,559 @@
+import {
+  getBank,
+  getCurrentTrackId,
+  getTrack,
+  commitStudiedWords,
+  saveStudyDraft,
+  getStudyDraft,
+  clearStudyDraft,
+  toggleMark,
+  updateWordMeaning,
+  updatePlan,
+  saveProgressEntry,
+  setKnown,
+} from '../data/db.js';
+import { getSettings } from '../data/settings.js';
+import { now } from '../core/clock.js';
+import { STUDY, MINUTE, HOUR, DAY } from '../core/constants.js';
+import { createCard } from './card.js';
+import { esc, toast, formatClock } from './dom.js';
+import { openMeaningEditor } from './wordEditor.js';
+import { speak } from '../platform/speech.js';
+
+function startOfDay(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function simplePage(app, title, sub, actionText = '返回首页') {
+  app.root.innerHTML = `
+    <div class="page">
+      <div class="empty-state">
+        <div class="empty-title">${esc(title)}</div>
+        <div class="empty-sub">${esc(sub)}</div>
+        <button class="primary-btn" type="button" data-home>${esc(actionText)}</button>
+      </div>
+    </div>
+  `;
+  app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+  app.setCleanup(null);
+}
+
+export async function renderStudy(app) {
+  const bankId = await app.getCurrentBankId();
+  const bank = bankId ? await getBank(bankId) : null;
+  if (!bank) {
+    simplePage(app, '还没有词库', '先去导入一个词库，再开始学习');
+    return;
+  }
+
+  const trackId = await getCurrentTrackId(bankId);
+  const track = await getTrack(trackId);
+  if (!track?.plan) {
+    simplePage(app, '还没有学习计划', '先在首页点「开始学习」并选择份数');
+    return;
+  }
+  const plan = track.plan;
+  if (plan.currentPart > plan.partCount) {
+    simplePage(app, '词库已学完', '七遍已学完，可以随时自主复习');
+    return;
+  }
+
+  const part = Math.min(plan.currentPart, plan.partCount);
+  const settings = await getSettings();
+  const draft = await getStudyDraft(trackId);
+
+  let queue = null;
+  let restored = null;
+  if (draft && draft.part === part && Array.isArray(draft.queueIds)) {
+    const mapped = draft.queueIds
+      .map((id) => track.words.find((w) => w.id === id))
+      .filter(Boolean);
+    if (mapped.length === draft.queueIds.length && mapped.every((w) => Number(w.part) === part)) {
+      queue = mapped;
+      restored = draft;
+    }
+  }
+  if (!queue) {
+    queue = track.words.filter((w) => {
+      if (Number(w.part) !== part) return false;
+      const p = track.progress[w.id];
+      return !p?.known && !(Number(p?.stage) >= 2);
+    });
+  }
+
+  if (!queue.length) {
+    simplePage(app, '本份没有需要学的单词', '这些词可能已经认识或学过了，去复习里看看吧');
+    return;
+  }
+
+  const ts = now();
+  const groupSize = Math.max(1, Math.ceil(queue.length / 5));
+  const session = {
+    trackId,
+    part,
+    queue,
+    groupSize,
+    cursor: Math.max(0, Math.min(queue.length, restored?.cursor ?? 0)),
+    phase: restored?.phase === 'review' ? 'review' : 'study',
+    studiedIds: new Set(restored?.studiedIds || []),
+    groupStart: restored?.groupStart ?? Math.floor((restored?.cursor ?? 0) / groupSize) * groupSize,
+    groupNo: restored?.groupNo ?? Math.floor((restored?.cursor ?? 0) / groupSize) + 1,
+    groupStartAt: restored?.groupStartAt ?? ts,
+    totalStartAt: restored?.totalStartAt ?? ts,
+    totalUp: !!restored?.totalUp,
+    reviewIds: (restored?.reviewIds || []).filter((id) => track.words.some((w) => w.id === id)),
+    reviewIndex: restored?.reviewIndex ?? 0,
+    reviewGroupNo: restored?.reviewGroupNo ?? 1,
+    seen: [],
+    repeated: new Map(),
+    finished: false,
+    settings,
+  };
+
+  if (session.groupStart > session.cursor) session.groupStart = 0;
+  if (session.groupNo < 1) session.groupNo = 1;
+
+  const card = createCard({
+    onAnswer: (rating) => handleAnswer(rating),
+    onMark: (word) => handleMark(word),
+    onEdit: (word) => handleEdit(word),
+    onSpeak: (word) => {
+      if (!speak(word.word)) toast('系统 TTS 不可用');
+    },
+    onKnown: () => handleKnown(),
+    onPeek: () => handlePeek(),
+    onPeekPrev: () => handlePeekPrev(),
+  });
+
+  app.root.innerHTML = '';
+  app.root.appendChild(card.el);
+
+  let timer = 0;
+  let advancing = false;
+  let peekIndex = -1;
+
+  function groupIndexNo() {
+    return session.groupNo;
+  }
+
+  function currentWord() {
+    return session.queue[session.cursor];
+  }
+
+  function progressOf(word) {
+    return word ? track.progress[word.id] : null;
+  }
+
+  function firstEncounter(word) {
+    const p = progressOf(word);
+    if (!p) return true;
+    return Number(p.stage) === 0 && !p.marked;
+  }
+
+  function rememberSeen(word) {
+    if (!word) return;
+    if (session.seen.some((w) => w.id === word.id)) return;
+    session.seen.push(word);
+    if (session.seen.length > 60) session.seen.shift();
+  }
+
+  function updateStudyInfo() {
+    const countdown = !session.settings.studyTimer
+      ? '计时关闭'
+      : session.phase === 'review'
+        ? '不限时'
+        : session.totalUp
+          ? '30 分钟已到'
+          : (() => {
+            const left = Math.max(0, session.groupStartAt + STUDY.GROUP_MS - now());
+            const m = Math.floor(left / MINUTE);
+            const s = Math.floor((left % MINUTE) / 1000);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          })();
+    const title = session.phase === 'study'
+      ? `第 ${groupIndexNo()} 组 · 5分钟学习`
+      : `第 ${session.reviewGroupNo} 组 · 继续复习（不限时）`;
+    const total = session.queue.length;
+    const percent = total ? Math.round((session.studiedIds.size / total) * 100) : 0;
+    card.updateInfo({
+      title,
+      countdown,
+      meta: `已复习 ${session.studiedIds.size} / ${total}`,
+      percent,
+    });
+  }
+
+  function showCurrentStudyWord() {
+    if (session.cursor >= session.queue.length) {
+      enterReview().catch((err) => toast(err.message || '进入复习失败'));
+      return;
+    }
+    const word = currentWord();
+    if (!word) {
+      session.cursor += 1;
+      showCurrentStudyWord();
+      return;
+    }
+    card.setWord(word, progressOf(word), { expanded: firstEncounter(word) });
+    updateStudyInfo();
+  }
+
+  function showReviewCard() {
+    if (session.reviewIndex >= session.reviewIds.length) {
+      afterReview();
+      return;
+    }
+    const word = track.words.find((w) => w.id === session.reviewIds[session.reviewIndex]);
+    if (!word) {
+      session.reviewIndex += 1;
+      showReviewCard();
+      return;
+    }
+    card.setWord(word, progressOf(word), { expanded: false });
+    updateStudyInfo();
+  }
+
+  async function applyRating(word, rating, reviewed) {
+    if (!word) return;
+    const p = track.progress[word.id];
+    if (!p) return;
+    const patch = { modifiedAt: now() };
+    if (rating === 'unfamiliar') {
+      patch.failCount = (Number(p.failCount) || 0) + 1;
+      patch.consecutivePass = 0;
+      patch.lastFailAt = now();
+    } else if (rating === 'fuzzy') {
+      patch.fuzzyCount = (Number(p.fuzzyCount) || 0) + 1;
+    } else {
+      patch.consecutivePass = (Number(p.consecutivePass) || 0) + 1;
+    }
+    if (reviewed) patch.lastReviewedAt = now();
+    await saveProgressEntry(session.trackId, word.id, patch, session.part);
+  }
+
+  async function handleAnswer(rating) {
+    if (advancing || card.isPeek) return;
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 250);
+
+    if (session.phase === 'study') {
+      const word = currentWord();
+      await applyRating(word, rating, false);
+      session.studiedIds.add(word.id);
+      rememberSeen(word);
+
+      if (rating === 'unfamiliar' && session.settings.smartRepeat) {
+        const count = session.repeated.get(word.id) || 0;
+        if (count < 3) {
+          session.repeated.set(word.id, count + 1);
+          session.queue.push(word);
+          toast('已加入加练，稍后再出现一次');
+        }
+      }
+
+      session.cursor += 1;
+      await saveDraft();
+      const groupDone = session.cursor >= session.groupStart + session.groupSize
+        || session.cursor >= session.queue.length;
+      if (groupDone) {
+        await enterReview();
+      } else {
+        showCurrentStudyWord();
+      }
+      return;
+    }
+
+    if (session.phase === 'review') {
+      const word = track.words.find((w) => w.id === session.reviewIds[session.reviewIndex]);
+      await applyRating(word, rating, true);
+      rememberSeen(word);
+      session.reviewIndex += 1;
+      await saveDraft();
+      if (session.reviewIndex >= session.reviewIds.length) {
+        await afterReview();
+      } else {
+        showReviewCard();
+      }
+    }
+  }
+
+  async function enterReview() {
+    if (session.phase === 'review') return;
+    if (session.cursor === session.groupStart && session.cursor < session.queue.length) {
+      session.groupStartAt = now();
+      updateStudyInfo();
+      return;
+    }
+    session.phase = 'review';
+    session.reviewGroupNo = session.groupNo;
+    await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+    session.reviewIds = session.queue
+      .slice(session.groupStart, session.cursor)
+      .filter((w) => session.studiedIds.has(w.id))
+      .map((w) => w.id);
+    session.reviewIndex = 0;
+    await saveDraft();
+    if (!session.reviewIds.length) {
+      await afterReview();
+      return;
+    }
+    toast('第 2 遍 · 立刻复习');
+    showReviewCard();
+  }
+
+  async function afterReview() {
+    if (session.cursor >= session.queue.length) {
+      await finishStudy();
+      return;
+    }
+    if (session.totalUp) {
+      await handle30Min();
+      return;
+    }
+    session.phase = 'study';
+    session.groupNo += 1;
+    session.groupStart = session.cursor;
+    session.groupStartAt = now();
+    session.reviewIds = [];
+    session.reviewIndex = 0;
+    await saveDraft();
+    showCurrentStudyWord();
+  }
+
+  async function handle30Min() {
+    if (session.finished) return;
+    session.finished = true;
+    stopTimer();
+    await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+    await clearStudyDraft(session.trackId);
+    toast('30 分钟已到，进入第 3 遍复习');
+    app.navigate(`review-session?part=${session.part}&stage=2&early=1`);
+  }
+
+  async function finishStudy() {
+    if (session.finished) return;
+    session.finished = true;
+    stopTimer();
+    removeListeners();
+    await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+    await clearStudyDraft(session.trackId);
+
+    const ts = now();
+    await updatePlan(session.trackId, {
+      partCompletedAt: ts,
+      partCompletedPart: session.part,
+      lastStudyTime: ts,
+      currentPart: session.part + 1,
+    });
+
+    const partWords = track.words.filter((w) => Number(w.part) === session.part);
+    const n = partWords.length;
+    const todayStart = startOfDay(ts);
+    const todayNew = Object.values(track.progress)
+      .filter((p) => p && p.firstStudyAt >= todayStart && p.firstStudyAt < todayStart + DAY)
+      .length;
+
+    app.root.innerHTML = `
+      <div class="page finish-page">
+        <div class="finish-badge">本份已完成</div>
+        <h1 class="finish-title">本份 ${n} 词学完</h1>
+        <p class="finish-sub">全部 ${n} 个单词已学完 · 这份单词从此是你的了</p>
+        <div class="finish-pills">
+          <span class="finish-pill"><b>${formatClock(ts + 30 * MINUTE)}</b> 30分钟后（第3遍）· ${n}词</span>
+          <span class="finish-pill"><b>${formatClock(ts + 12 * HOUR)}</b> 12小时后（第4遍）· ${n}词</span>
+        </div>
+        <button class="finish-link" type="button" data-reminder>开启复习提醒（每天 20:00）</button>
+        <div class="finish-today">今日已学 <b>${todayNew}</b> 个单词</div>
+        <button class="primary-btn wide" type="button" data-home>返回首页</button>
+      </div>
+    `;
+    app.root.querySelector('[data-reminder]').addEventListener('click', () => toast('复习提醒将在阶段 6 开放'));
+    app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+    app.setCleanup(null);
+  }
+
+  async function handleKnown() {
+    if (advancing || card.isPeek) return;
+    const word = card.word;
+    if (!word) return;
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 250);
+
+    await setKnown(session.trackId, word.id, session.part);
+    app.root.querySelector('.st-known')?.classList.add('done');
+    toast('已归入我认识的词 · 学习计划里不再出现');
+    await new Promise((resolve) => setTimeout(resolve, 180));
+
+    if (session.phase === 'study') {
+      session.cursor += 1;
+      await saveDraft();
+      if (session.cursor >= session.groupStart + session.groupSize
+        || session.cursor >= session.queue.length) {
+        await enterReview();
+      } else {
+        showCurrentStudyWord();
+      }
+    } else {
+      session.reviewIndex += 1;
+      await saveDraft();
+      if (session.reviewIndex >= session.reviewIds.length) await afterReview();
+      else showReviewCard();
+    }
+  }
+
+  async function handleMark(word) {
+    if (!word) return;
+    try {
+      const p = await toggleMark(session.trackId, word.id, session.part);
+      track.progress[word.id] = p;
+      card.setProgress(p);
+      if (navigator.vibrate) navigator.vibrate(20);
+      toast(p.marked ? '已加入难词本' : '已移出难词本');
+    } catch (err) {
+      toast(err.message || '标记失败');
+    }
+  }
+
+  function handleEdit(word) {
+    if (!word) return;
+    openMeaningEditor(word, async (value) => {
+      await updateWordMeaning(session.trackId, word.id, value);
+      word.meaning = value;
+      card.rerender();
+    });
+  }
+
+  function handlePeek() {
+    if (!session.seen.length) {
+      toast('还没有更早的词');
+      return;
+    }
+    peekIndex = session.seen.length - 1;
+    const word = session.seen[peekIndex];
+    card.setPeek(word, progressOf(word));
+  }
+
+  function handlePeekPrev() {
+    if (peekIndex <= 0) {
+      toast('已经是最早的词了');
+      return;
+    }
+    peekIndex -= 1;
+    const word = session.seen[peekIndex];
+    card.setPeek(word, progressOf(word));
+  }
+
+  function draftPayload() {
+    return {
+      trackId: session.trackId,
+      part: session.part,
+      queueIds: session.queue.map((w) => w.id),
+      cursor: session.cursor,
+      phase: session.phase,
+      studiedIds: [...session.studiedIds],
+      groupStart: session.groupStart,
+      groupNo: session.groupNo,
+      groupStartAt: session.groupStartAt,
+      totalStartAt: session.totalStartAt,
+      totalUp: session.totalUp,
+      reviewIds: session.reviewIds,
+      reviewIndex: session.reviewIndex,
+      reviewGroupNo: session.reviewGroupNo,
+    };
+  }
+
+  async function saveDraft() {
+    if (session.finished) return;
+    try {
+      await saveStudyDraft(session.trackId, draftPayload());
+    } catch (err) {
+      console.warn('保存学习草稿失败', err);
+    }
+  }
+
+  function tick() {
+    if (session.finished) return;
+    if (card.isPeek) return;
+    const ts = now();
+    if (session.settings.studyTimer) {
+      if (!session.totalUp && ts - session.totalStartAt >= STUDY.TOTAL_MS) {
+        session.totalUp = true;
+        toast('30 分钟已到，学完本组后自动进入第 3 遍复习');
+      }
+      if (session.phase === 'study' && ts - session.groupStartAt >= STUDY.GROUP_MS) {
+        if (session.cursor === session.groupStart) {
+          session.groupStartAt = ts;
+        } else {
+          enterReview().catch((err) => toast(err.message || '进入复习失败'));
+          return;
+        }
+      }
+    }
+    updateStudyInfo();
+  }
+
+  function stopTimer() {
+    if (timer) {
+      clearInterval(timer);
+      timer = 0;
+    }
+  }
+
+  const onHide = () => {
+    if (session.finished) return;
+    commitStudiedWords(session.trackId, [...session.studiedIds], session.part).catch(() => {});
+    saveDraft();
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === 'hidden') onHide();
+  };
+  function removeListeners() {
+    window.removeEventListener('pagehide', onHide);
+    document.removeEventListener('visibilitychange', onVisibility);
+  }
+
+  async function cleanup() {
+    stopTimer();
+    removeListeners();
+    if (session.finished) return;
+    try {
+      await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+      await saveDraft();
+    } catch (err) {
+      console.warn('离开学习页保存失败', err);
+    }
+  }
+
+  app.setCleanup(cleanup);
+  window.addEventListener('pagehide', onHide);
+  document.addEventListener('visibilitychange', onVisibility);
+
+  if (restored) {
+    if (session.phase === 'review' && session.reviewIndex < session.reviewIds.length) {
+      toast('已恢复上次进度，继续复习本组');
+    } else if (session.phase === 'study') {
+      const remain = Math.max(0, Math.ceil(
+        (session.groupStartAt + STUDY.GROUP_MS - now()) / MINUTE,
+      ));
+      toast(`已恢复上次进度，本组剩余 ${remain} 分钟`);
+    }
+  }
+
+  if (session.phase === 'review') {
+    if (session.reviewIndex < session.reviewIds.length) showReviewCard();
+    else await afterReview();
+  } else if (session.cursor >= session.queue.length) {
+    await afterReview();
+  } else if (session.cursor >= session.groupStart + session.groupSize) {
+    await enterReview();
+  } else {
+    showCurrentStudyWord();
+  }
+
+  if (!session.finished) {
+    timer = setInterval(tick, 1000);
+    tick();
+  }
+}

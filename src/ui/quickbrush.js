@@ -1,0 +1,175 @@
+import { getBank, getCurrentTrackId, getTrack, saveProgressEntry } from '../data/db.js';
+import { now } from '../core/clock.js';
+import { esc, toast } from './dom.js';
+import { speak } from '../platform/speech.js';
+
+function simplePage(app, title, sub) {
+  app.root.innerHTML = `
+    <div class="page">
+      <div class="empty-state">
+        <div class="empty-title">${esc(title)}</div>
+        <div class="empty-sub">${esc(sub)}</div>
+        <button class="primary-btn" type="button" data-home>返回首页</button>
+      </div>
+    </div>
+  `;
+  app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+  app.setCleanup(null);
+}
+
+export async function renderQuickBrush(app) {
+  const bankId = await app.getCurrentBankId();
+  const bank = bankId ? await getBank(bankId) : null;
+  if (!bank) {
+    simplePage(app, '还没有词库', '先导入一个词库再来速刷');
+    return;
+  }
+  const trackId = await getCurrentTrackId(bankId);
+  const track = await getTrack(trackId);
+  if (!track || !track.words.length) {
+    simplePage(app, '词表还是空的', '先导入单词再来');
+    return;
+  }
+
+  const progress = track.progress || {};
+  const state = {
+    range: 'all',
+    queue: [],
+    index: 0,
+    smartCounts: new Map(),
+  };
+
+  function buildQueue() {
+    let list = track.words;
+    if (state.range === 'marked') {
+      list = list.filter((w) => {
+        const p = progress[w.id];
+        return p && Number(p.stage) > 0 && p.marked;
+      });
+    }
+    state.queue = list.slice();
+    state.index = 0;
+    state.smartCounts = new Map();
+  }
+
+  app.root.innerHTML = `
+    <div class="page quick-page">
+      <header class="topbar">
+        <button class="icon-btn" type="button" data-action="back" aria-label="返回">‹</button>
+        <div class="topbar-title">速刷</div>
+        <div class="topbar-spacer"></div>
+      </header>
+
+      <div class="qb-tabs">
+        <button class="wl-tab active" type="button" data-range="all">全部</button>
+        <button class="wl-tab" type="button" data-range="marked">只看难词</button>
+      </div>
+
+      <div class="qb-main">
+        <div class="qb-word-line">
+          <button class="qb-word" type="button" data-speak>—</button>
+          <button class="cz-speaker qb-speaker" type="button" data-speak2 aria-label="发音">🔊</button>
+        </div>
+        <div class="qb-hint">点单词可听发音</div>
+        <div class="qb-count" data-count></div>
+      </div>
+
+      <div class="qb-actions">
+        <button class="cz-btn no" type="button" data-unfamiliar>不熟</button>
+        <button class="cz-btn yes" type="button" data-next>下一个 →</button>
+      </div>
+    </div>
+  `;
+
+  const wordBtn = app.root.querySelector('[data-speak]');
+  const countEl = app.root.querySelector('[data-count]');
+  const actions = app.root.querySelector('.qb-actions');
+
+  function currentWord() {
+    return state.queue[state.index];
+  }
+
+  function setDone(content, showRetry = false) {
+    wordBtn.textContent = content;
+    wordBtn.disabled = true;
+    countEl.textContent = '';
+    actions.innerHTML = `
+      ${showRetry ? '<button class="ghost-btn wide" type="button" data-retry>再来一轮</button>' : ''}
+      <button class="ghost-btn wide" type="button" data-home>返回首页</button>
+    `;
+    actions.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+    actions.querySelector('[data-retry]')?.addEventListener('click', () => {
+      buildQueue();
+      render();
+    });
+  }
+
+  function render() {
+    const word = currentWord();
+    if (!word) {
+      if (state.range === 'marked') {
+        setDone('这个范围没有难词', true);
+      } else {
+        setDone(state.queue.length ? '刷完了 🎉' : '词表还是空的', !!state.queue.length);
+      }
+      return;
+    }
+    wordBtn.disabled = false;
+    wordBtn.textContent = word.word;
+    countEl.textContent = `第 ${state.index + 1} / ${state.queue.length} 个`;
+    actions.innerHTML = `
+      <button class="cz-btn no" type="button" data-unfamiliar>不熟</button>
+      <button class="cz-btn yes" type="button" data-next>下一个 →</button>
+    `;
+    actions.querySelector('[data-unfamiliar]').addEventListener('click', handleUnfamiliar);
+    actions.querySelector('[data-next]').addEventListener('click', handleNext);
+  }
+
+  async function handleUnfamiliar() {
+    const word = currentWord();
+    if (!word) return;
+    const p = progress[word.id];
+    if (p) {
+      await saveProgressEntry(track.trackId, word.id, {
+        failCount: (Number(p.failCount) || 0) + 1,
+        consecutivePass: 0,
+        modifiedAt: now(),
+      }, word.part);
+    }
+    const count = state.smartCounts.get(word.id) || 0;
+    if (count < 3) {
+      state.smartCounts.set(word.id, count + 1);
+      state.queue.splice(Math.min(state.index + 4, state.queue.length), 0, word);
+      toast('再刷一次');
+    }
+    state.index += 1;
+    render();
+  }
+
+  function handleNext() {
+    if (!currentWord()) return;
+    state.index += 1;
+    render();
+  }
+
+  function speakCurrent() {
+    const word = currentWord();
+    if (word && !speak(word.word)) toast('系统 TTS 不可用');
+  }
+
+  wordBtn.addEventListener('click', speakCurrent);
+  app.root.querySelector('[data-speak2]').addEventListener('click', speakCurrent);
+  app.root.querySelectorAll('[data-range]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.range = btn.dataset.range;
+      app.root.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('active', b === btn));
+      buildQueue();
+      render();
+    });
+  });
+  app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
+  app.setCleanup(null);
+
+  buildQueue();
+  render();
+}

@@ -60,8 +60,10 @@ export function createCard(options = {}) {
     exampleOpen: false,
     peek: false,
     info: { title: '', meta: '', countdown: '', percent: 0 },
-    spellEnabled: false,
+    spellEnabled: !!options.spell,
     spellOk: 0,
+    spellMode: false,
+    spellResult: null,
   };
   let saved = null;
 
@@ -80,7 +82,7 @@ export function createCard(options = {}) {
     const marked = !!p?.marked;
     const isPeek = state.peek;
     const expanded = state.expanded;
-    const canSpell = !isPeek && state.spellEnabled && stage > 1 && options.onSpell;
+    const canSpell = !isPeek && state.spellEnabled && stage > 1 && options.onSpellSubmit;
     const canKnown = !isPeek && options.onKnown;
     const len = String(word.word || '').length;
     const wordSize = len > 22 ? 'tiny' : len > 14 ? 'small' : '';
@@ -96,7 +98,7 @@ export function createCard(options = {}) {
         <div class="cz-tools">
           ${isPeek ? `<div class="cz-notches">${notches}</div>` : `
             ${canKnown ? '<button class="cz-icon st-known" type="button" data-act="known" aria-label="已认识">✓</button>' : ''}
-            ${canSpell ? `<button class="cz-icon st-spell" type="button" data-act="spell" aria-label="拼写">✎<span class="cz-spell-badge ${state.spellOk >= 2 ? 'ok' : ''}">${Math.min(state.spellOk, 2)}</span></button>` : ''}
+            ${canSpell ? `<button class="cz-icon st-spell ${state.spellMode ? 'active' : ''}" type="button" data-act="spell" aria-label="拼写">✎<span class="cz-spell-badge ${state.spellOk >= 2 ? 'ok' : ''}">${Math.min(state.spellOk, 2)}</span></button>` : ''}
             <button class="cz-icon st-q" type="button" data-act="info" aria-label="进度">?</button>
           `}
         </div>
@@ -112,45 +114,63 @@ export function createCard(options = {}) {
       </div>
 
       <div class="cz-main ${expanded ? 'expanded' : 'collapsed'}">
-        <div class="cz-word-block">
-          <div class="cz-word-row">
-            <span class="cz-word ${wordSize}">${esc(word.word)}</span>
-            <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
-          </div>
-          ${(word.phonetic || word.syllables) ? `
-            <div class="cz-sub">
-              ${word.phonetic ? `<span class="cz-phonetic">${esc(word.phonetic)}</span>` : ''}
-              ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
-            </div>
-          ` : ''}
-
-          ${expanded ? `
-            <div class="cz-meaning-wrap">
-              <div class="cz-meaning-card">
-                <div class="cz-meaning-row">
-                  <div class="cz-meaning">${esc(word.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
-                  ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
-                </div>
-                ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
+        ${state.spellMode ? `
+          <div class="cz-spell">
+            <div class="cz-spell-label">在这里拼写…</div>
+            <input class="cz-spell-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            ${state.spellResult ? `
+              <div class="cz-spell-result ${state.spellResult.correct ? 'ok' : 'bad'}">
+                ${state.spellResult.correct
+                  ? '✓ 拼对了'
+                  : `✗ 拼错了 · 正确：${esc(state.spellResult.expected || '')}`}
               </div>
-              <div class="cz-divider"></div>
-              ${hasExamples(word) ? `
-                <button class="cz-ex-toggle" type="button" data-act="example">
-                  例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
-                </button>
-                ${showExamples ? `<div class="cz-example">${exampleHtml(word)}</div>` : ''}
-              ` : ''}
-              <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
-                ${TAG} <span>难词本</span>
-              </button>
+            ` : ''}
+            <div class="cz-spell-actions">
+              <button class="primary-btn" type="button" data-spell-submit>提交</button>
+              <button class="ghost-btn" type="button" data-spell-giveup>想不起来</button>
             </div>
-          ` : `
-            <button class="cz-reveal" type="button" data-act="expand">轻点查看释义</button>
-          `}
-        </div>
+          </div>
+        ` : `
+          <div class="cz-word-block">
+            <div class="cz-word-row">
+              <span class="cz-word ${wordSize}">${esc(word.word)}</span>
+              <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+            </div>
+            ${(word.phonetic || word.syllables) ? `
+              <div class="cz-sub">
+                ${word.phonetic ? `<span class="cz-phonetic">${esc(word.phonetic)}</span>` : ''}
+                ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
+              </div>
+            ` : ''}
+
+            ${expanded ? `
+              <div class="cz-meaning-wrap">
+                <div class="cz-meaning-card">
+                  <div class="cz-meaning-row">
+                    <div class="cz-meaning">${esc(word.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
+                    ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
+                  </div>
+                  ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
+                </div>
+                <div class="cz-divider"></div>
+                ${hasExamples(word) ? `
+                  <button class="cz-ex-toggle" type="button" data-act="example">
+                    例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
+                  </button>
+                  ${showExamples ? `<div class="cz-example">${exampleHtml(word)}</div>` : ''}
+                ` : ''}
+                <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
+                  ${TAG} <span>难词本</span>
+                </button>
+              </div>
+            ` : `
+              <button class="cz-reveal" type="button" data-act="expand">轻点查看释义</button>
+            `}
+          </div>
+        `}
       </div>
 
-      <div class="cz-bottom">
+      <div class="cz-bottom" ${state.spellMode ? 'hidden' : ''}>
         ${isPeek
           ? '<button class="cz-back" type="button" data-act="back">回到当前词</button>'
           : `
@@ -163,6 +183,7 @@ export function createCard(options = {}) {
 
     bind();
     updateInfo(state.info);
+    if (state.spellMode) el.querySelector('.cz-spell-input')?.focus();
   }
 
   function bind() {
@@ -175,7 +196,22 @@ export function createCard(options = {}) {
       options.onPeek?.();
     });
     el.querySelector('[data-act="known"]')?.addEventListener('click', () => options.onKnown?.());
-    el.querySelector('[data-act="spell"]')?.addEventListener('click', () => options.onSpell?.());
+    el.querySelector('[data-act="spell"]')?.addEventListener('click', () => {
+      if (state.spellMode) exitSpell();
+      else enterSpell();
+    });
+    const submitSpell = () => {
+      const input = el.querySelector('.cz-spell-input');
+      options.onSpellSubmit?.(input ? input.value : '');
+    };
+    el.querySelector('[data-spell-submit]')?.addEventListener('click', submitSpell);
+    el.querySelector('.cz-spell-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitSpell();
+      }
+    });
+    el.querySelector('[data-spell-giveup]')?.addEventListener('click', () => options.onSpellGiveUp?.());
     el.querySelector('[data-act="info"]')?.addEventListener('click', () => {
       state.infoShown = !state.infoShown;
       el.querySelector('.cz-info').hidden = !state.infoShown;
@@ -223,6 +259,8 @@ export function createCard(options = {}) {
     state.exampleOpen = false;
     state.infoShown = false;
     state.peek = false;
+    state.spellMode = false;
+    state.spellResult = null;
     state.spellOk = Number(progress?.spellOk) || 0;
     render();
   }
@@ -241,6 +279,8 @@ export function createCard(options = {}) {
     state.exampleOpen = false;
     state.infoShown = false;
     state.peek = true;
+    state.spellMode = false;
+    state.spellResult = null;
     render();
   }
 
@@ -253,6 +293,27 @@ export function createCard(options = {}) {
     state.expanded = false;
     state.exampleOpen = false;
     state.infoShown = false;
+    state.spellMode = false;
+    state.spellResult = null;
+    render();
+  }
+
+  function enterSpell() {
+    state.spellMode = true;
+    state.spellResult = null;
+    state.expanded = false;
+    render();
+  }
+
+  function exitSpell() {
+    state.spellMode = false;
+    state.spellResult = null;
+    render();
+  }
+
+  function showSpellResult(correct, expected = '') {
+    state.spellMode = true;
+    state.spellResult = { correct: !!correct, expected };
     render();
   }
 
@@ -268,11 +329,15 @@ export function createCard(options = {}) {
     setProgress,
     setPeek,
     backToCurrent,
+    enterSpell,
+    exitSpell,
+    showSpellResult,
     setSpell,
     updateInfo,
     get word() { return state.word; },
     get progress() { return state.progress; },
     get isPeek() { return state.peek; },
+    get isSpell() { return state.spellMode; },
     rerender: render,
   };
 }

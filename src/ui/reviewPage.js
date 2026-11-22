@@ -11,6 +11,7 @@ import { getSettings } from '../data/settings.js';
 import { now } from '../core/clock.js';
 import { calcUpcomingReviews, findEarlyStage, getRoundLabel } from '../core/scheduler.js';
 import { applyReviewRating, applyFreeReviewRating } from '../core/review.js';
+import { isSpellingCorrect, applySpellingSuccess, applySpellingMiss } from '../core/spelling.js';
 import { getStreakInfo, maybeCheckin } from '../data/activity.js';
 import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
@@ -131,9 +132,12 @@ function runSession({
   infoTitle,
   settings,
   allowSmartRepeat = false,
+  spell = false,
   onRating,
   onKnown,
   onFinish,
+  onSpellSubmit,
+  onSpellGiveUp,
 }) {
   const session = {
     queue: [...queue],
@@ -147,6 +151,7 @@ function runSession({
   };
 
   const card = createCard({
+    spell,
     onAnswer: (rating) => handleAnswer(rating),
     onKnown: () => handleKnown(),
     onMark: (word) => handleMark(word),
@@ -156,6 +161,8 @@ function runSession({
     },
     onPeek: () => handlePeek(),
     onPeekPrev: () => handlePeekPrev(),
+    onSpellSubmit: (value) => handleSpellSubmit(value),
+    onSpellGiveUp: () => handleSpellGiveUp(),
   });
 
   app.root.innerHTML = '';
@@ -272,6 +279,38 @@ function runSession({
     } catch (err) {
       toast(err.message || '标记失败');
     }
+  }
+
+  async function handleSpellSubmit(value) {
+    if (advancing || card.isPeek || !onSpellSubmit) return;
+    const word = session.queue[session.index];
+    if (!word) return;
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 300);
+    const res = await onSpellSubmit(word, value, { ts: now() });
+    if (res?.correct) {
+      card.showSpellResult(true, word.word);
+      if (navigator.vibrate) navigator.vibrate(10);
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      rememberSeen(word);
+      await advance();
+    } else {
+      card.showSpellResult(false, word.word);
+      if (navigator.vibrate) navigator.vibrate(30);
+      advancing = false;
+    }
+  }
+
+  async function handleSpellGiveUp() {
+    if (advancing || card.isPeek || !onSpellGiveUp) return;
+    const word = session.queue[session.index];
+    if (!word) return;
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 300);
+    await onSpellGiveUp(word, { ts: now() });
+    card.exitSpell();
+    rememberSeen(word);
+    await advance();
   }
 
   function handleEdit(word) {
@@ -526,6 +565,29 @@ export async function renderReviewPage(app) {
     infoTitle: `第 ${part} 份 · ${getRoundLabel(stage + 1)}${early ? ' · 提前' : ''}`,
     settings,
     allowSmartRepeat: true,
+    spell: true,
+    onSpellSubmit: async (word, value, { ts: t }) => {
+      const p = track.progress[word.id] || {};
+      if (isSpellingCorrect(word.word, value)) {
+        const next = applySpellingSuccess(p, t);
+        await saveProgressEntry(track.trackId, word.id, next, part);
+        track.progress[word.id] = next;
+        if (next.stage > (Number(p.stage) || 0) + 1) {
+          toast(`拼对了 · 跳过第 ${(Number(p.stage) || 0) + 1} 遍`);
+        }
+        return { correct: true };
+      }
+      const next = applySpellingMiss(p, t);
+      await saveProgressEntry(track.trackId, word.id, next, part);
+      track.progress[word.id] = next;
+      return { correct: false };
+    },
+    onSpellGiveUp: async (word, { ts: t }) => {
+      const p = applyReviewRating(track.progress[word.id] || {}, 'fuzzy', t);
+      await saveProgressEntry(track.trackId, word.id, p, part);
+      track.progress[word.id] = p;
+      toast('已按模糊处理');
+    },
     onRating: async (word, rating, { ts: t, dwell }) => {
       const p = applyReviewRating(track.progress[word.id] || {}, rating, t);
       if (dwell >= 5_000) {

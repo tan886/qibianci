@@ -13,13 +13,14 @@ import { calcUpcomingReviews, totalDueCount } from '../core/scheduler.js';
 import { averagePartSize } from '../core/split.js';
 import { now, getTimeOffset, formatOffset } from '../core/clock.js';
 import { hasTrendData } from '../core/trend.js';
-import { weekdayShort, monthDay } from '../core/dates.js';
+import { weekdayShort, monthDay, dateKey } from '../core/dates.js';
 import { getTrend } from '../data/activity.js';
 import { esc, toast, openSheet, confirmDialog, formatRemaining } from './dom.js';
 import { openSplitDialog } from './splitDialog.js';
 
 let appRef = null;
 let trendRange = 7;
+let trendSelected = null;
 
 async function loadHome() {
   const banks = await listBanks();
@@ -87,24 +88,58 @@ function dueBarText(data) {
   };
 }
 
+function trendScale(buckets) {
+  const max = Math.max(1, ...buckets.map((b) => b.total ?? (b.newCount + b.reviewCount)));
+  return {
+    max,
+    ticks: [max, Math.round((max * 2) / 3), Math.round(max / 3), 0],
+  };
+}
+
 function trendChartHtml(buckets, range) {
-  const max = Math.max(1, ...buckets.flatMap((b) => [b.newCount, b.reviewCount]));
+  const { max, ticks } = trendScale(buckets);
+  const todayKey = dateKey(now());
+  const selected = trendSelected == null ? todayKey : trendSelected;
+  const current = buckets.find((b) => b.date === selected) || null;
+  const dense = range === 30;
   return `
-    <div class="trend-chart ${range === 30 ? 'dense' : ''}">
-      ${buckets.map((b, i) => {
-    const hNew = b.newCount ? Math.max(4, Math.round((b.newCount / max) * 84)) : 2;
-    const hReview = b.reviewCount ? Math.max(4, Math.round((b.reviewCount / max) * 84)) : 2;
-    const label = range === 7 ? weekdayShort(b.ts) : (i % 5 === 0 ? monthDay(b.ts) : '');
+    <div class="trend-chart-area ${dense ? 'dense' : ''}">
+      <div class="trend-yaxis">
+        ${ticks.map((t) => `<span>${t}</span>`).join('')}
+      </div>
+      <div class="trend-plot" data-trend-blank>
+        <div class="trend-grid">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="trend-cols">
+          ${buckets.map((b, i) => {
+    const total = b.total ?? (b.newCount + b.reviewCount);
+    const h = total ? Math.max(3, Math.round((total / max) * 106)) : 0;
+    const isToday = b.date === todayKey;
+    const isSelected = b.date === selected;
+    const showValue = !dense || isSelected;
+    const label = range === 7
+      ? (isToday ? '今天' : weekdayShort(b.ts))
+      : (isToday ? '今天' : (i % 5 === 0 ? monthDay(b.ts) : ''));
+    const edge = i < 2 ? 'edge-left' : (i >= buckets.length - 2 ? 'edge-right' : '');
     return `
-          <div class="trend-col" title="${b.date} 新学 ${b.newCount} · 复习 ${b.reviewCount}">
-            <div class="trend-bars">
-              <span class="trend-bar" style="height:${hNew}px"></span>
-              <span class="trend-bar review" style="height:${hReview}px"></span>
-            </div>
-            <span class="trend-label">${label}</span>
-          </div>
-        `;
+            <button class="trend-col ${isSelected ? 'selected' : ''}" type="button" data-trend-day="${b.date}" aria-label="${b.date}">
+              ${isSelected && current ? `
+                <span class="trend-bubble ${edge}" style="bottom:${h + 20}px">
+                  <b>${isToday ? '今天' : `${new Date(b.ts).getMonth() + 1}月${new Date(b.ts).getDate()}日`}</b>
+                  <span>新学 ${b.newCount} 词 · 复习 ${b.reviewCount} 次 · 共 ${total}</span>
+                </span>
+              ` : ''}
+              ${showValue ? `<span class="trend-value" style="bottom:${h + 3}px">${total}</span>` : ''}
+              <span class="trend-bar" style="height:${h}px"></span>
+              <span class="trend-xlabel ${isToday ? 'today' : ''}">
+                ${isToday ? '<i class="trend-caret">▼</i>' : ''}${label}
+              </span>
+            </button>
+          `;
   }).join('')}
+        </div>
+      </div>
     </div>
   `;
 }
@@ -112,7 +147,7 @@ function trendChartHtml(buckets, range) {
 function trendCardHtml(data) {
   const has = hasTrendData(data.trend);
   return `
-    <div class="card trend-card">
+    <div class="card trend-card" id="trend-card">
       <div class="trend-head">
         <span class="trend-title">学习趋势</span>
         <div class="trend-tabs">
@@ -120,13 +155,9 @@ function trendCardHtml(data) {
           <button class="${trendRange === 30 ? 'active' : ''}" type="button" data-trend="30">30天</button>
         </div>
       </div>
-      <div class="trend-legend">
-        <span><i class="trend-dot new"></i>新学</span>
-        <span><i class="trend-dot review"></i>复习</span>
-      </div>
       ${has
         ? trendChartHtml(data.trend, trendRange)
-        : `<div class="trend-empty">最近 ${trendRange} 天还没有学习记录<div class="muted">完成第一次学习后这里会出现柱形</div></div>`}
+        : `<div class="trend-empty">最近 ${trendRange} 天还没有学习记录</div>`}
     </div>
   `;
 }
@@ -188,6 +219,7 @@ function homeHtml(data) {
         <div class="mc-quick">
           <button class="mini-chip" type="button" data-action="quickbrush">速刷</button>
           <button class="mini-chip" type="button" data-action="wordlist">词表</button>
+          <button class="mini-chip" type="button" data-action="selftest">自测</button>
         </div>
         <div class="mc-percent">${pct}%</div>
         <div class="mc-percent-label">掌握度</div>
@@ -280,6 +312,7 @@ function wireHome(data) {
   $('[data-action="plan"]')?.addEventListener('click', () => openPlanSheet(data));
   $('[data-action="quickbrush"]')?.addEventListener('click', () => app.navigate('quickbrush'));
   $('[data-action="wordlist"]')?.addEventListener('click', () => app.navigate('wordlist'));
+  $('[data-action="selftest"]')?.addEventListener('click', () => app.navigate('self-test'));
   $('[data-action="due"]')?.addEventListener('click', () => {
     if (!data.groups.length) {
       toast('还没有需要复习的词');
@@ -292,11 +325,44 @@ function wireHome(data) {
     el.addEventListener('click', () => handleTrack(data, el.dataset.track));
   });
 
+  wireTrend(data);
+}
+
+function wireTrend(data) {
+  const app = appRef;
+  const renderCard = () => {
+    const card = app.root.querySelector('#trend-card');
+    if (!card) return;
+    card.outerHTML = trendCardHtml(data);
+    wireTrend(data);
+  };
+
   app.root.querySelectorAll('[data-trend]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      trendRange = Number(btn.dataset.trend) === 30 ? 30 : 7;
+      const next = Number(btn.dataset.trend) === 30 ? 30 : 7;
+      if (next === trendRange) return;
+      trendRange = next;
+      trendSelected = null;
       app.refresh();
     });
+  });
+
+  app.root.querySelectorAll('[data-trend-day]').forEach((col) => {
+    col.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const day = col.dataset.trendDay;
+      const currentSelected = trendSelected == null ? dateKey(now()) : trendSelected;
+      trendSelected = currentSelected === day ? '' : day;
+      renderCard();
+    });
+  });
+
+  app.root.querySelector('#trend-card')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-trend-day]') || e.target.closest('[data-trend]')) return;
+    const currentSelected = trendSelected == null ? dateKey(now()) : trendSelected;
+    if (!currentSelected) return;
+    trendSelected = '';
+    renderCard();
   });
 }
 

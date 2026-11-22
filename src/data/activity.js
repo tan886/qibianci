@@ -1,15 +1,17 @@
 import { listBanks, getCurrentTrack, kvGet, kvSet } from './db.js';
 import { getSettings } from './settings.js';
-import { buildDailyStats } from '../core/trend.js';
+import { getDailyCounters } from './counters.js';
+import { buildCounterStats } from '../core/trend.js';
 import { calcStreak } from '../core/checkin.js';
 import { addDays, dateKey, dayStart } from '../core/dates.js';
 import { now } from '../core/clock.js';
 
-/** 每个词库当前生效轨道的数据（所有词库） */
-export async function getCurrentTracks() {
+/** 每个词库当前生效轨道的数据（所有词库）；可按 kind 过滤 */
+export async function getCurrentTracks(kind = null) {
   const banks = await listBanks();
   const tracks = [];
   for (const bank of banks) {
+    if (kind && (bank.kind || 'word') !== kind) continue;
     const track = await getCurrentTrack(bank.id);
     if (track) tracks.push(track);
   }
@@ -31,9 +33,14 @@ export async function getTodayNewCount(ts = now()) {
   return count;
 }
 
-export async function getTrend(days = 7, ts = now()) {
-  const tracks = await getCurrentTracks();
-  return buildDailyStats(tracks, days, ts);
+export async function getTrend(days = 7, ts = now(), kind = null) {
+  const tracks = await getCurrentTracks(kind);
+  const counters = await getDailyCounters();
+  const scoped = {};
+  for (const track of tracks) {
+    scoped[track.trackId] = counters[track.trackId] || {};
+  }
+  return buildCounterStats(scoped, days, ts);
 }
 
 export async function getCheckins() {

@@ -11,6 +11,7 @@ import { renderStudy } from './ui/study.js';
 import { renderWordList } from './ui/wordlist.js';
 import { renderQuickBrush } from './ui/quickbrush.js';
 import { renderHardCreated } from './ui/hardCreated.js';
+import { renderSelfTest } from './ui/selfTest.js';
 import { syncReminder } from './platform/notifications.js';
 
 const root = document.querySelector('#app');
@@ -88,6 +89,8 @@ async function render() {
     await renderQuickBrush(app);
   } else if (route === 'hard-created') {
     await renderHardCreated(app);
+  } else if (route === 'self-test') {
+    await renderSelfTest(app);
   } else {
     await renderHome(app);
   }

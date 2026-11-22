@@ -37,6 +37,7 @@ export async function renderQuickBrush(app) {
     queue: [],
     index: 0,
     smartCounts: new Map(),
+    showMeaning: false,
   };
 
   function buildQueue() {
@@ -71,6 +72,7 @@ export async function renderQuickBrush(app) {
           <button class="cz-speaker qb-speaker" type="button" data-speak2 aria-label="发音">🔊</button>
         </div>
         <div class="qb-hint">点单词可听发音</div>
+        <div class="qb-meaning-zone" data-zone></div>
         <div class="qb-count" data-count></div>
       </div>
 
@@ -84,6 +86,35 @@ export async function renderQuickBrush(app) {
   const wordBtn = app.root.querySelector('[data-speak]');
   const countEl = app.root.querySelector('[data-count]');
   const actions = app.root.querySelector('.qb-actions');
+  const zoneEl = app.root.querySelector('[data-zone]');
+
+  function renderZone(word) {
+    if (!word) {
+      zoneEl.innerHTML = '';
+      return;
+    }
+    if (!state.showMeaning) {
+      zoneEl.innerHTML = '<button class="cz-reveal qb-reveal" type="button" data-reveal>轻点查看释义</button>';
+      return;
+    }
+    zoneEl.innerHTML = `
+      <div class="cz-meaning-card qb-meaning" data-collapse>
+        <div class="cz-meaning">${esc(word.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
+      </div>
+    `;
+  }
+
+  zoneEl.addEventListener('click', (e) => {
+    if (e.target.closest('[data-reveal]')) {
+      state.showMeaning = true;
+      renderZone(currentWord());
+      return;
+    }
+    if (e.target.closest('[data-collapse]')) {
+      state.showMeaning = false;
+      renderZone(currentWord());
+    }
+  });
 
   function currentWord() {
     return state.queue[state.index];
@@ -92,6 +123,7 @@ export async function renderQuickBrush(app) {
   function setDone(content, showRetry = false) {
     wordBtn.textContent = content;
     wordBtn.disabled = true;
+    zoneEl.innerHTML = '';
     countEl.textContent = '';
     actions.innerHTML = `
       ${showRetry ? '<button class="ghost-btn wide" type="button" data-retry>再来一轮</button>' : ''}
@@ -116,6 +148,8 @@ export async function renderQuickBrush(app) {
     }
     wordBtn.disabled = false;
     wordBtn.textContent = word.word;
+    state.showMeaning = false;
+    renderZone(word);
     countEl.textContent = `第 ${state.index + 1} / ${state.queue.length} 个`;
     actions.innerHTML = `
       <button class="cz-btn no" type="button" data-unfamiliar>不熟</button>

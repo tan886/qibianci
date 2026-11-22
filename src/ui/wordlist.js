@@ -57,7 +57,7 @@ export async function renderWordList(app) {
       <header class="topbar">
         <button class="icon-btn" type="button" data-action="back" aria-label="返回">‹</button>
         <div class="topbar-title">${esc(bank.name)} · 词表</div>
-        <div class="topbar-spacer"></div>
+        <button class="topbar-text-btn" type="button" data-selftest>自测</button>
       </header>
 
       <div class="wl-tools">
@@ -206,6 +206,7 @@ export async function renderWordList(app) {
   });
 
   $('[data-quick]').addEventListener('click', () => app.navigate('quickbrush'));
+  $('[data-selftest]').addEventListener('click', () => app.navigate('self-test'));
 
   clearBtn.addEventListener('click', async () => {
     const ok = await confirmDialog({

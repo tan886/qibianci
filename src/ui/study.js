@@ -14,6 +14,7 @@ import {
 } from '../data/db.js';
 import { getSettings, saveSettings } from '../data/settings.js';
 import { getStreakInfo, maybeCheckin } from '../data/activity.js';
+import { bumpDailyCounter } from '../data/counters.js';
 import { now } from '../core/clock.js';
 import { STUDY, MINUTE, HOUR } from '../core/constants.js';
 import { createCard } from './card.js';
@@ -142,10 +143,10 @@ export async function renderStudy(app) {
     return word ? track.progress[word.id] : null;
   }
 
-  function firstEncounter(word) {
-    const p = progressOf(word);
-    if (!p) return true;
-    return Number(p.stage) === 0 && !p.marked;
+  async function commitNewWords() {
+    const n = await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+    if (n) await bumpDailyCounter(session.trackId, 'new', n);
+    return n;
   }
 
   function rememberSeen(word) {
@@ -192,7 +193,7 @@ export async function renderStudy(app) {
       showCurrentStudyWord();
       return;
     }
-    card.setWord(word, progressOf(word), { expanded: firstEncounter(word) });
+    card.setWord(word, progressOf(word), { expanded: false });
     updateStudyInfo();
   }
 
@@ -264,6 +265,7 @@ export async function renderStudy(app) {
     if (session.phase === 'review') {
       const word = track.words.find((w) => w.id === session.reviewIds[session.reviewIndex]);
       await applyRating(word, rating, true);
+      await bumpDailyCounter(session.trackId, 'review', 1);
       rememberSeen(word);
       session.reviewIndex += 1;
       await saveDraft();
@@ -284,7 +286,7 @@ export async function renderStudy(app) {
     }
     session.phase = 'review';
     session.reviewGroupNo = session.groupNo;
-    await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+    await commitNewWords();
     session.reviewIds = session.queue
       .slice(session.groupStart, session.cursor)
       .filter((w) => session.studiedIds.has(w.id))
@@ -322,7 +324,7 @@ export async function renderStudy(app) {
     if (session.finished) return;
     session.finished = true;
     stopTimer();
-    await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+    await commitNewWords();
     await clearStudyDraft(session.trackId);
     toast('30 分钟已到，进入第 3 遍复习');
     app.navigate(`review-session?part=${session.part}&stage=2&early=1`);
@@ -333,7 +335,7 @@ export async function renderStudy(app) {
     session.finished = true;
     stopTimer();
     removeListeners();
-    await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+    await commitNewWords();
     await clearStudyDraft(session.trackId);
 
     const ts = now();
@@ -505,7 +507,7 @@ export async function renderStudy(app) {
 
   const onHide = () => {
     if (session.finished) return;
-    commitStudiedWords(session.trackId, [...session.studiedIds], session.part).catch(() => {});
+    commitNewWords().catch(() => {});
     saveDraft();
   };
   const onVisibility = () => {
@@ -521,7 +523,7 @@ export async function renderStudy(app) {
     removeListeners();
     if (session.finished) return;
     try {
-      await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
+      await commitNewWords();
       await saveDraft();
     } catch (err) {
       console.warn('离开学习页保存失败', err);

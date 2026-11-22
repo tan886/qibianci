@@ -13,6 +13,7 @@ import { calcUpcomingReviews, findEarlyStage, getRoundLabel } from '../core/sche
 import { applyReviewRating, applyFreeReviewRating } from '../core/review.js';
 import { isSpellingCorrect, applySpellingSuccess, applySpellingMiss } from '../core/spelling.js';
 import { getStreakInfo, maybeCheckin } from '../data/activity.js';
+import { bumpDailyCounter } from '../data/counters.js';
 import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
@@ -112,10 +113,16 @@ function completionPage(app, { title, todayNew, hardCount, streakText }) {
           🔥 本份还有 ${hardCount} 个难词没攻克，建议来一轮攻坚遍 ›
         </button>
       ` : ''}
+      <button class="finish-selftest" type="button" data-selftest>
+        极速自测 · 30 秒检测今日记忆效果
+      </button>
       <button class="primary-btn wide" type="button" data-home>返回首页</button>
     </div>
   `;
   app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+  app.root.querySelector('[data-selftest]')?.addEventListener('click', () => {
+    app.navigate('self-test?scope=today');
+  });
   app.root.querySelector('[data-hard]')?.addEventListener('click', () => {
     app.navigate('review-session?marked=1&sort=markedAt');
   });
@@ -421,6 +428,7 @@ export async function renderReviewPage(app) {
       allowSmartRepeat: false,
       onRating: async (word, rating, { ts: t }) => {
         log.push({ wordId: word.id, rating, at: t, stage: -1, source: 'marked' });
+        await bumpDailyCounter(track.trackId, 'review', 1, t);
         if (rating === 'remember') stats.known += 1;
         else stats.unknown += 1;
       },
@@ -490,6 +498,7 @@ export async function renderReviewPage(app) {
         const p = applyFreeReviewRating(track.progress[word.id] || {}, rating, t);
         await saveProgressEntry(track.trackId, word.id, p, part);
         track.progress[word.id] = p;
+        await bumpDailyCounter(track.trackId, 'review', 1, t);
       },
       onKnown: async (word, { ts: t }) => {
         const p = applyFreeReviewRating(track.progress[word.id] || {}, 'remember', t);
@@ -568,6 +577,7 @@ export async function renderReviewPage(app) {
     spell: true,
     onSpellSubmit: async (word, value, { ts: t }) => {
       const p = track.progress[word.id] || {};
+      await bumpDailyCounter(track.trackId, 'review', 1, t);
       if (isSpellingCorrect(word.word, value)) {
         const next = applySpellingSuccess(p, t);
         await saveProgressEntry(track.trackId, word.id, next, part);
@@ -586,6 +596,7 @@ export async function renderReviewPage(app) {
       const p = applyReviewRating(track.progress[word.id] || {}, 'fuzzy', t);
       await saveProgressEntry(track.trackId, word.id, p, part);
       track.progress[word.id] = p;
+      await bumpDailyCounter(track.trackId, 'review', 1, t);
       toast('已按模糊处理');
     },
     onRating: async (word, rating, { ts: t, dwell }) => {
@@ -595,6 +606,7 @@ export async function renderReviewPage(app) {
       }
       await saveProgressEntry(track.trackId, word.id, p, part);
       track.progress[word.id] = p;
+      await bumpDailyCounter(track.trackId, 'review', 1, t);
     },
     onKnown: async (word, { ts: t }) => {
       const p = applyReviewRating(track.progress[word.id] || {}, 'remember', t, { known: true });

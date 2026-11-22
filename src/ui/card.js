@@ -113,7 +113,7 @@ export function createCard(options = {}) {
         <div class="cz-info-meta"></div>
       </div>
 
-      <div class="cz-main ${expanded ? 'expanded' : 'collapsed'}">
+      <div class="cz-main ${expanded ? 'expanded' : 'collapsed'} ${showExamples ? 'examples-open' : ''}">
         ${state.spellMode ? `
           <div class="cz-spell">
             <div class="cz-spell-label">在这里拼写…</div>
@@ -143,29 +143,31 @@ export function createCard(options = {}) {
               </div>
             ` : ''}
 
-            ${expanded ? `
-              <div class="cz-meaning-wrap">
-                <div class="cz-meaning-card">
-                  <div class="cz-meaning-row">
-                    <div class="cz-meaning">${esc(word.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
-                    ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
+            <div class="cz-slot">
+              ${expanded ? `
+                <div class="cz-meaning-wrap">
+                  <div class="cz-meaning-card" data-act="collapse">
+                    <div class="cz-meaning-row">
+                      <div class="cz-meaning">${esc(word.meaning) || '<span class="muted">（暂无释义）</span>'}</div>
+                      ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
+                    </div>
+                    ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
                   </div>
-                  ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
-                </div>
-                <div class="cz-divider"></div>
-                ${hasExamples(word) ? `
-                  <button class="cz-ex-toggle" type="button" data-act="example">
-                    例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
+                  <div class="cz-divider"></div>
+                  ${hasExamples(word) ? `
+                    <button class="cz-ex-toggle" type="button" data-act="example">
+                      例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
+                    </button>
+                    ${showExamples ? `<div class="cz-example">${exampleHtml(word)}</div>` : ''}
+                  ` : ''}
+                  <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
+                    ${TAG} <span>难词本</span>
                   </button>
-                  ${showExamples ? `<div class="cz-example">${exampleHtml(word)}</div>` : ''}
-                ` : ''}
-                <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
-                  ${TAG} <span>难词本</span>
-                </button>
-              </div>
-            ` : `
-              <button class="cz-reveal" type="button" data-act="expand">轻点查看释义</button>
-            `}
+                </div>
+              ` : `
+                <button class="cz-reveal" type="button" data-act="expand">轻点查看释义</button>
+              `}
+            </div>
           </div>
         `}
       </div>
@@ -222,7 +224,16 @@ export function createCard(options = {}) {
       state.expanded = true;
       render();
     });
-    el.querySelector('[data-act="edit"]')?.addEventListener('click', () => options.onEdit?.(state.word));
+    el.querySelector('[data-act="collapse"]')?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="edit"]')) return;
+      state.expanded = false;
+      state.exampleOpen = false;
+      render();
+    });
+    el.querySelector('[data-act="edit"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      options.onEdit?.(state.word);
+    });
     el.querySelector('[data-act="example"]')?.addEventListener('click', () => {
       state.exampleOpen = !state.exampleOpen;
       render();

@@ -8,6 +8,7 @@ import {
   getTrack,
 } from '../src/data/db.js';
 import { saveSettings } from '../src/data/settings.js';
+import { bumpDailyCounter } from '../src/data/counters.js';
 import {
   getTodayNewCount,
   getTrend,
@@ -33,6 +34,7 @@ describe('每日活动 / 打卡', () => {
     await saveProgressEntry(bank.id, track.words[1].id, {
       stage: 2, firstStudyAt: ts, nextReviewAt: ts + 1_800_000,
     });
+    await bumpDailyCounter(bank.id, 'new', 2, ts);
     await saveSettings({ dailyGoal: 2 });
 
     expect(await getTodayNewCount(ts)).toBe(2);

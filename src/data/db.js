@@ -787,7 +787,7 @@ export async function exportAll({ includeKeys = false } = {}) {
         const key = String(row?.key || '');
         if (key.startsWith('studyDraft:')) return false;
         if (key === 'baiduToken') return false;
-        if (!includeKeys && key === 'baiduKeys') return false;
+        if (!includeKeys && (key === 'baiduKeys' || key === 'tencentTtsKeys')) return false;
         return true;
       }),
     });

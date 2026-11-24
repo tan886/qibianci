@@ -1,6 +1,7 @@
 import { listBanks } from '../data/db.js';
-import { inspectDictFile, importDictFile } from '../data/dict.js';
+import { inspectDictFile, importDictFile, countDict } from '../data/dict.js';
 import { esc, toast, openSheet } from './dom.js';
+import { openDictHelp } from './dictHelp.js';
 
 function columnLabel(index, header) {
   const cell = String(header[index] ?? '').trim();
@@ -65,6 +66,9 @@ export function wireDictImport(app) {
         <div class="sheet-kv"><span>类型</span><b>${info.kind.toUpperCase()}</b></div>
         ${info.count != null ? `<div class="sheet-kv"><span>词条</span><b>${info.count} 条</b></div>` : ''}
       </div>
+      <div class="tts-inline-btns dict-help-row">
+        <button class="mini-chip" type="button" data-dict-help>格式说明 / 推荐来源</button>
+      </div>
       <div class="muted dict-detect">${info.kind === 'json' ? 'JSON 词典：直接按对象字段读取 word / phonetic / translation / pos。' : (detected?.hasHeader ? `已自动识别：${esc(mappingText(detected, header))}` : '没有识别到表头，请在下面手动选择列（第一行会当作数据）。')}</div>
       ${canMap ? `
         <div class="dict-mapping">
@@ -90,6 +94,7 @@ export function wireDictImport(app) {
       `,
     });
     sheet.footer.querySelector('[data-cancel]').addEventListener('click', () => sheet.close());
+    body.querySelector('[data-dict-help]')?.addEventListener('click', () => openDictHelp());
     const startBtn = sheet.footer.querySelector('[data-start]');
     const progressEl = body.querySelector('[data-dict-progress]');
     const onlyBox = body.querySelector('[data-only-existing]');
@@ -105,6 +110,7 @@ export function wireDictImport(app) {
         phonetic: Number(body.querySelector('[data-map="phonetic"]').value),
         meaning: Number(body.querySelector('[data-map="meaning"]').value),
         pos: Number(body.querySelector('[data-map="pos"]').value),
+        fallbackMeaning: Number(detected?.fallbackMeaning ?? -1),
       } : null;
       if (canMap && mapping.word < 0) {
         toast('请选择单词列');
@@ -128,7 +134,8 @@ export function wireDictImport(app) {
             progressEl.textContent = `解析 ${parsed} 条 · 写入 ${written} 条 · 匹配 ${matched} 个`;
           },
         });
-        progressEl.textContent = `解析 ${res.parsed} 条，写入 ${res.written} 条，匹配到你词库里的 ${res.matched} 个词`;
+        const total = await countDict();
+        progressEl.textContent = `解析 ${res.parsed} 条，写入 ${res.written} 条，匹配到你词库里的 ${res.matched} 个词 · 当前词典共 ${total} 条`;
         startBtn.textContent = '完成';
         startBtn.disabled = false;
         done = true;

@@ -251,6 +251,33 @@ async function requestTts(text, params, token, cuid) {
 }
 
 /**
+ * 供统一语音引擎调用的百度单段合成：只负责 token/请求/重试，缓存与播放由上层负责。
+ */
+export async function synthesizeBaiduSegment(text, paramsInput) {
+  const params = ttsParams(paramsInput);
+  const keys = await getBaiduKeys();
+  if (!keys.apiKey || !keys.secretKey) {
+    throw new TtsError('no-key', '请先在设置里填写百度语音的密钥');
+  }
+  const cuid = await getCuid();
+  let token = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      token = await getAccessToken({ force: attempt > 0 });
+      return await requestTts(text, params, token, cuid);
+    } catch (err) {
+      if (err instanceof TtsError && err.code === 'token' && attempt === 0) {
+        await invalidateToken();
+        token = null;
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new TtsError('tts', '语音合成失败');
+}
+
+/**
  * 保证一段文本（可能拆成多段）已缓存。返回 {ok, keys, downloaded}。
  */
 export async function ensureTtsCached(text, paramsInput, { allowNetwork = true } = {}) {

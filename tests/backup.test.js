@@ -55,4 +55,21 @@ describe('备份导出 / 导入', () => {
     await expect(importAll({ banks: [] })).rejects.toThrow('格式');
     await expect(importAll({ banks: [], tracks: [], kv: [] })).rejects.toThrow('没有词库');
   });
+
+  it('默认备份排除百度和腾讯云密钥，包含密钥时也排除 token', async () => {
+    await kvSet('baiduKeys', { apiKey: 'ak', secretKey: 'sk' });
+    await kvSet('tencentTtsKeys', { appId: '1', secretId: 'id', secretKey: 'key' });
+    await kvSet('baiduToken', { token: 'secret-token', expiresAt: 1 });
+    const normal = await exportAll();
+    const keys = normal.kv.map((row) => row.key);
+    expect(keys).not.toContain('baiduKeys');
+    expect(keys).not.toContain('tencentTtsKeys');
+    expect(keys).not.toContain('baiduToken');
+
+    const withKeys = await exportAll({ includeKeys: true });
+    const allKeys = withKeys.kv.map((row) => row.key);
+    expect(allKeys).toContain('baiduKeys');
+    expect(allKeys).toContain('tencentTtsKeys');
+    expect(allKeys).not.toContain('baiduToken');
+  });
 });

@@ -91,7 +91,8 @@ export function createCard(options = {}) {
     const showExamples = !sentence && hasExamples(word) && state.exampleOpen;
     const etym = sentence ? '' : etymText(word.etymology);
     let meaningText = String(word.meaning || '');
-    if (meaningText.length > 60) meaningText = `${meaningText.slice(0, 60)}…`;
+    if (!sentence && meaningText.length > 60) meaningText = `${meaningText.slice(0, 60)}…`;
+    const sentenceHasMeaning = !!meaningText.trim();
     const notches = Array.from({ length: 7 }, (_, i) => (
       `<span class="cz-notch ${i < stage ? 'passed' : ''}"></span>`
     )).join('');
@@ -137,8 +138,24 @@ export function createCard(options = {}) {
         ` : `
           <div class="cz-word-block">
             ${sentence ? `
-              <div class="cz-sentence ${sentenceSize}">${esc(word.word)}</div>
-              <button class="cz-speaker cz-speaker-below" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+              <div class="cz-sentence-prompt-row">
+                <div class="cz-sentence prompt">${esc(meaningText) || '<span class="cz-missing">该句缺少中文翻译，请先补充译文。</span>'}</div>
+                ${sentenceHasMeaning && options.onEdit ? '<button class="cz-edit cz-edit-prompt-icon" type="button" data-act="edit" aria-label="修改译文">✎</button>' : ''}
+              </div>
+              <div class="cz-sentence-hint">${sentenceHasMeaning ? '根据中文回忆英文句子' : '补充译文后才能查看英文答案'}</div>
+              ${!sentenceHasMeaning && options.onEdit ? '<button class="cz-edit cz-edit-prompt" type="button" data-act="edit">补充译文</button>' : ''}
+              <div class="cz-slot">
+                ${expanded && sentenceHasMeaning ? `
+                  <div class="cz-sentence-answer" data-act="collapse">
+                    <div class="cz-sentence answer ${sentenceSize}">${esc(word.word)}</div>
+                    <button class="cz-speaker cz-speaker-below" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+                  </div>
+                  <div class="cz-divider"></div>
+                  <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
+                    ${TAG} <span>难词本</span>
+                  </button>
+                ` : (sentenceHasMeaning ? '<button class="cz-reveal" type="button" data-act="expand">查看英文答案</button>' : '')}
+              </div>
             ` : `
               <div class="cz-word-row">
                 <span class="cz-word ${wordSize}">${esc(word.word)}</span>
@@ -150,33 +167,33 @@ export function createCard(options = {}) {
                   ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
                 </div>
               ` : ''}
-            `}
 
-            <div class="cz-slot">
-              ${expanded ? `
-                <div class="cz-meaning-wrap">
-                  <div class="cz-meaning-card" data-act="collapse">
-                    <div class="cz-meaning-row">
-                      <div class="cz-meaning ${sentence ? 'sentence' : ''}">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
-                      ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
+              <div class="cz-slot">
+                ${expanded ? `
+                  <div class="cz-meaning-wrap">
+                    <div class="cz-meaning-card" data-act="collapse">
+                      <div class="cz-meaning-row">
+                        <div class="cz-meaning">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
+                        ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
+                      </div>
+                      ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
                     </div>
-                    ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
-                  </div>
-                  <div class="cz-divider"></div>
-                  ${!sentence && hasExamples(word) ? `
-                    <button class="cz-ex-toggle" type="button" data-act="example">
-                      例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
+                    <div class="cz-divider"></div>
+                    ${hasExamples(word) ? `
+                      <button class="cz-ex-toggle" type="button" data-act="example">
+                        例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
+                      </button>
+                      ${showExamples ? `<div class="cz-example">${exampleHtml(word)}</div>` : ''}
+                    ` : ''}
+                    <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
+                      ${TAG} <span>难词本</span>
                     </button>
-                    ${showExamples ? `<div class="cz-example">${exampleHtml(word)}</div>` : ''}
-                  ` : ''}
-                  <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
-                    ${TAG} <span>难词本</span>
-                  </button>
-                </div>
-              ` : `
-                <button class="cz-reveal" type="button" data-act="expand">${sentence ? '轻点查看译文' : '轻点查看释义'}</button>
-              `}
-            </div>
+                  </div>
+                ` : `
+                  <button class="cz-reveal" type="button" data-act="expand">轻点查看释义</button>
+                `}
+              </div>
+            `}
           </div>
         `}
       </div>
@@ -234,7 +251,7 @@ export function createCard(options = {}) {
       render();
     });
     el.querySelector('[data-act="collapse"]')?.addEventListener('click', (e) => {
-      if (e.target.closest('[data-act="edit"]')) return;
+      if (e.target.closest('[data-act="edit"]') || e.target.closest('[data-act="speak"]')) return;
       state.expanded = false;
       state.exampleOpen = false;
       render();

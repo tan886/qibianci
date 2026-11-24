@@ -1595,6 +1595,66 @@ html[data-theme="light"] .icon-btn {
   scrollbar-width: none;
 }
 
+.cz-sentence.prompt {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-2);
+  max-height: calc(1.5em * 5);
+}
+
+.cz-sentence-prompt-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.cz-sentence-prompt-row .cz-sentence {
+  flex: 1;
+}
+
+.cz-edit-prompt-icon {
+  flex: 0 0 auto;
+  margin-top: 6px;
+}
+
+.cz-sentence.answer {
+  color: var(--text);
+}
+
+.cz-sentence-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--hint);
+  text-align: center;
+}
+
+.cz-missing {
+  color: #fbbf24;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.cz-edit-prompt {
+  margin-top: 12px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(129, 140, 248, 0.3);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--primary-soft);
+}
+
+.cz-sentence-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  width: 100%;
+}
+
 .cz-sentence::-webkit-scrollbar {
   display: none;
 }
@@ -2979,6 +3039,57 @@ html[data-theme="light"] .trend-caret {
   font-size: 14px;
 }
 
+.tts-current-provider {
+  font-size: 11px;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.tts-provider-switch {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--card-2);
+}
+
+.tts-provider-btn {
+  flex: 1;
+  padding: 8px;
+  border-radius: 9px;
+  color: var(--hint);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tts-provider-btn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.tts-provider-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.tts-provider-panel[hidden] {
+  display: none;
+}
+
+.tts-divider {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--divider);
+}
+
+.tts-card a.mini-chip {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 .tts-show-keys {
   color: var(--primary);
   font-size: 12px;
@@ -3158,6 +3269,70 @@ html[data-theme="light"] .trend-caret {
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-2);
+}
+
+.dict-help h3 {
+  margin: 18px 0 8px;
+  font-size: 14px;
+}
+
+.dict-help h3:first-child {
+  margin-top: 0;
+}
+
+.dict-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.dict-table th,
+.dict-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--divider);
+  text-align: left;
+}
+
+.dict-table th {
+  color: var(--hint);
+  font-weight: 700;
+}
+
+.dict-code {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #111320;
+  border: 1px solid var(--border);
+  color: #cbd5e1;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.dict-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.dict-help-hint {
+  margin: 8px 0;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.dict-help a {
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+
+.dict-help-row {
+  margin: 8px 0;
 }
 
 /* ---------- 首页底部 Tab（只出现在两个首页） ---------- */

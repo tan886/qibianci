@@ -80,7 +80,7 @@ try {
     await page.fill('#bank-name', '阶段3测试');
     await page.fill('#import-text', WORDS);
     await page.click('[data-action="parse"]');
-    await page.getByText('解析 10 条').waitFor();
+    await page.getByText('解析 10 词').waitFor();
   });
 
   await step('导入为新词库并分 1 份进入学习页', async () => {
@@ -92,11 +92,13 @@ try {
     await page.locator('.cz-word').waitFor();
   });
 
-  await step('第一个词默认展开释义，三个按钮存在', async () => {
-    await page.locator('.cz-meaning-card').waitFor();
+  await step('第一个词默认收起释义，三个按钮存在', async () => {
+    assert.equal(await page.locator('.cz-meaning-card').count(), 0);
     assert.equal(await page.locator('[data-rating="remember"]').count(), 1);
     assert.equal(await page.locator('[data-rating="unfamiliar"]').count(), 1);
     assert.equal(await page.locator('[data-rating="fuzzy"]').count(), 1);
+    await page.click('.cz-reveal');
+    await page.locator('.cz-meaning-card').waitFor();
   });
 
   await step('10 词完成第 1+2 遍，进入完成页', async () => {
@@ -127,7 +129,7 @@ try {
     await page.fill('#bank-name', '草稿测试');
     await page.fill('#import-text', 'cat 猫\ndog 狗');
     await page.click('[data-action="parse"]');
-    await page.getByText('解析 2 条').waitFor();
+    await page.getByText('解析 2 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
     await page.click('[data-action="main"]');

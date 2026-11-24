@@ -116,26 +116,26 @@ try {
     await page.screenshot({ path: path.join(outDir, 'r4-sentence-home.png'), fullPage: true });
   });
 
-  await step('句子学习卡：无音标/音节/拼写，译文原位展开，喇叭在句子下方', async () => {
+  await step('句子学习卡：中文提问、英文隐藏，展开后显示英文与发音', async () => {
     await page.click('[data-action="main"]');
     await page.locator('[data-confirm]').waitFor();
     assert.match(await page.locator('[data-hint]').textContent(), /个句/);
     await page.click('[data-confirm]');
-    await page.locator('.cz-sentence').waitFor();
+    await page.locator('.cz-sentence.prompt').waitFor();
     assert.equal(await page.locator('.cz-phonetic').count(), 0);
     assert.equal(await page.locator('.cz-syllables').count(), 0);
     assert.equal(await page.locator('.st-spell').count(), 0);
-    assert.match(await page.locator('.cz-reveal').textContent(), /轻点查看译文/);
-    const sentenceBox = await page.locator('.cz-sentence').boundingBox();
-    const speakerBox = await page.locator('.cz-speaker-below').boundingBox();
-    assert.ok(speakerBox.y >= sentenceBox.y + sentenceBox.height, '喇叭应在句子下方');
+    assert.match(await page.locator('.cz-sentence.prompt').textContent(), /猫在睡觉/);
+    assert.ok(!(await page.locator('.cz').innerText()).includes('The cat is sleeping.'), '收起态不能出现英文');
+    assert.match(await page.locator('.cz-reveal').textContent(), /查看英文答案/);
     await page.click('.cz-reveal');
-    await page.locator('.cz-meaning-card').waitFor();
-    assert.match(await page.locator('.cz-meaning').textContent(), /猫在睡觉/);
-    const sentenceAfter = await page.locator('.cz-sentence').boundingBox();
-    assert.ok(Math.abs(sentenceBox.y - sentenceAfter.y) < 1, '展开译文不应推动句子');
+    await page.locator('.cz-sentence.answer').waitFor();
+    assert.match(await page.locator('.cz-sentence.answer').textContent(), /The cat is sleeping\./);
+    assert.match(await page.locator('.cz-sentence.prompt').textContent(), /猫在睡觉/);
+    assert.equal(await page.locator('.cz-speaker-below').count(), 1);
     await page.screenshot({ path: path.join(outDir, 'r4-sentence-card.png'), fullPage: true });
-    await page.click('.cz-meaning-card');
+    await page.click('.cz-sentence-answer');
+    assert.equal(await page.locator('.cz-sentence.answer').count(), 0);
   });
 
   await step('学完 4 句，完成页量词为句，趋势按句子统计', async () => {

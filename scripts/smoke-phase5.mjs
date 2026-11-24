@@ -102,7 +102,7 @@ try {
     await page.fill('#bank-name', '阶段5测试');
     await page.fill('#import-text', WORDS);
     await page.click('[data-action="parse"]');
-    await page.getByText('解析 10 条').waitFor();
+    await page.getByText('解析 10 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
     await page.click('[data-action="main"]');
@@ -171,7 +171,7 @@ try {
     await page.click('[data-rating="unfamiliar"]');
     await page.locator('.finish-title').waitFor({ timeout: 8000 });
     assert.match(await page.locator('.finish-title').textContent(), /难词本复习完成/);
-    const summary = await page.locator('.done-streak').textContent();
+    const summary = await page.locator('.muted').textContent();
     assert.match(summary, /共 2 词 · 认识 1 · 不认识 1/);
     await page.locator('.sheet').waitFor({ timeout: 4000 });
     assert.match(await page.locator('.sheet-title').textContent(), /还有难词没攻克/);
@@ -217,6 +217,7 @@ try {
     assert.match(await page.locator('.empty-title').textContent(), /难词本已生成/);
     await page.click('[data-study]');
     await page.locator('.cz-word').waitFor();
+    await page.click('.cz-reveal');
     await page.locator('.cz-meaning-card').waitFor();
     await page.screenshot({ path: path.join(outDir, 'stage5-generated.png'), fullPage: true });
   });

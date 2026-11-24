@@ -68,7 +68,7 @@ try {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON_WORDS, 'utf8'),
     });
-    await page.getByText('解析 2 条').waitFor();
+    await page.getByText('解析 2 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
   });

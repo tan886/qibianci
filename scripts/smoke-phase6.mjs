@@ -70,7 +70,7 @@ try {
     await page.fill('#bank-name', '阶段6测试');
     await page.fill('#import-text', 'cat 猫\ndog 狗');
     await page.click('[data-action="parse"]');
-    await page.getByText('解析 2 条').waitFor();
+    await page.getByText('解析 2 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
     await openSettings();
@@ -93,7 +93,7 @@ try {
     await page.locator('.finish-title').waitFor({ timeout: 8000 });
     const today = await page.locator('.finish-today').textContent();
     assert.match(today, /连续打卡 1 天/);
-    assert.match(today, /今日已学 2 个单词/);
+    assert.match(today, /今日已学 2 个词\/句/);
     await page.screenshot({ path: path.join(outDir, 'stage6-checkin.png'), fullPage: true });
     await page.click('[data-home]');
     await page.locator('[data-action="main"]').waitFor();
@@ -102,13 +102,16 @@ try {
   await step('首页出现学习趋势，可切 7/30 天', async () => {
     await page.locator('.trend-card').waitFor();
     assert.ok(await page.locator('.trend-bar').count() > 0);
-    const title = await page.locator('.trend-col').last().getAttribute('title');
-    assert.match(title, /新学 2/);
+    if (!(await page.locator('.trend-bubble').count())) {
+      await page.locator('.trend-col').last().click();
+    }
+    await page.locator('.trend-bubble').waitFor();
+    assert.match(await page.locator('.trend-bubble').textContent(), /新学 2/);
     await page.click('[data-trend="30"]');
-    await page.locator('.trend-chart.dense').waitFor();
+    await page.locator('.trend-chart-area.dense').waitFor();
     await page.screenshot({ path: path.join(outDir, 'stage6-trend.png'), fullPage: true });
     await page.click('[data-trend="7"]');
-    await page.locator('.trend-chart').waitFor();
+    await page.locator('.trend-chart-area').first().waitFor();
   });
 
   await step('+30 分钟复习 2 词：完成页连续打卡', async () => {
@@ -146,9 +149,12 @@ try {
 
   await step('导出备份 → 导入备份 round trip', async () => {
     await openSettings();
+    await page.click('[data-export]');
+    await page.locator('[data-include-tts]').waitFor();
+    await page.uncheck('[data-include-tts]');
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.click('[data-export]'),
+      page.click('.sheet-footer [data-ok]'),
     ]);
     const filePath = await download.path();
     const json = JSON.parse(fs.readFileSync(filePath, 'utf8'));

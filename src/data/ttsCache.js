@@ -22,7 +22,7 @@ export function ttsParams(settings = {}) {
   };
 }
 
-/** 缓存键 = 参数 + 清洗后文本的哈希；换参数等于换一套缓存 */
+/** 缓存键 = 参数 + 清洗后文本的哈希；换参数等于换一套缓存（百度 R5 旧键，保留兼容） */
 export function ttsKey(text, params) {
   const p = ttsParams(params);
   const normalized = normalizeTtsText(text);
@@ -30,6 +30,45 @@ export function ttsKey(text, params) {
   const a = hashSeed(raw).toString(36);
   const b = hashSeed(`${raw}#salt`).toString(36);
   return `tts_${a}_${b}`;
+}
+
+/**
+ * 多服务商缓存键：包含服务商、音色、语速、音量、音调、语言、音频格式和文本。
+ * 旧百度缓存使用 ttsKey 生成，通过 legacyBaiduKey 继续命中。
+ */
+export function providerCacheKey(provider, text, params = {}) {
+  const normalized = normalizeTtsText(text);
+  const raw = [
+    String(provider || 'baidu'),
+    String(params.voiceId ?? ''),
+    String(params.speed ?? ''),
+    String(params.volume ?? ''),
+    String(params.pitch ?? ''),
+    String(params.language ?? ''),
+    String(params.format || 'mp3'),
+    normalized,
+  ].join('|');
+  const a = hashSeed(raw).toString(36);
+  const b = hashSeed(`${raw}#provider`).toString(36);
+  return `tts2_${a}_${b}`;
+}
+
+export function legacyBaiduKey(text, params) {
+  return ttsKey(text, params);
+}
+
+export function cacheKeysFor(provider, text, params = {}) {
+  const primary = providerCacheKey(provider, text, params);
+  const legacy = provider === 'baidu' && params.legacyBaidu ? legacyBaiduKey(text, params.legacyBaidu) : null;
+  return { primary, legacy };
+}
+
+export function entryProvider(row) {
+  return row?.meta?.provider || 'baidu';
+}
+
+export function entryVoiceId(row) {
+  return String(row?.meta?.voiceId ?? row?.meta?.per ?? '');
 }
 
 function txDone(tx) {
@@ -89,14 +128,25 @@ export async function getTtsStats() {
 }
 
 /**
- * 清理缓存：currentPer 有值时只删非当前音色，否则全删。
+ * 清理缓存：
+ * - 旧调用 { currentPer } 保持 R5 行为：只删非当前百度音色；
+ * - 新调用 { provider, voiceId } 只清理当前服务商、非当前音色的缓存；
+ * - 两者都为空时清理全部。
  */
-export async function clearTtsCache({ currentPer = null } = {}) {
+export async function clearTtsCache({ provider = null, voiceId = null, currentPer = null } = {}) {
   const db = await openDB();
   const rows = await listTtsEntries();
-  const keys = currentPer == null
-    ? rows.map((r) => r.key)
-    : rows.filter((r) => Number(r.meta?.per) !== Number(currentPer)).map((r) => r.key);
+  let keys;
+  if (provider) {
+    const keepVoice = String(voiceId ?? '');
+    keys = rows
+      .filter((r) => entryProvider(r) === provider && entryVoiceId(r) !== keepVoice)
+      .map((r) => r.key);
+  } else if (currentPer != null) {
+    keys = rows.filter((r) => Number(r.meta?.per) !== Number(currentPer)).map((r) => r.key);
+  } else {
+    keys = rows.map((r) => r.key);
+  }
   if (!keys.length) return 0;
   const tx = db.transaction('tts', 'readwrite');
   const store = tx.objectStore('tts');

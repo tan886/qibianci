@@ -154,11 +154,16 @@ function validateBackup(data) {
 }
 
 async function importDataPreservingKeys(data) {
-  const hadKeys = data.kv.some((row) => row?.key === 'baiduKeys');
-  const existingKeys = hadKeys ? null : await kvGet('baiduKeys', null);
+  const hadBaidu = data.kv.some((row) => row?.key === 'baiduKeys');
+  const hadTencent = data.kv.some((row) => row?.key === 'tencentTtsKeys');
+  const existingBaidu = hadBaidu ? null : await kvGet('baiduKeys', null);
+  const existingTencent = hadTencent ? null : await kvGet('tencentTtsKeys', null);
   await importAll(data);
-  if (!hadKeys && existingKeys) {
-    await kvSet('baiduKeys', existingKeys);
+  if (!hadBaidu && existingBaidu) {
+    await kvSet('baiduKeys', existingBaidu);
+  }
+  if (!hadTencent && existingTencent) {
+    await kvSet('tencentTtsKeys', existingTencent);
   }
 }
 

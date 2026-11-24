@@ -7,6 +7,7 @@ import { syncReminder } from '../platform/notifications.js';
 import { exportBackup, restoreBackupFromFile, estimateBackupSize } from '../platform/backup.js';
 import { ttsSettingsHtml, wireTtsSettings } from './ttsSettings.js';
 import { wireDictImport } from './dictSettings.js';
+import { openDictHelp } from './dictHelp.js';
 import { countDict } from '../data/dict.js';
 
 function formatMb(bytes) {
@@ -64,6 +65,7 @@ export async function renderSettings(app) {
         <div class="card settings-card">
           ${switchRow('smartRepeat', '智能加练', '卡壳的词自动加练，每词最多 3 次', settings.smartRepeat)}
           ${switchRow('studyTimer', '学习计时', '每组 5 分钟学习，整份 30 分钟上限', settings.studyTimer)}
+          ${switchRow('haptics', '按键震动反馈', '点击不熟 / 模糊 / 记住了时轻触反馈', settings.haptics)}
           <div class="setting-row">
             <div class="setting-text"><b>每日目标</b><small>当天新学词数达到目标即打卡</small></div>
             <input class="goal-input" type="number" inputmode="numeric" min="1" max="999" data-setting="dailyGoal" value="${settings.dailyGoal}" />
@@ -87,6 +89,7 @@ export async function renderSettings(app) {
           <button class="action-row" type="button" data-export><span>导出备份</span><span class="chev">›</span></button>
           <button class="action-row" type="button" data-import><span>导入备份</span><span class="chev">›</span></button>
           <button class="action-row" type="button" data-dict-import><span>导入词典</span><span class="chev">›</span></button>
+          <button class="action-row" type="button" data-dict-help><span>词典文件格式说明</span><span class="chev">›</span></button>
         </div>
         <div class="muted settings-note">数据只存在本机，卸载或清数据会丢失，请定期导出备份。${dictCount ? ` 已导入词典 ${dictCount} 条。` : ''}</div>
       </div>
@@ -118,6 +121,7 @@ export async function renderSettings(app) {
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
   await wireTtsSettings(app);
   wireDictImport(app);
+  app.root.querySelector('[data-dict-help]')?.addEventListener('click', () => openDictHelp());
 
   app.root.querySelectorAll('[data-offset]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -143,6 +147,11 @@ export async function renderSettings(app) {
 
   app.root.querySelector('[data-setting="studyTimer"]').addEventListener('change', async (e) => {
     await saveSettings({ studyTimer: e.target.checked });
+  });
+
+  app.root.querySelector('[data-setting="haptics"]').addEventListener('change', async (e) => {
+    await saveSettings({ haptics: e.target.checked });
+    toast(e.target.checked ? '已开启按键震动反馈' : '已关闭按键震动反馈');
   });
 
   app.root.querySelector('[data-setting="dailyGoal"]').addEventListener('change', async (e) => {

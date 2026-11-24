@@ -79,7 +79,7 @@ try {
     await page.fill('#bank-name', '阶段4测试');
     await page.fill('#import-text', WORDS);
     await page.click('[data-action="parse"]');
-    await page.getByText('解析 10 条').waitFor();
+    await page.getByText('解析 10 词').waitFor();
     await page.click('[data-action="import"]');
     await page.locator('[data-action="main"]').waitFor();
     await page.click('[data-action="main"]');
@@ -133,7 +133,7 @@ try {
     const title = await page.locator('.finish-title').textContent();
     assert.match(title, /今日打卡成功/);
     const stat = page.locator('.done-stat');
-    assert.match(await stat.textContent(), /今日已学 10 个单词/);
+    assert.match(await stat.textContent(), /今日已学 10 个词\/句/);
     await page.screenshot({ path: path.join(outDir, 'stage4-done.png'), fullPage: true });
     await page.click('[data-home]');
   });

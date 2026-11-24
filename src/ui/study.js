@@ -22,7 +22,8 @@ import { createCard } from './card.js';
 import { esc, toast, formatClock } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-import { prefetchTts } from '../platform/baiduTts.js';
+import { prefetchTts } from '../platform/tts/engine.js';
+import { triggerRatingHaptic } from '../platform/haptics.js';
 import { syncReminder } from '../platform/notifications.js';
 
 function simplePage(app, title, sub, actionText = '返回首页') {
@@ -251,6 +252,7 @@ export async function renderStudy(app) {
     if (advancing || card.isPeek) return;
     advancing = true;
     setTimeout(() => { advancing = false; }, 250);
+    triggerRatingHaptic(rating).catch(() => {});
 
     if (session.phase === 'study') {
       const word = currentWord();

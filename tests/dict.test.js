@@ -12,6 +12,7 @@ import {
   detectDictColumns,
   parseDictJson,
   parseDelimitedText,
+  parseDictTxtLine,
   dictEntryFromRow,
 } from '../src/core/dictParser.js';
 import {
@@ -29,9 +30,11 @@ describe('词典解析', () => {
   it('ECDICT 表头优先把 translation 当释义列', () => {
     const header = ['word', 'phonetic', 'definition', 'translation', 'pos'];
     const map = detectDictColumns(header);
-    expect(map).toMatchObject({ word: 0, phonetic: 1, meaning: 3, pos: 4, hasHeader: true });
+    expect(map).toMatchObject({ word: 0, phonetic: 1, meaning: 3, pos: 4, hasHeader: true, fallbackMeaning: 2 });
     const entry = dictEntryFromRow(['apple', '/ˈæpl/', 'a fruit', 'n. 苹果', 'n'], map);
     expect(entry).toMatchObject({ word: 'apple', meaning: 'n. 苹果', phonetic: '/ˈæpl/', pos: 'n' });
+    const fallback = dictEntryFromRow(['apple', '/ˈæpl/', 'a fruit', '', 'n'], map);
+    expect(fallback.meaning).toBe('a fruit');
   });
 
   it('CSV 引号、"" 转义和引号内换行', () => {
@@ -49,9 +52,66 @@ describe('词典解析', () => {
     expect(entries[0]).toMatchObject({ word: 'apple', meaning: '苹果', phonetic: '/a/', pos: 'n' });
     expect(entries[1].meaning).toBe('香蕉');
   });
+
+  it('JSON 支持 words / dict 包装和 meaning 字段', () => {
+    expect(parseDictJson(JSON.stringify({ words: [{ word: 'a', meaning: '甲' }] }))[0].meaning).toBe('甲');
+    expect(parseDictJson(JSON.stringify({ dict: [{ word: 'b', translation: '乙' }] }))[0].meaning).toBe('乙');
+  });
+
+  it('TXT 支持制表符和「单词 释义」', () => {
+    expect(parseDictTxtLine('apple\t/ˈæpl/\t苹果')).toMatchObject({
+      word: 'apple', phonetic: '/ˈæpl/', meaning: '苹果',
+    });
+    expect(parseDictTxtLine('abandon 放弃；抛弃')).toMatchObject({
+      word: 'abandon', meaning: '放弃；抛弃',
+    });
+  });
+
+  it('UTF-8 BOM 与带引号逗号的 CSV 可导入', async () => {
+    const text = '\uFEFFword,phonetic,translation,pos\n"apple","/a/","苹果, 苹果树","n"\n';
+    const file = new File([text], 'bom.csv', { type: 'text/csv' });
+    const res = await importDictFile(file, {
+      onlyExisting: false,
+      mapping: { word: 0, phonetic: 1, meaning: 2, pos: 3 },
+      hasHeader: true,
+      kind: 'csv',
+      delimiter: ',',
+    });
+    expect(res.parsed).toBe(1);
+    const entry = await getDictEntry('apple');
+    expect(entry.phonetic).toBe('/a/');
+    expect(entry.meaning).toBe('苹果, 苹果树');
+    expect(entry.pos).toBe('n');
+  });
 });
 
 describe('词典导入 / 使用 / 加词', () => {
+  it('ECDICT translation 为空时使用 definition 兜底', async () => {
+    const header = ['word', 'phonetic', 'definition', 'translation', 'pos'];
+    const text = 'word,phonetic,definition,translation,pos\napple,/a/,a fruit,,n\n';
+    const file = new File([text], 'ecdict.csv', { type: 'text/csv' });
+    const res = await importDictFile(file, {
+      onlyExisting: false,
+      mapping: detectDictColumns(header),
+      hasHeader: true,
+      kind: 'csv',
+      delimiter: ',',
+    });
+    expect(res).toEqual({ parsed: 1, written: 1, matched: 0 });
+    expect((await getDictEntry('apple')).meaning).toBe('a fruit');
+  });
+
+  it('重复导入不覆盖已有音标和释义', async () => {
+    const first = new File(['word,phonetic,translation\napple,/a/,苹果\n'], 'a.csv', { type: 'text/csv' });
+    const mapping = { word: 0, phonetic: 1, meaning: 2, pos: -1 };
+    await importDictFile(first, { onlyExisting: false, mapping, hasHeader: true, kind: 'csv' });
+    const second = new File(['word,phonetic,translation\napple,,苹果新译\n'], 'b.csv', { type: 'text/csv' });
+    await importDictFile(second, { onlyExisting: false, mapping, hasHeader: true, kind: 'csv' });
+    const entry = await getDictEntry('apple');
+    expect(entry.phonetic).toBe('/a/');
+    expect(entry.meaning).toBe('苹果');
+  });
+
   it('只保留现有词库出现的单词，结果计数正确', async () => {
     await createBankFromItems('词典测试', [
       { word: 'apple', meaning: '' },

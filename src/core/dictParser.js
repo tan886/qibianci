@@ -25,8 +25,16 @@ export function detectDictColumns(header) {
   const phonetic = indexOfAlias(cells, PHONETIC_ALIASES);
   const meaning = indexOfAlias(cells, MEANING_ALIASES);
   const pos = indexOfAlias(cells, POS_ALIASES);
+  const fallbackMeaning = indexOfAlias(cells, ['definition', '定义']);
   const hasHeader = word >= 0 && (meaning >= 0 || phonetic >= 0);
-  return { word, phonetic, meaning, pos, hasHeader };
+  return {
+    word,
+    phonetic,
+    meaning,
+    pos,
+    fallbackMeaning: fallbackMeaning !== meaning ? fallbackMeaning : -1,
+    hasHeader,
+  };
 }
 
 export function mappingFromHeader(header) {
@@ -41,6 +49,9 @@ export function dictEntryFromRow(row, mapping) {
   const key = word.toLowerCase();
   const phonetic = mapping.phonetic >= 0 ? String(row[mapping.phonetic] ?? '').trim() : '';
   let meaning = mapping.meaning >= 0 ? String(row[mapping.meaning] ?? '').trim() : '';
+  if (!meaning && mapping.fallbackMeaning >= 0) {
+    meaning = String(row[mapping.fallbackMeaning] ?? '').trim();
+  }
   meaning = meaning
     .replace(/\\n/g, '；')
     .replace(/\s*\n\s*/g, '；')

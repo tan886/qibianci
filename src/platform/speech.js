@@ -1,4 +1,4 @@
-import { speakText } from './baiduTts.js';
+import { speakText } from './tts/engine.js';
 import { toast } from '../ui/dom.js';
 
 /** 清洗词形：去掉括号注释，只留字母数字、空格、撇号、连字符 */
@@ -12,12 +12,12 @@ export function cleanSpeechText(word) {
 
 /**
  * 兼容旧调用：同步返回是否提交了朗读任务。
- * 先查本地缓存 → 百度合成 → 系统 TTS；失败时内部 toast。
+ * 内部按当前设置选择百度/腾讯云，先缓存，再合成，再系统 TTS；失败时内部 toast。
  */
-export function speak(text, params = null) {
+export function speak(text) {
   const value = String(text || '').trim();
   if (!value) return false;
-  speakText(value, { params })
+  speakText(value)
     .then((res) => {
       if (!res?.ok) toast(res?.message || '发音失败');
     })

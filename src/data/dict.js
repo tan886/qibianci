@@ -134,11 +134,15 @@ export async function putDictBatch(entries) {
     for (const entry of entries) {
       const key = keyOf(entry.word);
       if (!key) continue;
-      const row = { word: key };
-      if (entry.phonetic) row.phonetic = String(entry.phonetic);
-      if (entry.meaning) row.meaning = String(entry.meaning);
-      if (entry.pos) row.pos = String(entry.pos);
-      store.put(row);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        const old = req.result || null;
+        const row = { ...(old || {}), word: key };
+        if (!row.phonetic && entry.phonetic) row.phonetic = String(entry.phonetic);
+        if (!row.meaning && entry.meaning) row.meaning = String(entry.meaning);
+        if (!row.pos && entry.pos) row.pos = String(entry.pos);
+        store.put(row);
+      };
     }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);

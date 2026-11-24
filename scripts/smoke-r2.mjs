@@ -97,10 +97,10 @@ try {
 
   await step('保存密钥并测试连接', async () => {
     await page.click('[data-action="settings"]');
-    await page.locator('[data-tts-key="apiKey"]').waitFor();
-    await page.fill('[data-tts-key="apiKey"]', 'test-ak');
-    await page.fill('[data-tts-key="secretKey"]', 'test-sk');
-    await page.click('[data-tts-test]');
+    await page.locator('[data-baidu-key="apiKey"]').waitFor();
+    await page.fill('[data-baidu-key="apiKey"]', 'test-ak');
+    await page.fill('[data-baidu-key="secretKey"]', 'test-sk');
+    await page.click('[data-baidu-test]');
     await page.getByText('连接成功').waitFor({ timeout: 5000 });
     assert.equal(tokenCalls, 1);
     await page.screenshot({ path: path.join(outDir, 'r2-tts-settings.png'), fullPage: true });

@@ -19,7 +19,8 @@ import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-import { prefetchTts } from '../platform/baiduTts.js';
+import { prefetchTts } from '../platform/tts/engine.js';
+import { triggerRatingHaptic } from '../platform/haptics.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -267,6 +268,7 @@ function runSession({
     if (!word) return;
     advancing = true;
     setTimeout(() => { advancing = false; }, 250);
+    triggerRatingHaptic(rating).catch(() => {});
 
     const ts = now();
     const dwell = ts - session.cardShownAt;

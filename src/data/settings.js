@@ -15,6 +15,14 @@ export const DEFAULT_SETTINGS = {
   ttsPit: 5,
   ttsVol: 5,
   ttsCustomPer: false,
+  ttsProvider: 'baidu',
+  tencentVoiceType: 101050,
+  tencentSpeed: 0,
+  tencentVolume: 0,
+  tencentLanguage: 2,
+  tencentSampleRate: 16000,
+  tencentCodec: 'mp3',
+  haptics: true,
 };
 
 export async function getSettings() {

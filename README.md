@@ -1,12 +1,12 @@
-# 七遍词 · R6 完整源码工程
+# 七遍词 · R7 完整源码工程
 
-这是「七遍词」Android APP 第二轮 R6 完成版对应的可继续开发工程。包含前端源码、Capacitor 配置、Android Studio 原生工程、测试、构建脚本和项目文档；不是 APK 反编译结果，也不是只有打包产物的空壳工程。
+这是「七遍词」Android APP 第二轮 R7 完成版对应的可继续开发工程。包含前端源码、Capacitor 配置、Android Studio 原生工程、测试、构建脚本和项目文档；不是 APK 反编译结果，也不是只有打包产物的空壳工程。
 
-- Android versionName：`0.13.0`
+- Android versionName：`0.14.0`
 - Android versionCode：`13`
 - applicationId：`com.qibianci.app`
 - 默认安装包签名：随工程提供的固定调试签名
-- 前端包版本：`package.json` 已同步为 `0.13.0`；Android 版本以 `android/app/build.gradle` 为准。
+- 前端包版本：`package.json` 已同步为 `0.14.0`；Android 版本以 `android/app/build.gradle` 为准。
 
 > 安全说明：工程里没有任何真实的百度 API Key / Secret Key，也没有真实的腾讯云 SecretId / SecretKey。语音密钥只在 APP 运行时由用户填进本机 IndexedDB（`kv.baiduKeys`、`kv.tencentTtsKeys`），不写进源码，也默认不写进备份。工程内的 `qibianci-debug.keystore` 只是调试签名文件（密码 `android`），不是生产证书。
 
@@ -38,22 +38,24 @@
 
 ## 2. 工程目录结构
 
-ZIP 解压后的根目录是 `qibianci-r6-source/`。
+ZIP 解压后的根目录是 `qibianci-r7-source/`。
 
 ```text
-qibianci-r6-source/
+qibianci-r7-source/
 ├── index.html                  # Vite 前端 HTML 入口
 ├── package.json                # npm 依赖与脚本
 ├── package-lock.json           # 锁定依赖版本
 ├── vite.config.js
 ├── capacitor.config.json       # Capacitor appId / webDir / CapacitorHttp
 ├── README.md                   # 本文件
-├── R6当前功能实现情况.md        # 实际功能、缺失、Bug、待验证清单
-├── R6功能修改说明.md            # 本轮四项功能的实现说明
-├── R6测试报告.md                # 单元/冒烟/构建结果
+├── R7当前功能实现情况.md        # 实际功能、缺失、Bug、待验证清单
+├── R7功能修改说明.md            # 本轮两项修复的实现说明
+├── R7自动播放测试报告.md        # 自动播放单元/冒烟测试
+├── R7趋势统计测试报告.md        # 趋势合并单元/冒烟测试
+├── R7数据兼容性说明.md          # 数据结构、历史计数、备份兼容
 ├── 环境配置说明.md              # 本机环境、JDK、SDK、keystore、双语音密钥配置
 ├── 源码交付说明.md              # 交付物、目录作用、修改/构建/未验证清单
-├── 进度日志.md                  # 第一轮阶段 1–7 + 第二轮 R1–R6 记录
+├── 进度日志.md                  # 第一轮阶段 1–7 + 第二轮 R1–R7 记录
 ├── 我的取舍.md                  # 规格中没有定论处的实现选择
 ├── 已知问题.md                  # 已知问题汇总
 ├── src/
@@ -262,7 +264,7 @@ npm run apk:debug
 
 注意事项：
 
-- `android/app/build.gradle` 里当前是 `versionCode 13`、`versionName "0.13.0"`。
+- `android/app/build.gradle` 里当前是 `versionCode 14`、`versionName "0.14.0"`。
 - 发布新版本给手机覆盖安装时，**versionCode 必须递增**，否则 Android 不允许覆盖安装。
 - 当前 `debug` 构建使用工程内固定调试签名：
   - 文件：`android/app/qibianci-debug.keystore`
@@ -396,13 +398,13 @@ npm run apk:debug
 
 以实际代码为准的完整清单见：
 
-- `R6当前功能实现情况.md`
+- `R7当前功能实现情况.md`
 
 简要结论：
 
-- 已完成：数据层、分份、双轨、学习/复习/自主复习/难词本/速刷、词表/句表、趋势、打卡、设置、备份、提醒、极速自测、百度/腾讯云双语音、词典导入与格式说明、句子看中文背英文、评价按钮震动、开发选项时间偏移。
+- 已完成：数据层、分份、双轨、学习/复习/自主复习/难词本/速刷、词表/句表、趋势（单词/句子双视图、正逆序合并）、打卡、设置、备份、提醒、极速自测、百度/腾讯云双语音、词典导入与格式说明、句子看中文背英文、评价按钮震动、单词自动发音、开发选项时间偏移。
 - 部分实现/按需求不做：句子自测、句子拼写、句子词典补全、词典进备份、通知仅每天 20:00 固定文案、趋势不回填旧数据、腾讯云实时 WebSocket 流式未接等。
-- 主要风险：所有真机行为（百度/腾讯云语音、震动、通知、底部 Tab 安全区、大词典导入、zip 分享）尚未在安卓设备上完成验收；浏览器只做冒烟测试。
+- 主要风险：所有真机行为（百度/腾讯云语音、自动播放、震动、通知、底部 Tab 安全区、大词典导入、zip 分享）尚未在安卓设备上完成验收；浏览器只做冒烟测试。
 
 ---
 
@@ -414,7 +416,7 @@ npm run apk:debug
 npm test
 ```
 
-覆盖 21 个测试文件、185 个用例，包含调度、复习、分份、乱序、导入、词典、句子、趋势、打卡、迁移、TTS 缓存、服务商缓存键、腾讯签名、震动等。
+覆盖 21 个测试文件、186 个用例，包含调度、复习、分份、乱序、导入、词典、句子、趋势合并、打卡、迁移、TTS 缓存、服务商缓存键、腾讯签名、震动、自动发音默认值等。
 
 Playwright 冒烟（可选）：
 
@@ -428,6 +430,7 @@ node scripts/smoke-r3.mjs
 node scripts/smoke-r4.mjs
 node scripts/smoke-r5.mjs
 node scripts/smoke-r6.mjs
+node scripts/smoke-r7.mjs
 node scripts/smoke-review.mjs
 node scripts/smoke-phase5.mjs
 node scripts/smoke-phase6.mjs
@@ -440,13 +443,15 @@ node scripts/smoke-phase7.mjs
 
 ## 14. 构建产物与交付物
 
-- 源码 ZIP：`qibianci-r6-source.zip`（本工程，完整可编辑源码）
-- 对应 APK：`qibianci-r6.apk`（交付目录中单独提供，versionCode 13 / versionName 0.13.0）
-- 功能修改说明：`R6功能修改说明.md`
-- 测试报告：`R6测试报告.md`
+- 源码 ZIP：`qibianci-r7-source.zip`（本工程，完整可编辑源码）
+- 对应 APK：`qibianci-r7.apk`（交付目录中单独提供，versionCode 14 / versionName 0.14.0）
+- 功能修改说明：`R7功能修改说明.md`
+- 自动播放测试报告：`R7自动播放测试报告.md`
+- 趋势统计测试报告：`R7趋势统计测试报告.md`
+- 数据兼容性说明：`R7数据兼容性说明.md`
 - 交付说明：`源码交付说明.md`
 - 进度记录：`进度日志.md`
 - 取舍记录：`我的取舍.md`
 - 已知问题：`已知问题.md`
 
-这是当前 R6 的实际源码工程，没有为了打包而重构业务逻辑，也没有把反编译代码当源码。
+这是当前 R7 的实际源码工程，没有为了打包而重构业务逻辑，也没有把反编译代码当源码。

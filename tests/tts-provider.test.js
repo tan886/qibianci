@@ -99,12 +99,13 @@ describe('多服务商缓存与配置', () => {
     expect((await getTencentKeys()).secretKey).toBe('tx-key');
   });
 
-  it('默认服务是百度，腾讯默认英文低档音色，震动默认开启', async () => {
+  it('默认服务是百度，腾讯默认英文低档音色，震动与单词自动发音默认开启', async () => {
     const settings = await getSettings();
     expect(settings.ttsProvider).toBe('baidu');
     expect(settings.tencentVoiceType).toBe(101050);
     expect(settings.tencentLanguage).toBe(2);
     expect(settings.haptics).toBe(true);
+    expect(settings.autoSpeakWord).toBe(true);
     expect(tencentParams(settings).voiceType).toBe(101050);
   });
 });

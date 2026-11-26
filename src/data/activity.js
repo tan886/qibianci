@@ -1,4 +1,4 @@
-import { listBanks, getCurrentTrack, kvGet, kvSet } from './db.js';
+import { listBanks, getCurrentTrack, kvGet, kvSet, shuffleTrackId } from './db.js';
 import { getSettings } from './settings.js';
 import { getDailyCounters } from './counters.js';
 import { buildCounterStats } from '../core/trend.js';
@@ -33,14 +33,43 @@ export async function getTodayNewCount(ts = now()) {
   return count;
 }
 
-export async function getTrend(days = 7, ts = now(), kind = null) {
-  const tracks = await getCurrentTracks(kind);
+/**
+ * 按内容类型生成趋势：单词与句子各自合并正序轨、乱序轨的每日计数。
+ * dailyCounters 仍以 trackId 为键；这里只做读取归类，不修改原始记录。
+ * 无法映射到现有词库的历史键保持原样，不删除、不猜测类型。
+ */
+export async function getTrendPair(days = 7, ts = now()) {
+  const banks = await listBanks();
   const counters = await getDailyCounters();
-  const scoped = {};
-  for (const track of tracks) {
-    scoped[track.trackId] = counters[track.trackId] || {};
+  const scoped = { word: {}, sentence: {} };
+  for (const bank of banks) {
+    const kind = (bank.kind || 'word') === 'sentence' ? 'sentence' : 'word';
+    const trackIds = [bank.id, shuffleTrackId(bank.id)];
+    for (const trackId of trackIds) {
+      const rows = counters[trackId];
+      if (rows && typeof rows === 'object') scoped[kind][trackId] = rows;
+    }
   }
-  return buildCounterStats(scoped, days, ts);
+  return {
+    word: buildCounterStats(scoped.word, days, ts),
+    sentence: buildCounterStats(scoped.sentence, days, ts),
+  };
+}
+
+function mergeTrendBuckets(wordBuckets, sentenceBuckets) {
+  return (wordBuckets || []).map((bucket, i) => {
+    const other = sentenceBuckets?.[i];
+    const newCount = bucket.newCount + (other?.newCount || 0);
+    const reviewCount = bucket.reviewCount + (other?.reviewCount || 0);
+    return { ...bucket, newCount, reviewCount, total: newCount + reviewCount };
+  });
+}
+
+export async function getTrend(days = 7, ts = now(), kind = null) {
+  const pair = await getTrendPair(days, ts);
+  if (kind === 'word' || kind === 'sentence') return pair[kind];
+  // 保留旧调用语义：不传类型时返回单词 + 句子合计。
+  return mergeTrendBuckets(pair.word, pair.sentence);
 }
 
 export async function getCheckins() {

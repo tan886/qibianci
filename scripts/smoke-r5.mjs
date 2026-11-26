@@ -179,7 +179,7 @@ async function main() {
 
   await step(page, '旧数据不回填趋势：显示最近 7 天没有记录', async () => {
     await page.locator('.trend-empty').waitFor();
-    assert.match(await page.locator('.trend-empty').textContent(), /最近 7 天还没有学习记录/);
+    assert.match(await page.locator('.trend-empty').textContent(), /最近 7 天还没有.*学习记录/);
   });
 
   let jsonPath = '';

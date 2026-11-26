@@ -22,9 +22,12 @@ import { createCard } from './card.js';
 import { esc, toast, formatClock } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-import { prefetchTts } from '../platform/tts/engine.js';
+import { prefetchTts, speakText } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { syncReminder } from '../platform/notifications.js';
+
+/** 本次 APP 运行期间已自动发音过的卡片，防止重渲染/重新挂载时重复播放。 */
+const autoSpokenCards = new Set();
 
 function simplePage(app, title, sub, actionText = '返回首页') {
   app.root.innerHTML = `
@@ -152,6 +155,19 @@ export async function renderStudy(app) {
     return session.queue[session.cursor];
   }
 
+  /**
+   * 单词学习自动发音：每张新卡片只播放一次，复用统一 TTS 入口。
+   * 失败静默处理，不阻塞学习流程；句子模式不触发。
+   */
+  function autoSpeakCard(word) {
+    if (sentence || !session.settings.autoSpeakWord || !word?.word) return;
+    const index = session.phase === 'review' ? session.reviewIndex : session.cursor;
+    const key = `${session.trackId}|${session.part}|${session.phase}|${index}|${word.id}`;
+    if (autoSpokenCards.has(key)) return;
+    autoSpokenCards.add(key);
+    speakText(word.word).catch(() => {});
+  }
+
   function progressOf(word) {
     return word ? track.progress[word.id] : null;
   }
@@ -207,6 +223,7 @@ export async function renderStudy(app) {
       return;
     }
     card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    autoSpeakCard(word);
     prefetchTts(session.queue.slice(session.cursor + 1, session.cursor + 4).map((w) => w.word)).catch(() => {});
     updateStudyInfo();
   }
@@ -223,6 +240,7 @@ export async function renderStudy(app) {
       return;
     }
     card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    autoSpeakCard(word);
     const nextIds = session.reviewIds.slice(session.reviewIndex + 1, session.reviewIndex + 4);
     prefetchTts(nextIds
       .map((id) => track.words.find((w) => w.id === id)?.word)

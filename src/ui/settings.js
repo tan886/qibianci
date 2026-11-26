@@ -64,6 +64,7 @@ export async function renderSettings(app) {
         <div class="settings-title">学习</div>
         <div class="card settings-card">
           ${switchRow('smartRepeat', '智能加练', '卡壳的词自动加练，每词最多 3 次', settings.smartRepeat)}
+          ${switchRow('autoSpeakWord', '单词自动发音', '进入单词卡片时自动播放一次，句子模式不受影响', settings.autoSpeakWord)}
           ${switchRow('studyTimer', '学习计时', '每组 5 分钟学习，整份 30 分钟上限', settings.studyTimer)}
           ${switchRow('haptics', '按键震动反馈', '点击不熟 / 模糊 / 记住了时轻触反馈', settings.haptics)}
           <div class="setting-row">
@@ -143,6 +144,11 @@ export async function renderSettings(app) {
 
   app.root.querySelector('[data-setting="smartRepeat"]').addEventListener('change', async (e) => {
     await saveSettings({ smartRepeat: e.target.checked });
+  });
+
+  app.root.querySelector('[data-setting="autoSpeakWord"]').addEventListener('change', async (e) => {
+    await saveSettings({ autoSpeakWord: e.target.checked });
+    toast(e.target.checked ? '已开启单词自动发音' : '已关闭单词自动发音');
   });
 
   app.root.querySelector('[data-setting="studyTimer"]').addEventListener('change', async (e) => {

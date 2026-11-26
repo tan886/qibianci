@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   ttsVol: 5,
   ttsCustomPer: false,
   ttsProvider: 'baidu',
+  autoSpeakWord: true,
   tencentVoiceType: 101050,
   tencentSpeed: 0,
   tencentVolume: 0,

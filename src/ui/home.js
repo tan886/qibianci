@@ -16,7 +16,7 @@ import { averagePartSize } from '../core/split.js';
 import { now, getTimeOffset, formatOffset } from '../core/clock.js';
 import { hasTrendData } from '../core/trend.js';
 import { weekdayShort, monthDay, dateKey } from '../core/dates.js';
-import { getTrend } from '../data/activity.js';
+import { getTrendPair } from '../data/activity.js';
 import { fillTrackFromDict } from '../data/dict.js';
 import { esc, toast, openSheet, confirmDialog, formatRemaining } from './dom.js';
 import { openSplitDialog } from './splitDialog.js';
@@ -24,6 +24,7 @@ import { openSplitDialog } from './splitDialog.js';
 let appRef = null;
 let trendRange = 7;
 let trendSelected = null;
+let trendView = null;
 
 async function loadHome() {
   const allBanks = await listBanks();
@@ -44,7 +45,7 @@ async function loadHome() {
   const progress = current?.progress || {};
   const ts = now();
   const groups = calcUpcomingReviews(progress, ts);
-  const trend = await getTrend(trendRange, ts, kind);
+  const trends = await getTrendPair(trendRange, ts);
   return {
     banks,
     allBanks,
@@ -57,7 +58,7 @@ async function loadHome() {
     plan,
     progress,
     now: ts,
-    trend,
+    trends,
     due: totalDueCount(progress, ts),
     groups,
     dueGroups: groups.filter((g) => g.due),
@@ -156,21 +157,28 @@ function trendChartHtml(buckets, range, unit = '词') {
 }
 
 function trendCardHtml(data) {
-  const has = hasTrendData(data.trend);
-  const kind = data.kind || 'word';
-  const unit = kind === 'sentence' ? '句' : '词';
+  const activeKind = trendView || data.kind || 'word';
+  const buckets = data.trends?.[activeKind] || [];
+  const has = hasTrendData(buckets);
+  const unit = activeKind === 'sentence' ? '句' : '词';
   return `
     <div class="card trend-card" id="trend-card">
       <div class="trend-head">
         <span class="trend-title">学习趋势</span>
-        <div class="trend-tabs">
-          <button class="${trendRange === 7 ? 'active' : ''}" type="button" data-trend="7">7天</button>
-          <button class="${trendRange === 30 ? 'active' : ''}" type="button" data-trend="30">30天</button>
+        <div class="trend-head-tools">
+          <div class="trend-tabs trend-kind-tabs">
+            <button class="${activeKind === 'word' ? 'active' : ''}" type="button" data-trend-kind="word">单词</button>
+            <button class="${activeKind === 'sentence' ? 'active' : ''}" type="button" data-trend-kind="sentence">句子</button>
+          </div>
+          <div class="trend-tabs">
+            <button class="${trendRange === 7 ? 'active' : ''}" type="button" data-trend="7">7天</button>
+            <button class="${trendRange === 30 ? 'active' : ''}" type="button" data-trend="30">30天</button>
+          </div>
         </div>
       </div>
       ${has
-        ? trendChartHtml(data.trend, trendRange, unit)
-        : `<div class="trend-empty">最近 ${trendRange} 天还没有学习记录</div>`}
+        ? trendChartHtml(buckets, trendRange, unit)
+        : `<div class="trend-empty">最近 ${trendRange} 天还没有${unit === '句' ? '句子' : '单词'}学习记录</div>`}
     </div>
   `;
 }
@@ -342,6 +350,8 @@ async function wireHomeTabs(kind) {
     btn.addEventListener('click', async () => {
       const next = btn.dataset.homeKind === 'sentence' ? 'sentence' : 'word';
       if (next === kind) return;
+      trendView = null;
+      trendSelected = null;
       await kvSet('homeKind', next);
       const all = await listBanks();
       const target = all.find((b) => (b.kind || 'word') === next);
@@ -388,6 +398,16 @@ function wireTrend(data) {
     wireTrend(data);
   };
 
+  app.root.querySelectorAll('[data-trend-kind]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.trendKind === 'sentence' ? 'sentence' : 'word';
+      if (next === (trendView || data.kind || 'word')) return;
+      trendView = next;
+      trendSelected = null;
+      renderCard();
+    });
+  });
+
   app.root.querySelectorAll('[data-trend]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = Number(btn.dataset.trend) === 30 ? 30 : 7;
@@ -409,7 +429,7 @@ function wireTrend(data) {
   });
 
   app.root.querySelector('#trend-card')?.addEventListener('click', (e) => {
-    if (e.target.closest('[data-trend-day]') || e.target.closest('[data-trend]')) return;
+    if (e.target.closest('[data-trend-day]') || e.target.closest('[data-trend]') || e.target.closest('[data-trend-kind]')) return;
     const currentSelected = trendSelected == null ? dateKey(now()) : trendSelected;
     if (!currentSelected) return;
     trendSelected = '';

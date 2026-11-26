@@ -2476,6 +2476,18 @@ html[data-theme="light"] .cz-example {
   font-weight: 700;
 }
 
+.trend-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trend-kind-tabs {
+  padding-right: 8px;
+  margin-right: 2px;
+  border-right: 1px solid var(--divider);
+}
+
 .trend-tabs {
   display: flex;
   gap: 4px;

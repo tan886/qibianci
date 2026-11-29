@@ -5,6 +5,7 @@ import { POS_LABELS } from '../nlp/pos.js';
 import { speakText } from '../platform/tts/engine.js';
 import { esc, openSheet, toast } from './dom.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
+import { openAiAssistant } from './aiAssistant.js';
 
 let activeSheet = null;
 
@@ -149,10 +150,12 @@ async function loadEntriesForWord(word) {
   return entries;
 }
 
-export async function openSentenceWordSheet(token, wordIndex, sentence) {
+export async function openSentenceWordSheet(token, wordIndex, sentence, app = null) {
   const word = String(token || '').trim();
   if (!word) return;
   activeSheet?.sheet?.close();
+  // 点击句子中的单词只朗读该单词，并取消整句自动朗读。
+  speakText(word).catch(() => {});
 
   const body = document.createElement('div');
   body.className = 'sentence-word-sheet';
@@ -169,13 +172,14 @@ export async function openSentenceWordSheet(token, wordIndex, sentence) {
     footer: `
       <button class="btn-ghost" type="button" data-close>关闭</button>
       <button class="btn-ghost" type="button" data-grammar>整句分析</button>
+      ${app ? '<button class="btn-ghost" type="button" data-ai>问 AI</button>' : ''}
       <button class="btn-primary" type="button" data-speak>播放单词</button>
     `,
     onClose: () => {
       if (activeSheet?.sheet === sheet) activeSheet = null;
     },
   });
-  const state = { sheet, word, wordIndex, sentence, closed: false };
+  const state = { sheet, word, wordIndex, sentence, app, closed: false, analysisData: null };
   activeSheet = state;
 
   sheet.footer.querySelector('[data-close]').addEventListener('click', () => {
@@ -188,6 +192,25 @@ export async function openSentenceWordSheet(token, wordIndex, sentence) {
   });
   sheet.footer.querySelector('[data-grammar]').addEventListener('click', () => {
     openSentenceGrammarSheet(sentence);
+  });
+  sheet.footer.querySelector('[data-ai]')?.addEventListener('click', () => {
+    const data = state.analysisData;
+    if (!app) return;
+    openAiAssistant(app, {
+      ...(app.aiContext || {}),
+      kind: 'sentence',
+      sentence,
+      translation: app.aiContext?.translation || '',
+      word: data?.token || word,
+      meaning: data?.dictMeaning || data?.contextMeaning || '',
+      phonetic: data?.phonetic || '',
+      pos: data?.posLabel || '',
+      lemma: data?.lemma || '',
+      forms: data?.forms || '',
+      role: data?.role || '',
+      grammarPattern: data?.grammar?.patternLabel || '',
+      nlpNote: (data?.notes || []).join('；'),
+    });
   });
 
   speakText(word).catch(() => {});
@@ -216,6 +239,7 @@ export async function openSentenceWordSheet(token, wordIndex, sentence) {
         renderError(body, word, '没有生成单词解析结果。');
         return;
       }
+      state.analysisData = data;
       renderResult(body, data, state);
     } catch (err) {
       if (state.closed || activeSheet !== state) return;

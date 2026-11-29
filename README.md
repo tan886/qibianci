@@ -1,12 +1,13 @@
-# 七遍词 · R9 完整源码工程（任务书 R6 NLP 升级）
+# 七遍词 · R10 完整源码工程（本地 7B AI + 原生系统语音）
 
-这是「七遍词」Android APP 在 R8 基础上完成本地 NLP、逐词解析和编辑功能的 R9 工程。包含前端源码、Capacitor 配置、Android Studio 原生工程、测试、构建脚本和项目文档；不是 APK 反编译结果，也不是只有打包产物的空壳工程。
+这是「七遍词」Android APP 在 R9 基础上完成 R10 升级的完整工程：新增 Android 原生 TextToSpeech（`system` 语音服务商）、llama.cpp + Qwen2.5-7B-Instruct GGUF 本地推理、模型下载/导入/校验管理、悬浮 AI 英语助手，并与 R9 的 winkNLP、词典、规则句法解析协同教学。包含前端源码、Capacitor 配置、Android Studio 原生工程、C++/JNI 源码、测试、构建脚本和项目文档；不是 APK 反编译结果，也不是只有打包产物的空壳工程。
 
-- Android versionName：`0.16.0`
-- Android versionCode：`15`
+- Android versionName：`0.17.0`
+- Android versionCode：`17`
 - applicationId：`com.qibianci.app`
 - 默认安装包签名：随工程提供的固定调试签名
-- 前端包版本：`package.json` 已同步为 `0.16.0`；Android 版本以 `android/app/build.gradle` 为准。
+- 前端包版本：`package.json` 已同步为 `0.17.0`；Android 版本以 `android/app/build.gradle` 为准。
+- 模型不打包进 APK：APK 内不含 4.4GB GGUF，首次使用 AI 助手时下载或从文件导入。
 
 > 安全说明：工程里没有任何真实的百度 API Key / Secret Key，也没有真实的腾讯云 SecretId / SecretKey。语音密钥只在 APP 运行时由用户填进本机 IndexedDB（`kv.baiduKeys`、`kv.tencentTtsKeys`），不写进源码，也默认不写进备份。工程内的 `qibianci-debug.keystore` 只是调试签名文件（密码 `android`），不是生产证书。
 
@@ -27,6 +28,9 @@
 | Capacitor 插件 | `@capacitor/app`、`@capacitor/filesystem`、`@capacitor/haptics`、`@capacitor/local-notifications`、`@capacitor/share` |
 | 压缩包 | JSZip `^3.10.2` |
 | 离线 NLP | winkNLP `2.4.0` + wink-eng-lite-web-model `1.8.1`（MIT，随 APK 打包） |
+| 本地大模型 | Qwen2.5-7B-Instruct GGUF Q4_K_M（Apache-2.0，不打包进 APK） |
+| 推理引擎 | llama.cpp（MIT）源码置于 `third_party/llama.cpp`，C++17 / NDK / CMake / JNI |
+| 原生语音 | Android `TextToSpeech`，Capacitor 插件 `SystemTts`，无需云端密钥 |
 | Android Gradle Plugin | `8.13.0` |
 | Gradle Wrapper | `8.14.3` |
 | JDK | 建议 JDK 21（Capacitor 8 插件以 Java 21 编译；JDK 17 会在部分插件上失败） |
@@ -39,10 +43,10 @@
 
 ## 2. 工程目录结构
 
-ZIP 解压后的根目录是 `qibianci-r9-source/`。
+ZIP 解压后的根目录是 `qibianci-r10-source/`。
 
 ```text
-qibianci-r9-source/
+qibianci-r10-source/
 ├── index.html                  # Vite 前端 HTML 入口
 ├── package.json                # npm 依赖与脚本
 ├── package-lock.json           # 锁定依赖版本
@@ -364,14 +368,19 @@ npm run apk:debug
 
 ---
 
-## 11. 双语音服务（百度 / 腾讯云）相关代码和配置
+## 11. 语音服务（百度 / 腾讯云 / 手机本地）相关代码和配置
 
 代码位置：
 
 - `src/platform/tts/engine.js`
   - 统一入口：`speakText`、`ensureTtsCached`、`getCachedTtsRecords`、`prefetchTts`、`downloadTtsTexts`、`stopPlaying`
-  - 服务商注册表：百度、腾讯云；以后新增服务只要实现同样的 `synthesize` 接口并注册
-  - 先查缓存，未命中时调用当前服务合成，再写缓存并播放；未配置密钥回退系统 TTS
+  - 服务商注册表：百度、腾讯云、手机本地语音（`system`）
+  - `system` 走 Android 原生 TextToSpeech，不生成音频缓存、不需要密钥、不发起网络请求
+  - 百度/腾讯云先查缓存，未命中时调用当前服务合成，再写缓存并播放；未配置密钥回退系统 TTS
+- `src/platform/tts/system.js`
+  - `getSystemTtsStatus` / `getSystemTtsVoices` / `speakSystem` / `stopSystemTts` / `openSystemTtsSettings`
+  - 原生插件：`android/app/src/main/java/com/qibianci/app/SystemTtsPlugin.java`
+  - 浏览器环境使用 Web Speech 兜底，仅供开发预览，不等同于 Android 原生朗读
 - `src/platform/tts/baidu.js`
   - `getBaiduKeys` / `saveBaiduKeys`、`synthesizeBaidu`、`testBaiduConnection`
   - token：`https://aip.baidubce.com/oauth/2.0/token`；合成：`https://tsn.baidu.com/text2audio`
@@ -392,7 +401,7 @@ npm run apk:debug
 
 1. 百度智能云控制台创建「语音合成」应用，获取 API Key / Secret Key。
 2. 腾讯云控制台创建语音合成应用，获取 AppID / SecretId / SecretKey，并确认所选音色已开通。
-3. APP → 设置 → 发音 → 选择「百度语音」或「腾讯云语音」，分别填写并「保存并测试连接」。
+3. APP → 设置 → 发音 → 选择「百度语音」「腾讯云语音」或「手机本地语音」；云端服务分别填写并「保存并测试连接」，手机本地语音直接检测系统引擎和英语音色。
 4. 百度可设置发音人（per）、语速、音调、音量；腾讯云可设置 VoiceType、语速、音量、语言、采样率、编码。
 5. 两家密钥分别保存到 IndexedDB `kv.baiduKeys` 和 `kv.tencentTtsKeys`，切换服务不会覆盖另一家。
 6. 试听/批量下载都会明确消耗对应服务额度，批量下载前有确认弹窗，不会后台自动大量请求。
@@ -415,9 +424,10 @@ npm run apk:debug
 
 简要结论：
 
-- 已完成：数据层、分份、双轨、学习/复习/自主复习/难词本/速刷、词表/句表、趋势、打卡、设置、备份、提醒、极速自测、百度/腾讯云双语音、词典导入、句子看中文背英文、评价震动、全部学习/复习入口的单词自动发音、本地离线 NLP（winkNLP 分词/词性/词形还原 + 规则句法）、逐词语境解析、整句语法分析、句子编辑、单词编辑/新增/删除、开发选项时间偏移。
-- 部分实现/按需求不做：句子自测、句子拼写、句子词典补全、词典进备份、通知仅每天 20:00、趋势不回填旧数据、腾讯云实时 WebSocket、依存句法为规则浅层分析而非统计模型、复杂从句可能保守。
-- 主要风险：所有真机行为（百度/腾讯云语音、自动播放、震动、通知、底部 Tab 安全区、大词典导入、zip 分享）尚未在安卓设备上完成验收；3.81MB NLP 模型的真机首次加载耗时和内存未验证。
+- 已完成（R10 新增）：Android 原生系统 TTS、手机本地语音设置、单词/整句自动朗读与切卡取消、llama.cpp + Qwen2.5-7B GGUF 本地推理、CPU 推理与流式输出、模型下载/断点续传/暂停取消/SHA-256/文件导入/删除、悬浮 AI 助手、当前单词/句子/点击词/NLP/词典上下文、聊天历史与上下文裁剪、APP 后台停止生成。
+- R9 已有：数据层、分份、双轨、学习/复习/自主复习/难词本/速刷、词表/句表、趋势、打卡、设置、备份、提醒、极速自测、百度/腾讯云双语音、词典导入、句子看中文背英文、评价震动、本地离线 NLP（winkNLP 分词/词性/词形还原 + 规则句法）、逐词语境解析、整句语法分析、句子编辑、单词编辑/新增/删除、开发选项时间偏移。
+- 部分实现/按需求不做：句子自测、句子拼写、句子词典补全、词典进备份、通知仅每天 20:00、趋势不回填旧数据、腾讯云实时 WebSocket、依存句法为规则浅层分析而非统计模型、复杂从句可能保守；R10 的 Vulkan/GPU 推理未启用，模型切换仅支持固定单模型。
+- 主要风险：真机行为（7B 加载与推理速度、内存峰值、Vulkan、原生 TTS、模型下载/导入、震动、通知、安全区）尚未在安卓设备上完成验收；CPU 推理速度在 12GB 手机上未知。
 
 ---
 
@@ -429,7 +439,7 @@ npm run apk:debug
 npm test
 ```
 
-覆盖 24 个测试文件、218 个用例，包含调度、复习、分份、乱序、导入、词典、句子、NLP 词性与词形、语境解析、编辑同步、趋势合并、打卡、迁移、TTS 缓存、服务商缓存键、腾讯签名、震动、自动发音默认值等。
+覆盖 25 个测试文件、221 个用例，包含调度、复习、分份、乱序、导入、词典、句子、NLP 词性与词形、语境解析、编辑同步、趋势合并、打卡、迁移、TTS 缓存、服务商缓存键、腾讯签名、系统 TTS 服务商归一化、R10 模型常量、震动、自动发音默认值等。
 
 Playwright 冒烟（可选）：
 
@@ -459,13 +469,15 @@ node scripts/smoke-phase7.mjs
 
 ## 14. 构建产物与交付物
 
-- 源码 ZIP：`qibianci-r9-source.zip`（本工程，完整可编辑源码）
-- 对应 APK：`qibianci-r9.apk`（交付目录中单独提供，versionCode 16 / versionName 0.16.0）
-- 功能修改说明：`R9功能修改说明.md`
-- 测试报告：`R9测试报告.md`
-- NLP 选型说明：`R9NLP技术选型说明.md`
-- 模型与资源说明：`R9NLP模型与资源说明.md`
-- 数据库兼容说明：`R9数据库兼容说明.md`
+- 源码 ZIP：`qibianci-r10-source.zip`（本工程，完整可编辑源码）
+- 对应 APK：`qibianci-r10.apk`（交付目录中单独提供，versionCode 17 / versionName 0.17.0）
+- 功能修改说明：`R10功能修改说明.md`
+- 测试报告：`R10测试报告.md`
+- 环境与原生构建：`R10环境配置与构建说明.md`
+- 模型下载与导入：`R10模型下载与导入说明.md`
+- 模型许可证与依赖：`R10模型许可证与第三方依赖.md`
+- 数据兼容说明：`R10数据兼容说明.md`
+- 已知问题：`R10已知问题.md`
 - 第三方许可证：`THIRD_PARTY_NOTICES.md`
 - 交付说明：`源码交付说明.md`
 - 进度记录：`进度日志.md`

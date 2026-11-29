@@ -23,9 +23,16 @@ import {
   synthesizeTencentSegment,
   testTencentConnection,
 } from './tencent.js';
+import {
+  getSystemTtsStatus,
+  isSystemTtsSupported,
+  speakSystem,
+  stopSystemTts,
+} from './system.js';
 
 export const TTS_PROVIDER_BAIDU = BAIDU_PROVIDER_ID;
 export const TTS_PROVIDER_TENCENT = 'tencent';
+export const TTS_PROVIDER_SYSTEM = 'system';
 
 const PROVIDERS = {
   [BAIDU_PROVIDER_ID]: {
@@ -57,10 +64,41 @@ const PROVIDERS = {
     }),
     summary: (config) => `VoiceType ${config.voiceType} · Speed ${config.speed} · Volume ${config.volume} · ${config.language === 1 ? '中文' : '英文'}`,
   },
+  [TTS_PROVIDER_SYSTEM]: {
+    id: TTS_PROVIDER_SYSTEM,
+    label: '手机本地语音',
+    getConfig: async (settings) => ({
+      voice: String(settings.systemVoice || ''),
+      rate: Number(settings.systemRate) || 0.9,
+      pitch: Number.isFinite(Number(settings.systemPitch)) ? Number(settings.systemPitch) : 1,
+      language: String(settings.systemLanguage || 'en-US'),
+    }),
+    isConfigured: () => isSystemTtsSupported(),
+    splitText: (text) => [text],
+    synthesize: async () => {
+      throw new Error('手机本地语音不生成音频缓存');
+    },
+    test: async () => {
+      const status = await getSystemTtsStatus();
+      if (!status.available) throw new Error(status.error || '系统 TTS 不可用');
+      if (!status.hasEnglishVoice) throw new Error('系统缺少英语语音数据，请前往系统设置安装');
+    },
+    cacheParams: (config) => ({
+      voiceId: config.voice || 'system-default',
+      speed: config.rate,
+      volume: null,
+      pitch: config.pitch,
+      language: config.language,
+      format: 'system',
+    }),
+    summary: (config) => `${config.voice || '系统默认英语音色'} · 语速 ${config.rate} · 音调 ${config.pitch}`,
+  },
 };
 
 export function normalizeProviderId(value) {
-  return value === TTS_PROVIDER_TENCENT ? TTS_PROVIDER_TENCENT : BAIDU_PROVIDER_ID;
+  if (value === TTS_PROVIDER_TENCENT) return TTS_PROVIDER_TENCENT;
+  if (value === TTS_PROVIDER_SYSTEM) return TTS_PROVIDER_SYSTEM;
+  return BAIDU_PROVIDER_ID;
 }
 
 export function getActiveProviderId(settings = {}) {
@@ -81,10 +119,16 @@ export async function getProviderRuntime(settingsInput = null) {
 export async function testProviderConnection(settingsInput = null) {
   const { provider, config, configured } = await getProviderRuntime(settingsInput);
   if (!configured) {
-    return { ok: false, message: `请先填写${provider.label}的密钥` };
+    return {
+      ok: false,
+      message: provider.id === TTS_PROVIDER_SYSTEM
+        ? '手机本地语音仅在 Android 应用中可用'
+        : `请先填写${provider.label}的密钥`,
+    };
   }
   try {
-    if (provider.id === TTS_PROVIDER_TENCENT) await provider.test(config);
+    if (provider.id === TTS_PROVIDER_SYSTEM) await provider.test();
+    else if (provider.id === TTS_PROVIDER_TENCENT) await provider.test(config);
     else await provider.test();
     return { ok: true, message: '连接成功' };
   } catch (err) {
@@ -107,6 +151,9 @@ export async function ensureTtsCached(text, {
   const normalized = normalizeTtsText(text);
   if (!normalized) return { ok: false, code: 'empty', message: '没有可朗读的文本' };
   const { provider, config, configured } = await getProviderRuntime(settingsOverride);
+  if (provider.id === TTS_PROVIDER_SYSTEM) {
+    return { ok: false, code: 'system', message: '手机本地语音直接朗读，不写入音频缓存' };
+  }
   const segments = provider.splitText(normalized);
   if (!segments.length) return { ok: false, code: 'empty', message: '没有可朗读的文本' };
   const cacheParams = provider.cacheParams(config);
@@ -160,6 +207,7 @@ export async function ensureTtsCached(text, {
 
 export async function getCachedTtsRecords(text, settingsInput = null) {
   const { provider, config } = await getProviderRuntime(settingsInput);
+  if (provider.id === TTS_PROVIDER_SYSTEM) return null;
   const segments = provider.splitText(normalizeTtsText(text));
   const cacheParams = provider.cacheParams(config);
   const records = [];
@@ -191,6 +239,7 @@ export function stopPlaying() {
     URL.revokeObjectURL(currentUrl);
     currentUrl = null;
   }
+  stopSystemTts().catch(() => {});
 }
 
 function playRecords(records) {
@@ -265,6 +314,14 @@ export async function speakText(text, { settings: settingsOverride = null } = {}
   const settings = settingsOverride ? { ...(await getSettings()), ...settingsOverride } : await getSettings();
   const { provider, config, configured } = await getProviderRuntime(settings);
 
+  if (provider.id === TTS_PROVIDER_SYSTEM) {
+    const res = await speakSystem(normalized, config);
+    if (gen !== speakGeneration) return { ok: true, superseded: true, provider: provider.id };
+    return res.ok
+      ? { ok: true, provider: provider.id, system: true }
+      : { ok: false, message: res.message || '手机本地语音朗读失败', provider: provider.id };
+  }
+
   const cached = await getCachedTtsRecords(normalized, settings);
   if (gen !== speakGeneration) return { ok: true, superseded: true };
   if (cached) {
@@ -297,7 +354,8 @@ export async function speakText(text, { settings: settingsOverride = null } = {}
 /** 后台预取，失败静默 */
 export async function prefetchTts(texts, settingsOverride = null) {
   const settings = settingsOverride ? { ...(await getSettings()), ...settingsOverride } : await getSettings();
-  const { configured } = await getProviderRuntime(settings);
+  const { provider, configured } = await getProviderRuntime(settings);
+  if (provider.id === TTS_PROVIDER_SYSTEM) return;
   if (!configured) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   const unique = [...new Set((texts || []).map(normalizeTtsText).filter(Boolean))];
@@ -319,8 +377,12 @@ export async function downloadTtsTexts(texts, {
   state = {},
 } = {}) {
   const settings = settingsOverride ? { ...(await getSettings()), ...settingsOverride } : await getSettings();
+  const { provider } = await getProviderRuntime(settings);
   const unique = [...new Set((texts || []).map(normalizeTtsText).filter(Boolean))];
   const total = unique.length;
+  if (provider.id === TTS_PROVIDER_SYSTEM) {
+    return { total, done: 0, failed: 0, downloaded: 0, already: 0, stopped: 'system', message: '手机本地语音不需要下载发音' };
+  }
   let cursor = 0;
   let done = 0;
   let failed = 0;

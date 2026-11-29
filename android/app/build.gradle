@@ -1,8 +1,12 @@
 apply plugin: 'com.android.application'
 
+// 默认从 CMake 源码构建原生推理库；传 -PqibianciPrebuiltNative 可使用 src/main/jniLibs 中预编译的 .so。
+def prebuiltNative = project.hasProperty('qibianciPrebuiltNative')
+
 android {
     namespace = "com.qibianci.app"
     compileSdk = rootProject.ext.compileSdkVersion
+    ndkVersion = "29.0.13113456"
 
     // 固定调试签名，保证后续阶段可以覆盖安装而不丢 IndexedDB 数据
     signingConfigs {
@@ -17,8 +21,19 @@ android {
         applicationId "com.qibianci.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 16
-        versionName "0.16.0"
+        versionCode 17
+        versionName "0.17.0"
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+        if (!prebuiltNative) {
+            externalNativeBuild {
+                cmake {
+                    arguments "-DANDROID_STL=c++_shared"
+                    cppFlags "-std=c++17"
+                }
+            }
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -33,6 +48,25 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    if (!prebuiltNative) {
+        externalNativeBuild {
+            cmake {
+                path "src/main/cpp/CMakeLists.txt"
+                version "3.31.6"
+            }
+        }
+    }
+    sourceSets {
+        main {
+            // 默认忽略 jniLibs，避免与 CMake 产出的 .so 重复；预编译模式才启用。
+            jniLibs.srcDirs = prebuiltNative ? ['src/main/jniLibs'] : []
+        }
+    }
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 }

@@ -6,6 +6,7 @@ import { esc, toast, confirmDialog, openSheet } from './dom.js';
 import { syncReminder } from '../platform/notifications.js';
 import { exportBackup, restoreBackupFromFile, estimateBackupSize } from '../platform/backup.js';
 import { ttsSettingsHtml, wireTtsSettings } from './ttsSettings.js';
+import { modelSettingsHtml, wireModelSettings } from './modelSettings.js';
 import { wireDictImport } from './dictSettings.js';
 import { openDictHelp } from './dictHelp.js';
 import { countDict } from '../data/dict.js';
@@ -37,6 +38,7 @@ export async function renderSettings(app) {
   const bank = banks.find((b) => b.id === bankId) || null;
   const rndTrack = bank ? await getTrack(shuffleTrackId(bank.id)) : null;
   const ttsHtml = await ttsSettingsHtml(settings);
+  const modelHtml = await modelSettingsHtml();
   const dictCount = await countDict();
 
   const offsetChips = rndTrack
@@ -64,7 +66,7 @@ export async function renderSettings(app) {
         <div class="settings-title">学习</div>
         <div class="card settings-card">
           ${switchRow('smartRepeat', '智能加练', '卡壳的词自动加练，每词最多 3 次', settings.smartRepeat)}
-          ${switchRow('autoSpeakWord', '单词自动发音', '进入单词卡片时自动播放一次，句子模式不受影响', settings.autoSpeakWord)}
+          ${switchRow('autoSpeakWord', '单词/句子自动发音', '进入新的学习或复习卡片时自动朗读一次，可在发音设置里切换服务', settings.autoSpeakWord)}
           ${switchRow('studyTimer', '学习计时', '每组 5 分钟学习，整份 30 分钟上限', settings.studyTimer)}
           ${switchRow('haptics', '按键震动反馈', '点击不熟 / 模糊 / 记住了时轻触反馈', settings.haptics)}
           <div class="setting-row">
@@ -83,6 +85,7 @@ export async function renderSettings(app) {
       </div>
 
       ${ttsHtml}
+      ${modelHtml}
 
       <div class="settings-group">
         <div class="settings-title">我的数据</div>
@@ -121,6 +124,7 @@ export async function renderSettings(app) {
 
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
   await wireTtsSettings(app);
+  await wireModelSettings(app);
   wireDictImport(app);
   app.root.querySelector('[data-dict-help]')?.addEventListener('click', () => openDictHelp());
 

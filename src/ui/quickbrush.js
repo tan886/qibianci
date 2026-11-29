@@ -3,6 +3,8 @@ import { enrichWords } from '../data/dict.js';
 import { now } from '../core/clock.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
+import { stopPlaying } from '../platform/tts/engine.js';
+import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -154,6 +156,9 @@ export async function renderQuickBrush(app) {
       }
       return;
     }
+    setWordAiContext(app, word, {
+      sentence, track, part: word.part, stage: progress[word.id]?.stage ?? 0, phase: 'quickbrush',
+    });
     wordBtn.disabled = false;
     wordBtn.textContent = displayOf(word).word;
     state.showMeaning = false;
@@ -210,7 +215,8 @@ export async function renderQuickBrush(app) {
     });
   });
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
-  app.setCleanup(null);
+  app.setCleanup(() => { stopPlaying(); unmountAiFab(); });
+  mountAiFab(app);
 
   buildQueue();
   render();

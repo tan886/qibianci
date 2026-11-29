@@ -63,3 +63,25 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+---
+
+## R10 新增：llama.cpp
+
+- 项目：ggml-org/llama.cpp
+- 用途：Android 端 GGUF 大模型推理引擎（静态链接进 `libqibianci_llm.so`）
+- 源码：`third_party/llama.cpp/`
+- 许可证：MIT
+- 版权：Copyright (c) 2023-2026 The ggml authors
+- 完整许可证文本见 `third_party/llama.cpp/LICENSE`。
+
+## R10 新增：Qwen2.5-7B-Instruct GGUF
+
+- 原始模型：Qwen/Qwen2.5-7B-Instruct
+- 许可证：Apache License 2.0
+- GGUF 转换仓库：bartowski/Qwen2.5-7B-Instruct-GGUF
+- 固定 revision：8911e8a47f92bac19d6f5c64a2e2095bd2f7d031
+- 文件：Qwen2.5-7B-Instruct-Q4_K_M.gguf
+- SHA-256：65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423
+- 模型不打包进 APK，由用户下载或导入，许可证文本随模型仓库提供。
+- Apache-2.0：https://www.apache.org/licenses/LICENSE-2.0

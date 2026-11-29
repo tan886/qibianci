@@ -16,6 +16,11 @@ import {
   testProviderConnection,
   getProviderRuntime,
 } from '../platform/tts/engine.js';
+import {
+  getSystemTtsStatus,
+  getSystemTtsVoices,
+  openSystemTtsSettings,
+} from '../platform/tts/system.js';
 import { collectAllTexts, collectBankTexts } from '../platform/ttsBulk.js';
 import { getTtsStats, clearTtsCache } from '../data/ttsCache.js';
 
@@ -56,6 +61,45 @@ function providerSwitch(provider) {
     <div class="tts-provider-switch">
       <button class="tts-provider-btn ${provider === 'baidu' ? 'active' : ''}" type="button" data-tts-provider="baidu">百度语音</button>
       <button class="tts-provider-btn ${provider === 'tencent' ? 'active' : ''}" type="button" data-tts-provider="tencent">腾讯云语音</button>
+      <button class="tts-provider-btn ${provider === 'system' ? 'active' : ''}" type="button" data-tts-provider="system">手机本地语音</button>
+    </div>
+  `;
+}
+
+function systemPanel(settings, status, voices) {
+  const available = !!status?.available;
+  const hasVoice = !!status?.hasEnglishVoice || voices.length > 0;
+  const offlineCount = Number(status?.offlineVoiceCount ?? voices.filter((v) => !v.networkRequired).length);
+  const stateText = available
+    ? `可用 · ${status.engine || '系统 TTS'} · ${voices.length} 个英语音色${offlineCount ? `（其中 ${offlineCount} 个可离线）` : '（均需联网）'}`
+    : (status?.error || (hasVoice ? '等待系统 TTS 初始化' : '缺少英语语音数据，请前往系统设置安装'));
+  const options = voices.map((v) => (
+    `<option value="${esc(v.name)}" ${settings.systemVoice === v.name ? 'selected' : ''}>${esc(v.name)}（${esc(v.locale || v.language || 'en')}${v.networkRequired ? ' · 需联网' : ''}）</option>`
+  )).join('');
+  return `
+    <div class="tts-provider-panel" data-tts-panel="system">
+      <div class="tts-hint">
+        直接使用手机系统 TextToSpeech，不需要百度/腾讯密钥，不发起网络请求。
+        是否能离线朗读取决于手机是否已安装对应英语语音数据。
+      </div>
+      <div class="key-warn" data-system-status>${esc(stateText)}</div>
+      <label class="tts-label">英语音色</label>
+      <select class="tts-select" data-system-voice>
+        <option value="" ${!settings.systemVoice ? 'selected' : ''}>系统默认英语音色</option>
+        ${options}
+      </select>
+      ${sliderRow({ key: 'systemRate', label: '语速 Rate', value: settings.systemRate ?? 0.9, min: 0.5, max: 1.5, step: 0.05, attr: 'data-system-range' })}
+      ${sliderRow({ key: 'systemPitch', label: '音调 Pitch', value: settings.systemPitch ?? 1, min: 0.5, max: 1.5, step: 0.05, attr: 'data-system-range' })}
+      <div class="tts-inline-btns">
+        <button class="mini-chip" type="button" data-system-test>检测系统语音</button>
+        <button class="mini-chip" type="button" data-system-audition>试听 apple</button>
+        <button class="mini-chip" type="button" data-system-refresh>刷新音色</button>
+        <button class="mini-chip" type="button" data-system-settings>打开系统语音设置</button>
+      </div>
+      <div class="key-warn">
+        如果显示缺少英语语音数据，请点“打开系统语音设置”，安装英语（美国/英国）语音包。
+        系统 TTS 不写入百度/腾讯云缓存，也不消耗云端额度。
+      </div>
     </div>
   `;
 }
@@ -160,24 +204,33 @@ function tencentPanel(settings, keys) {
 }
 
 export async function ttsSettingsHtml(settings) {
-  const [baiduKeys, tencentKeys, stats] = await Promise.all([
+  const [baiduKeys, tencentKeys, stats, systemStatus, systemVoices] = await Promise.all([
     getBaiduKeys(),
     getTencentKeys(),
     getTtsStats(),
+    getSystemTtsStatus(),
+    getSystemTtsVoices(),
   ]);
-  const provider = settings.ttsProvider === 'tencent' ? 'tencent' : 'baidu';
+  const provider = settings.ttsProvider === 'tencent'
+    ? 'tencent'
+    : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
+  const providerLabel = provider === 'tencent'
+    ? '当前：腾讯云语音'
+    : (provider === 'system' ? '当前：手机本地语音' : '当前：百度语音');
   return `
     <div class="settings-group">
       <div class="settings-title">发音</div>
       <div class="card settings-card tts-card">
         <div class="tts-key-head">
           <b>语音服务</b>
-          <span class="tts-current-provider" data-tts-current>${provider === 'tencent' ? '当前：腾讯云语音' : '当前：百度语音'}</span>
+          <span class="tts-current-provider" data-tts-current>${providerLabel}</span>
         </div>
         ${providerSwitch(provider)}
         ${baiduPanel(settings, baiduKeys)}
         ${tencentPanel(settings, tencentKeys)}
+        ${systemPanel(settings, systemStatus, systemVoices)}
 
+        ${provider === 'system' ? '' : `
         <div class="tts-divider"></div>
         <div class="tts-cache-line">
           <span>已缓存发音 <b data-tts-count>${stats.count}</b> 个 · 占用 <b data-tts-size>${formatMb(stats.bytes)}</b> MB</span>
@@ -194,8 +247,9 @@ export async function ttsSettingsHtml(settings) {
             <button class="mini-chip" type="button" data-tts-cancel>取消</button>
           </div>
         </div>
+        `}
       </div>
-      <div class="muted settings-note">百度和腾讯云的密钥、音色/参数分别保存，切换服务不会清空另一家配置。缓存按服务商 + 音色 + 参数区分；原有百度缓存保留。导出备份默认包含发音缓存、不包含密钥。</div>
+      <div class="muted settings-note">百度和腾讯云的密钥、音色/参数分别保存，切换服务不会清空另一家配置。手机本地语音不需要密钥、不联网、不占用云端缓存。导出备份默认包含发音缓存、不包含密钥。</div>
     </div>
   `;
 }
@@ -208,7 +262,11 @@ function setPanelVisibility(app, provider) {
     btn.classList.toggle('active', btn.dataset.ttsProvider === provider);
   });
   const current = app.root.querySelector('[data-tts-current]');
-  if (current) current.textContent = provider === 'tencent' ? '当前：腾讯云语音' : '当前：百度语音';
+  if (current) {
+    current.textContent = provider === 'tencent'
+      ? '当前：腾讯云语音'
+      : (provider === 'system' ? '当前：手机本地语音' : '当前：百度语音');
+  }
 }
 
 async function refreshStats(app) {
@@ -346,17 +404,66 @@ async function startDownload(app, texts, label) {
 export async function wireTtsSettings(app) {
   let settings = await getSettings();
   app.__ttsSettings = settings;
-  setPanelVisibility(app, settings.ttsProvider === 'tencent' ? 'tencent' : 'baidu');
+  const initialProvider = settings.ttsProvider === 'tencent'
+    ? 'tencent'
+    : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
+  setPanelVisibility(app, initialProvider);
 
   app.root.querySelectorAll('[data-tts-provider]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const provider = btn.dataset.ttsProvider === 'tencent' ? 'tencent' : 'baidu';
+      const raw = btn.dataset.ttsProvider;
+      const provider = raw === 'tencent' ? 'tencent' : (raw === 'system' ? 'system' : 'baidu');
       await saveSettings({ ttsProvider: provider });
       settings = await getSettings();
       app.__ttsSettings = settings;
       setPanelVisibility(app, provider);
-      toast(provider === 'tencent' ? '已切换到腾讯云语音' : '已切换到百度语音');
+      toast(provider === 'tencent'
+        ? '已切换到腾讯云语音'
+        : (provider === 'system' ? '已切换到手机本地语音' : '已切换到百度语音'));
     });
+  });
+
+  app.root.querySelector('[data-system-voice]')?.addEventListener('change', async (e) => {
+    await saveSettings({ systemVoice: e.target.value || '' });
+    app.__ttsSettings = await getSettings();
+  });
+
+  app.root.querySelectorAll('[data-system-range]').forEach((input) => {
+    const key = input.dataset.systemRange;
+    const valueEl = app.root.querySelector(`[data-tts-value="${key}"]`);
+    input.addEventListener('input', () => {
+      if (valueEl) valueEl.textContent = input.value;
+    });
+    input.addEventListener('change', async () => {
+      await saveSettings({ [key]: Number(input.value) });
+      app.__ttsSettings = await getSettings();
+    });
+  });
+
+  app.root.querySelector('[data-system-test]')?.addEventListener('click', async () => {
+    await saveSettings({ ttsProvider: 'system' });
+    settings = await getSettings();
+    app.__ttsSettings = settings;
+    const res = await testProviderConnection(settings);
+    toast(res.ok ? '手机本地语音可用' : (res.message || '系统语音不可用'));
+  });
+
+  app.root.querySelector('[data-system-audition]')?.addEventListener('click', async () => {
+    await saveSettings({ ttsProvider: 'system' });
+    settings = await getSettings();
+    app.__ttsSettings = settings;
+    const res = await speakText('apple', { settings });
+    toast(res.ok ? '正在用手机本地语音播放 apple' : (res.message || '试听失败'));
+  });
+
+  app.root.querySelector('[data-system-refresh]')?.addEventListener('click', async () => {
+    toast('正在刷新系统语音…');
+    await app.refresh();
+  });
+
+  app.root.querySelector('[data-system-settings]')?.addEventListener('click', async () => {
+    const res = await openSystemTtsSettings();
+    if (!res.ok) toast(res.message || '无法打开系统语音设置');
   });
 
   app.root.querySelector('[data-show-baidu-keys]')?.addEventListener('click', (e) => {

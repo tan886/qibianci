@@ -19,10 +19,11 @@ import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-import { prefetchTts, speakText } from '../platform/tts/engine.js';
+import { prefetchTts, speakText, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
+import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 
 const autoSpokenReviewCards = new Set();
 let reviewAutoScope = 0;
@@ -112,6 +113,8 @@ function waitingPage(app, { bank, track, part, stage, groups, ts }) {
 }
 
 function completionPage(app, { title, todayNew, hardCount, streakText, sentence = false }) {
+  stopPlaying();
+  unmountAiFab();
   app.root.innerHTML = `
     <div class="page finish-page review-done">
       <div class="done-icon">🎉</div>
@@ -183,7 +186,7 @@ function runSession({
       if (!speak(word.word)) toast('系统 TTS 不可用');
     },
     onTokenClick: (token, tokenIndex, word) => {
-      openSentenceWordSheet(token, tokenIndex, word?.word || '');
+      openSentenceWordSheet(token, tokenIndex, word?.word || '', app);
     },
     onSentenceGrammar: (sentence) => {
       openSentenceGrammarSheet(sentence);
@@ -196,7 +199,8 @@ function runSession({
 
   app.root.innerHTML = '';
   app.root.appendChild(card.el);
-  app.setCleanup(null);
+  mountAiFab(app);
+  app.setCleanup(() => { stopPlaying(); unmountAiFab(); });
 
   let advancing = false;
   let peekIndex = -1;
@@ -217,9 +221,9 @@ function runSession({
     if (session.seen.length > 60) session.seen.shift();
   }
 
-  /** 复习页所有单词入口共用：每张新卡片自动播放一次，句子模式跳过。 */
+  /** 复习页所有入口共用：单词卡读单词，句子卡读完整英文原句，每张新卡片一次。 */
   function autoSpeakCard(word) {
-    if (sentence || !settings.autoSpeakWord || !word?.word) return;
+    if (!settings.autoSpeakWord || !word?.word) return;
     const key = `${autoScope}|${session.index}|${word.id}`;
     if (autoSpokenReviewCards.has(key)) return;
     autoSpokenReviewCards.add(key);
@@ -255,6 +259,9 @@ function runSession({
       return;
     }
     card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    setWordAiContext(app, word, {
+      sentence, track, part: session.part, stage: progressOf(word)?.stage ?? 0, phase: 'review',
+    });
     autoSpeakCard(word);
     prefetchTts(session.queue.slice(session.index + 1, session.index + 4).map((w) => w.word)).catch(() => {});
     session.cardShownAt = now();
@@ -489,6 +496,8 @@ export async function renderReviewPage(app) {
         const t = now();
         await maybeCheckin(t);
         const streakInfo = await getStreakInfo(t);
+        stopPlaying();
+        unmountAiFab();
         app.root.innerHTML = `
           <div class="page finish-page review-done">
             <div class="done-icon">🎉</div>

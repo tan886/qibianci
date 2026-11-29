@@ -22,11 +22,12 @@ import { createCard } from './card.js';
 import { esc, toast, formatClock } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-import { prefetchTts, speakText } from '../platform/tts/engine.js';
+import { prefetchTts, speakText, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { syncReminder } from '../platform/notifications.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
+import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 
 /** 本次 APP 运行期间已自动发音过的卡片，防止重渲染/重新挂载时重复播放。 */
 const autoSpokenCards = new Set();
@@ -138,7 +139,7 @@ export async function renderStudy(app) {
       if (!speak(word.word)) toast('系统 TTS 不可用');
     },
     onTokenClick: (token, tokenIndex, word) => {
-      openSentenceWordSheet(token, tokenIndex, word?.word || '');
+      openSentenceWordSheet(token, tokenIndex, word?.word || '', app);
     },
     onSentenceGrammar: (sentence) => {
       openSentenceGrammarSheet(sentence);
@@ -150,6 +151,7 @@ export async function renderStudy(app) {
 
   app.root.innerHTML = '';
   app.root.appendChild(card.el);
+  mountAiFab(app);
 
   let timer = 0;
   let advancing = false;
@@ -164,11 +166,11 @@ export async function renderStudy(app) {
   }
 
   /**
-   * 单词学习自动发音：每张新卡片只播放一次，复用统一 TTS 入口。
-   * 失败静默处理，不阻塞学习流程；句子模式不触发。
+   * 卡片自动发音：单词卡播放单词，句子卡播放完整英文原句。
+   * 每张新卡片只播放一次，失败静默处理，不阻塞学习流程。
    */
   function autoSpeakCard(word) {
-    if (sentence || !session.settings.autoSpeakWord || !word?.word) return;
+    if (!session.settings.autoSpeakWord || !word?.word) return;
     const index = session.phase === 'review' ? session.reviewIndex : session.cursor;
     const key = `${session.trackId}|${session.part}|${session.phase}|${index}|${word.id}`;
     if (autoSpokenCards.has(key)) return;
@@ -231,6 +233,9 @@ export async function renderStudy(app) {
       return;
     }
     card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    setWordAiContext(app, word, {
+      sentence, track, part: session.part, stage: progressOf(word)?.stage ?? 0, phase: 'study',
+    });
     autoSpeakCard(word);
     prefetchTts(session.queue.slice(session.cursor + 1, session.cursor + 4).map((w) => w.word)).catch(() => {});
     updateStudyInfo();
@@ -248,6 +253,9 @@ export async function renderStudy(app) {
       return;
     }
     card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    setWordAiContext(app, word, {
+      sentence, track, part: session.part, stage: progressOf(word)?.stage ?? 0, phase: 'review',
+    });
     autoSpeakCard(word);
     const nextIds = session.reviewIds.slice(session.reviewIndex + 1, session.reviewIndex + 4);
     prefetchTts(nextIds
@@ -397,6 +405,8 @@ export async function renderStudy(app) {
     const streakInfo = await getStreakInfo(ts);
     const todayNew = streakInfo.todayWords;
 
+    stopPlaying();
+    unmountAiFab();
     app.root.innerHTML = `
       <div class="page finish-page">
         <div class="finish-badge">本份已完成</div>
@@ -566,6 +576,8 @@ export async function renderStudy(app) {
   async function cleanup() {
     stopTimer();
     removeListeners();
+    stopPlaying();
+    unmountAiFab();
     if (session.finished) return;
     try {
       await commitNewWords();

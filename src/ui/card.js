@@ -1,5 +1,5 @@
 import { esc } from './dom.js';
-import { tokenizeSentence } from '../core/sentenceAnalysis.js';
+import { tokenizeSentence } from '../nlp/tokenizer.js';
 
 const SPEAKER = `
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -156,7 +156,10 @@ export function createCard(options = {}) {
                 ${expanded && sentenceHasMeaning ? `
                   <div class="cz-sentence-answer" data-act="collapse">
                     <div class="cz-sentence answer ${sentenceSize}">${sentenceWordsHtml(word.word)}</div>
-                    <button class="cz-speaker cz-speaker-below" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+                    <div class="cz-sentence-tools">
+                      <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+                      <button class="cz-grammar-btn" type="button" data-act="grammar">整句分析</button>
+                    </div>
                   </div>
                   <div class="cz-divider"></div>
                   <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
@@ -259,10 +262,14 @@ export function createCard(options = {}) {
       render();
     });
     el.querySelector('[data-act="collapse"]')?.addEventListener('click', (e) => {
-      if (e.target.closest('[data-act="edit"]') || e.target.closest('[data-act="speak"]') || e.target.closest('[data-token]')) return;
+      if (e.target.closest('[data-act="edit"]') || e.target.closest('[data-act="speak"]') || e.target.closest('[data-act="grammar"]') || e.target.closest('[data-token]')) return;
       state.expanded = false;
       state.exampleOpen = false;
       render();
+    });
+    el.querySelector('[data-act="grammar"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      options.onSentenceGrammar?.(state.word?.word || '');
     });
     el.querySelectorAll('[data-token]').forEach((btn) => {
       btn.addEventListener('click', (e) => {

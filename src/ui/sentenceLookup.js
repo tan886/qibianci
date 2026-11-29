@@ -1,7 +1,10 @@
 import { getDictEntry } from '../data/dict.js';
-import { getLemmaCandidates, resolveWord } from '../core/sentenceAnalysis.js';
+import { analyzeSentence } from '../nlp/engine.js';
+import { dictionaryKeysFor, resolveWord } from '../nlp/resolve.js';
+import { POS_LABELS } from '../nlp/pos.js';
 import { speakText } from '../platform/tts/engine.js';
 import { esc, openSheet, toast } from './dom.js';
+import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 
 let activeSheet = null;
 
@@ -19,31 +22,50 @@ function section(title, body) {
   `;
 }
 
-async function loadEntries(word) {
-  const lower = String(word || '').toLowerCase();
-  const lemmas = [...new Set([lower, ...getLemmaCandidates(lower).map((c) => c.lemma)])];
-  const entries = {};
-  await Promise.all(lemmas.map(async (lemma) => {
-    try {
-      const entry = await getDictEntry(lemma);
-      if (entry) entries[lemma] = entry;
-    } catch (err) {
-      // 词典查询失败时继续使用已取得的条目；不影响弹窗。
-    }
-  }));
-  return { entries, directEntry: entries[lower] || null };
+function grammarChips(grammar) {
+  const items = [];
+  if (grammar.subject?.text) items.push(`主语：${grammar.subject.text}`);
+  if (grammar.predicate?.text) items.push(`谓语：${grammar.predicate.text}`);
+  if (grammar.indirectObject?.text) items.push(`间接宾语：${grammar.indirectObject.text}`);
+  if (grammar.directObject?.text) items.push(`直接宾语：${grammar.directObject.text}`);
+  if (grammar.objectComplement?.text) items.push(`宾语补足语：${grammar.objectComplement.text}`);
+  if (grammar.subjectComplement?.text) items.push(`表语：${grammar.subjectComplement.text}`);
+  if (grammar.tense) items.push(`时态：${grammar.tense}`);
+  return items.map((x) => `<span>${esc(x)}</span>`).join('');
 }
 
-function renderResult(body, data) {
-  const {
-    token, lower, lemma, lemmaKnown, ambiguous, entry, phonetic, dictMeaning, dictPos,
-    posLabel, formLabel, forms, contextMeaning, role, subject, object, time,
-    usage, posConfidence,
-  } = data;
-  const headWord = token;
-  const meaning = dictMeaning || entry?.meaning || '';
-  const showLemma = lemmaKnown && lemma !== lower;
-  const alternatives = (ambiguous || []).filter((item) => item && item !== lemma);
+function warningsHtml(data) {
+  const warnings = [];
+  if (!data.lemmaKnown) warnings.push('原型暂无法确定：当前显示的是原词本身，不编造原型。');
+  if (!data.dictEntry) warnings.push('离线词典没有精确匹配到当前词形或可靠原型，未用相似单词的释义代替。');
+  if (data.dictPos && data.dictPos !== '' && data.notes?.some((n) => n.includes('词性'))) {
+    warnings.push('词典词性与上下文判断不一致，两个来源都已保留。');
+  }
+  if (data.grammar?.confidence === 'low') warnings.push('句子结构由规则推断，复杂句可能不准确。');
+  return warnings.map((w) => `<div class="sw-warn">${esc(w)}</div>`).join('');
+}
+
+function sourcesHtml(data) {
+  const engine = data.engine || {};
+  return `
+    <div class="sw-sources">
+      <div class="sw-source-title">分析来源</div>
+      ${(data.sourceLines || []).map((line) => `
+        <div class="sw-source-row"><span>${esc(line.label)}</span><b>${esc(line.value)}</b></div>
+      `).join('')}
+      <div class="sw-source-row"><span>引擎</span><b>${esc(engine.name || 'winkNLP')} ${esc(engine.version || '')} · ${esc(engine.model || '')}（离线）</b></div>
+    </div>
+  `;
+}
+
+function renderResult(body, data, state) {
+  const sourceWord = data.word;
+  const headWord = data.token;
+  const phonetic = data.phonetic;
+  const posText = data.posLabel || POS_LABELS[data.pos] || '';
+  const showLemma = data.lemmaKnown && data.lemma;
+  const formsText = data.forms || '该词性没有需要展示的词形变化';
+  const dictMeaning = data.dictMeaning || '';
   body.innerHTML = `
     <div class="sw-head">
       <div class="sw-word-line">
@@ -52,45 +74,79 @@ function renderResult(body, data) {
       </div>
       <div class="sw-chips">
         ${phonetic ? `<span class="sw-phonetic">${esc(phonetic)}</span>` : ''}
-        ${chip(posLabel, 'pos')}
-        ${showLemma ? chip(`原型 ${lemma}`, 'lemma') : ''}
-        ${formLabel && formLabel !== '当前词形' && formLabel !== '原形' ? chip(formLabel, 'form') : ''}
+        ${chip(posText, 'pos')}
+        ${showLemma ? chip(`原型 ${data.lemma}`, 'lemma') : ''}
+        ${chip(data.formLabel, 'form')}
+        ${chip(`置信度 ${data.posConfidence === 'high' ? '高' : data.posConfidence === 'medium' ? '中' : '低'}`, 'confidence')}
       </div>
     </div>
 
-    ${!lemmaKnown ? `
-      <div class="sw-warn">词典暂未收录当前词形，原型暂无法确定。以下只展示能确认的信息，不猜测原型。</div>
-    ` : ''}
-    ${!entry ? `
-      <div class="sw-warn">离线词典中没有找到 ${esc(showLemma ? lemma : lower)} 的释义${lemmaKnown && showLemma ? '（原型由不规则词形表确定）' : ''}。</div>
-    ` : ''}
-    ${alternatives.length ? `
-      <div class="sw-warn">结合语境还可能对应：${esc(alternatives.join(' / '))}。当前优先展示 ${esc(lemma)}，请结合上下文判断。</div>
-    ` : ''}
+    ${warningsHtml(data)}
 
-    ${section('中文释义', meaning ? `<div class="sw-meaning">${esc(meaning)}</div>` : '<div class="sw-empty">词典暂无释义</div>')}
-    ${section('词形变化', forms ? `<div class="sw-forms">${esc(forms)}</div>` : '')}
+    ${section('中文释义', dictMeaning
+      ? `<div class="sw-meaning">${esc(dictMeaning)}</div><div class="sw-dict-note">词典来源：${esc(data.dictSource || '离线词典')}</div>`
+      : `<div class="sw-empty">${esc(data.contextMeaning)}</div>`)}
+
+    ${section('当前语境意思', `<div class="sw-context">${esc(data.contextMeaning)}</div>`)}
+
+    ${section('词形变化', `<div class="sw-forms">${esc(formsText)}</div>`)}
+
     ${section('当前句子', `<div class="sw-sentence">${esc(data.sentence || '')}</div>`)}
-    ${section('当前语境意思', `
-      <div>${esc(contextMeaning)}</div>
-      ${posConfidence !== 'high' ? '<div class="sw-muted">词性判断为规则推测，仅供参考。</div>' : ''}
-    `)}
+
     ${section('语法作用', `
-      <div class="sw-role">${esc(role || '暂无法可靠判断')}</div>
-      <div class="sw-grammar">
-        ${subject ? `<span>主语：${esc(subject)}</span>` : ''}
-        ${object ? `<span>宾语：${esc(object)}</span>` : ''}
-        ${time ? `<span>时间：${esc(time)}</span>` : ''}
-        ${data.tense ? `<span>时态：${esc(data.tense)}</span>` : ''}
-      </div>
+      <div class="sw-role">${esc(data.role)}</div>
+      ${data.structure ? `<div class="sw-structure">${esc(data.structure)}</div>` : ''}
+      ${data.modifierNote ? `<div class="sw-note">${esc(data.modifierNote)}</div>` : ''}
+      <div class="sw-grammar">${grammarChips(data.grammar)}</div>
     `)}
-    ${section('用法说明', `<div class="sw-usage">${esc(usage)}</div>`)}
-    ${dictPos ? `<div class="sw-dict-pos">词典词性：${esc(dictPos)}</div>` : ''}
+
+    ${section('用法说明', `<div class="sw-usage">${esc(data.usage)}</div>`)}
+    ${(data.notes || []).length ? section('不确定提示', `<ul class="sw-notes">${data.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`) : ''}
+    ${sourcesHtml(data)}
   `;
   body.querySelector('[data-say]')?.addEventListener('click', async () => {
-    const res = await speakText(activeSheet?.word || headWord).catch(() => null);
+    const res = await speakText(state.word || headWord).catch(() => null);
     if (!res?.ok) toast(res?.message || '发音失败');
   });
+  void sourceWord;
+}
+
+function renderError(body, word, message) {
+  body.innerHTML = `
+    <div class="sw-head">
+      <div class="sw-word-line">
+        <span class="sw-word">${esc(word)}</span>
+        <button class="sw-say" type="button" data-say aria-label="播放发音">🔊</button>
+      </div>
+      <div class="sw-loading">离线语法分析失败</div>
+    </div>
+    <div class="sw-warn">${esc(message || '分析失败，但不影响关闭弹窗或手动播放发音。')}</div>
+    <div class="sw-section">
+      <div class="sw-section-title">可继续操作</div>
+      <div class="sw-section-body">
+        <div class="sw-empty">可以手动播放单词发音，或关闭弹窗继续学习。词典与学习进度不会受影响。</div>
+        <button class="btn-ghost" type="button" data-retry>重试分析</button>
+      </div>
+    </div>
+  `;
+  body.querySelector('[data-say]')?.addEventListener('click', async () => {
+    const res = await speakText(word).catch(() => null);
+    if (!res?.ok) toast(res?.message || '发音失败');
+  });
+}
+
+async function loadEntriesForWord(word) {
+  const keys = dictionaryKeysFor(word);
+  const entries = {};
+  await Promise.all(keys.map(async (key) => {
+    try {
+      const entry = await getDictEntry(key);
+      if (entry) entries[key] = entry;
+    } catch (err) {
+      // 单条查询失败不影响其他词条
+    }
+  }));
+  return entries;
 }
 
 export async function openSentenceWordSheet(token, wordIndex, sentence) {
@@ -103,15 +159,16 @@ export async function openSentenceWordSheet(token, wordIndex, sentence) {
   body.innerHTML = `
     <div class="sw-head">
       <div class="sw-word-line"><span class="sw-word">${esc(word)}</span></div>
-      <div class="sw-loading">正在查询词典与语境…</div>
+      <div class="sw-loading">正在离线分析词性与句子结构…</div>
     </div>
   `;
   const sheet = openSheet({
     title: '单词解析',
-    subtitle: '点击单词查看语境用法',
+    subtitle: '离线 NLP · 点击单词查看语境用法',
     body,
     footer: `
       <button class="btn-ghost" type="button" data-close>关闭</button>
+      <button class="btn-ghost" type="button" data-grammar>整句分析</button>
       <button class="btn-primary" type="button" data-speak>播放单词</button>
     `,
     onClose: () => {
@@ -120,30 +177,52 @@ export async function openSentenceWordSheet(token, wordIndex, sentence) {
   });
   const state = { sheet, word, wordIndex, sentence, closed: false };
   activeSheet = state;
+
   sheet.footer.querySelector('[data-close]').addEventListener('click', () => {
     state.closed = true;
     sheet.close();
   });
   sheet.footer.querySelector('[data-speak]').addEventListener('click', async () => {
-    const res = await speakText(word).catch(() => null);
+    const res = await speakText(state.word).catch(() => null);
     if (!res?.ok) toast(res?.message || '发音失败');
+  });
+  sheet.footer.querySelector('[data-grammar]').addEventListener('click', () => {
+    openSentenceGrammarSheet(sentence);
   });
 
   speakText(word).catch(() => {});
 
-  let data = null;
-  try {
-    const { entries, directEntry } = await loadEntries(word);
-    data = resolveWord({ token: word, wordIndex, sentence, directEntry, entries });
-  } catch (err) {
-    data = {
-      token: word, lower: word.toLowerCase(), lemma: word.toLowerCase(), lemmaKnown: false,
-      ambiguous: [], entry: null, phonetic: '', dictMeaning: '', dictPos: '',
-      posLabel: '', formLabel: '', forms: '', contextMeaning: '词典查询失败，但不影响关闭弹窗或手动播放发音。',
-      role: '暂无法可靠判断', subject: '', object: '', time: '', tense: '', usage: '', posConfidence: 'low',
-      sentence,
-    };
+  async function runAnalysis() {
+    body.innerHTML = `
+      <div class="sw-head">
+        <div class="sw-word-line"><span class="sw-word">${esc(word)}</span></div>
+        <div class="sw-loading">正在离线分析词性与句子结构…</div>
+      </div>
+    `;
+    try {
+      const analysis = await analyzeSentence(sentence);
+      if (state.closed || activeSheet !== state) return;
+      const target = analysis.words.find((w) => w.wordIndex === wordIndex)
+        || analysis.words.find((w) => w.lower === word.toLowerCase());
+      if (!target) {
+        renderError(body, word, '没有在句子分析结果中找到这个单词，可能是分词边界差异。');
+        return;
+      }
+      state.word = target.text;
+      const entries = await loadEntriesForWord(target);
+      if (state.closed || activeSheet !== state) return;
+      const data = resolveWord({ analysis, wordIndex: target.wordIndex, entries });
+      if (!data) {
+        renderError(body, word, '没有生成单词解析结果。');
+        return;
+      }
+      renderResult(body, data, state);
+    } catch (err) {
+      if (state.closed || activeSheet !== state) return;
+      renderError(body, word, err?.message || '离线分析失败');
+      body.querySelector('[data-retry]')?.addEventListener('click', runAnalysis);
+    }
   }
-  if (state.closed || activeSheet !== state) return;
-  renderResult(body, data);
+
+  await runAnalysis();
 }

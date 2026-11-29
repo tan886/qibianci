@@ -190,9 +190,10 @@ try {
     await resetPlays();
     await page.getByRole('button', { name: 'bought', exact: true }).click();
     await page.locator('.sentence-word-sheet .sw-word').waitFor();
+    await page.getByText('中文释义', { exact: true }).waitFor({ timeout: 15000 });
     await page.waitForFunction(() => window.__plays.length >= 1, null, { timeout: 8000 });
     const text = await sheetText();
-    for (const value of ['buy', '动词', '买', 'buy → bought → bought', '谓语', '一般过去时', 'several books']) {
+    for (const value of ['buy', '动词', '买', 'buy → buys → bought → bought → buying', '谓语', '一般过去时', 'several books']) {
       assert.ok(text.includes(value), `解析应包含 ${value}`);
     }
     assert.equal(await playCount(), 1, '打开解析应自动播放一次');
@@ -204,6 +205,7 @@ try {
     await resetPlays();
     await page.getByRole('button', { name: 'books', exact: true }).click();
     await page.locator('.sentence-word-sheet .sw-word').waitFor();
+    await page.getByText('中文释义', { exact: true }).waitFor({ timeout: 15000 });
     await page.waitForFunction(() => window.__plays.length >= 1, null, { timeout: 8000 });
     const text = await sheetText();
     for (const value of ['book', '名词', '书', 'book → books', '宾语', '复数']) {

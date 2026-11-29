@@ -3611,3 +3611,219 @@ html[data-theme="light"] .home-tabs {
 .sw-dict-pos {
   margin-top: 16px;
 }
+
+/* R9：句子逐词解析与整句分析 */
+.cz-sentence-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.cz-grammar-btn {
+  padding: 7px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cz-grammar-btn:active {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.sw-chip.confidence {
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-2);
+}
+
+.sw-context {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  background: rgba(59, 130, 246, 0.07);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.sw-dict-note {
+  margin-top: 4px;
+  color: var(--hint);
+  font-size: 11.5px;
+}
+
+.sw-structure {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.sw-note {
+  margin-top: 2px;
+  color: var(--hint);
+  font-size: 12px;
+}
+
+.sw-notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.sw-sources {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
+}
+
+.sw-source-title {
+  margin-bottom: 6px;
+  color: var(--hint);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.sw-source-row {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 11.5px;
+}
+
+.sw-source-row span {
+  color: var(--hint);
+}
+
+.sw-source-row b {
+  color: var(--text-2);
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.sentence-grammar-sheet {
+  max-height: 66vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.sg-sentence {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.sg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sg-pattern {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.sg-rows {
+  display: grid;
+  gap: 5px;
+}
+
+.sg-row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 8px;
+  font-size: 13px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--card-2);
+}
+
+.sg-row span {
+  color: var(--hint);
+}
+
+.sg-row b {
+  color: var(--text);
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.sg-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sg-list span {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: var(--card-2);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.sg-clause {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--card-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin-top: 6px;
+}
+
+.sg-clause-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+
+.sg-clause-head span {
+  color: var(--hint);
+  font-size: 11px;
+}
+
+.wl-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.wl-edit,
+.wl-del {
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wl-del {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.28);
+}
+
+.wl-edit:active,
+.wl-del:active {
+  border-color: var(--primary);
+  color: var(--primary);
+}

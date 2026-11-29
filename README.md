@@ -1,12 +1,12 @@
-# 七遍词 · R8 完整源码工程
+# 七遍词 · R9 完整源码工程（任务书 R6 NLP 升级）
 
-这是「七遍词」Android APP 第二轮 R8 完成版对应的可继续开发工程。包含前端源码、Capacitor 配置、Android Studio 原生工程、测试、构建脚本和项目文档；不是 APK 反编译结果，也不是只有打包产物的空壳工程。
+这是「七遍词」Android APP 在 R8 基础上完成本地 NLP、逐词解析和编辑功能的 R9 工程。包含前端源码、Capacitor 配置、Android Studio 原生工程、测试、构建脚本和项目文档；不是 APK 反编译结果，也不是只有打包产物的空壳工程。
 
-- Android versionName：`0.15.0`
+- Android versionName：`0.16.0`
 - Android versionCode：`15`
 - applicationId：`com.qibianci.app`
 - 默认安装包签名：随工程提供的固定调试签名
-- 前端包版本：`package.json` 已同步为 `0.15.0`；Android 版本以 `android/app/build.gradle` 为准。
+- 前端包版本：`package.json` 已同步为 `0.16.0`；Android 版本以 `android/app/build.gradle` 为准。
 
 > 安全说明：工程里没有任何真实的百度 API Key / Secret Key，也没有真实的腾讯云 SecretId / SecretKey。语音密钥只在 APP 运行时由用户填进本机 IndexedDB（`kv.baiduKeys`、`kv.tencentTtsKeys`），不写进源码，也默认不写进备份。工程内的 `qibianci-debug.keystore` 只是调试签名文件（密码 `android`），不是生产证书。
 
@@ -26,6 +26,7 @@
 | 原生壳 | Capacitor `^8.6.2`（core / android / cli） |
 | Capacitor 插件 | `@capacitor/app`、`@capacitor/filesystem`、`@capacitor/haptics`、`@capacitor/local-notifications`、`@capacitor/share` |
 | 压缩包 | JSZip `^3.10.2` |
+| 离线 NLP | winkNLP `2.4.0` + wink-eng-lite-web-model `1.8.1`（MIT，随 APK 打包） |
 | Android Gradle Plugin | `8.13.0` |
 | Gradle Wrapper | `8.14.3` |
 | JDK | 建议 JDK 21（Capacitor 8 插件以 Java 21 编译；JDK 17 会在部分插件上失败） |
@@ -38,23 +39,26 @@
 
 ## 2. 工程目录结构
 
-ZIP 解压后的根目录是 `qibianci-r8-source/`。
+ZIP 解压后的根目录是 `qibianci-r9-source/`。
 
 ```text
-qibianci-r8-source/
+qibianci-r9-source/
 ├── index.html                  # Vite 前端 HTML 入口
 ├── package.json                # npm 依赖与脚本
 ├── package-lock.json           # 锁定依赖版本
 ├── vite.config.js
 ├── capacitor.config.json       # Capacitor appId / webDir / CapacitorHttp
 ├── README.md                   # 本文件
-├── R8当前功能实现情况.md        # 实际功能、缺失、Bug、待验证清单
-├── R8功能修改说明.md            # 本轮两项补充功能的实现说明
-├── R8测试报告.md                # 单元测试、R8 冒烟、全量回归与未执行项
-├── R8词形还原与语境解析说明.md  # 词形还原优先级、语境规则与可靠性边界
+├── R9当前功能实现情况.md        # 实际功能、NLP 能力、缺失、Bug、待验证
+├── R9功能修改说明.md            # 本轮 NLP、解析、编辑功能的实现说明
+├── R9测试报告.md                # 单元测试、NLP 专项、冒烟、构建与未执行项
+├── R9NLP技术选型说明.md         # 选型对比、组件能力边界、离线验证
+├── R9NLP模型与资源说明.md       # 模型体积、许可证、打包与加载方式
+├── R9数据库兼容说明.md          # 数据结构、迁移、缓存与覆盖安装
+├── THIRD_PARTY_NOTICES.md       # winkNLP / 模型 MIT 许可与版权
 ├── 环境配置说明.md              # 本机环境、JDK、SDK、keystore、双语音密钥配置
 ├── 源码交付说明.md              # 交付物、目录作用、修改/构建/未验证清单
-├── 进度日志.md                  # 第一轮阶段 1–7 + 第二轮 R1–R8 记录
+├── 进度日志.md                  # 第一轮阶段 1–7 + 第二轮 R1–R9 记录
 ├── 我的取舍.md                  # 规格中没有定论处的实现选择
 ├── 已知问题.md                  # 已知问题汇总
 ├── src/
@@ -68,7 +72,7 @@ qibianci-r8-source/
 │   │   ├── shuffle.js          # 固定乱序轨
 │   │   ├── importer.js         # 单词导入解析（文本/CSV/JSON）
 │   │   ├── sentenceParser.js   # 句子导入解析
-│   │   ├── sentenceAnalysis.js # 句子分词、词形还原、语境解析
+│   │   ├── sentenceAnalysis.js # 旧版规则兜底（已限制 -er/-est，不用于逐词解析）
 │   │   ├── dictParser.js       # 词典 CSV/TSV/JSON/TXT 解析
 │   │   ├── selftest.js         # 极速自测出题
 │   │   ├── spelling.js         # 拼写判定
@@ -76,6 +80,13 @@ qibianci-r8-source/
 │   │   ├── trend.js            # 趋势/计数器
 │   │   ├── checkin.js          # 连续打卡
 │   │   ├── dates.js / clock.js / ids.js
+│   ├── nlp/                    # 本地离线 NLP（winkNLP + 规则）
+│   │   ├── tokenizer.js        # 界面分词，保留原句空格/标点/大小写
+│   │   ├── engine.js           # 模型加载、整句分析、LRU 缓存
+│   │   ├── pos.js              # 词性映射与语境修正
+│   │   ├── morphology.js       # 不规则词形表、词形变化
+│   │   ├── parser.js           # 规则浅层句法、从句、时态
+│   │   └── resolve.js          # 词典精确匹配、语境释义、来源
 │   ├── data/                   # IndexedDB 与数据访问
 │   │   ├── db.js               # 数据库、轨道、计划、进度、备份导入导出
 │   │   ├── settings.js         # 设置项
@@ -109,11 +120,12 @@ qibianci-r8-source/
 │       ├── dictHelp.js         # 词典格式说明与推荐来源
 │       ├── card.js             # 沉浸式单词/句子卡、句子逐词按钮
 │       ├── sentenceLookup.js   # 句子逐词解析底部弹窗
+│       ├── sentenceGrammar.js  # 整句句法分析弹窗
 │       ├── splitDialog.js      # 分几份弹层
 │       ├── wordEditor.js       # 改释义弹层
 │       ├── hardCreated.js      # 难词本生成完成页
 │       └── dom.js              # toast / sheet / confirm 等 UI 基础
-├── tests/                      # Vitest 单元测试（22 个文件）
+├── tests/                      # Vitest 单元测试（24 个文件）
 ├── scripts/                    # Playwright 冒烟测试（可选）
 └── android/
     ├── build.gradle            # 根 Gradle 配置
@@ -265,7 +277,7 @@ npm run apk:debug
 
 注意事项：
 
-- `android/app/build.gradle` 里当前是 `versionCode 15`、`versionName "0.15.0"`。
+- `android/app/build.gradle` 里当前是 `versionCode 16`、`versionName "0.16.0"`。
 - 发布新版本给手机覆盖安装时，**versionCode 必须递增**，否则 Android 不允许覆盖安装。
 - 当前 `debug` 构建使用工程内固定调试签名：
   - 文件：`android/app/qibianci-debug.keystore`
@@ -399,13 +411,13 @@ npm run apk:debug
 
 以实际代码为准的完整清单见：
 
-- `R8当前功能实现情况.md`
+- `R9当前功能实现情况.md`
 
 简要结论：
 
-- 已完成：数据层、分份、双轨、学习/复习/自主复习/难词本/速刷、词表/句表、趋势（单词/句子双视图、正逆序合并）、打卡、设置、备份、提醒、极速自测、百度/腾讯云双语音、词典导入与格式说明、句子看中文背英文、评价按钮震动、单词自动发音（学习 + 全部复习入口）、句子逐词查询与语境解析、开发选项时间偏移。
-- 部分实现/按需求不做：句子自测、句子拼写、句子词典补全、词典进备份、通知仅每天 20:00 固定文案、趋势不回填旧数据、腾讯云实时 WebSocket 流式未接、逐词解析仅初学者辅助级别等。
-- 主要风险：所有真机行为（百度/腾讯云语音、自动播放、震动、通知、底部 Tab 安全区、大词典导入、zip 分享）尚未在安卓设备上完成验收；浏览器只做冒烟测试。
+- 已完成：数据层、分份、双轨、学习/复习/自主复习/难词本/速刷、词表/句表、趋势、打卡、设置、备份、提醒、极速自测、百度/腾讯云双语音、词典导入、句子看中文背英文、评价震动、全部学习/复习入口的单词自动发音、本地离线 NLP（winkNLP 分词/词性/词形还原 + 规则句法）、逐词语境解析、整句语法分析、句子编辑、单词编辑/新增/删除、开发选项时间偏移。
+- 部分实现/按需求不做：句子自测、句子拼写、句子词典补全、词典进备份、通知仅每天 20:00、趋势不回填旧数据、腾讯云实时 WebSocket、依存句法为规则浅层分析而非统计模型、复杂从句可能保守。
+- 主要风险：所有真机行为（百度/腾讯云语音、自动播放、震动、通知、底部 Tab 安全区、大词典导入、zip 分享）尚未在安卓设备上完成验收；3.81MB NLP 模型的真机首次加载耗时和内存未验证。
 
 ---
 
@@ -417,7 +429,7 @@ npm run apk:debug
 npm test
 ```
 
-覆盖 22 个测试文件、198 个用例，包含调度、复习、分份、乱序、导入、词典、句子、逐词词形还原与语境解析、趋势合并、打卡、迁移、TTS 缓存、服务商缓存键、腾讯签名、震动、自动发音默认值等。
+覆盖 24 个测试文件、218 个用例，包含调度、复习、分份、乱序、导入、词典、句子、NLP 词性与词形、语境解析、编辑同步、趋势合并、打卡、迁移、TTS 缓存、服务商缓存键、腾讯签名、震动、自动发音默认值等。
 
 Playwright 冒烟（可选）：
 
@@ -433,6 +445,8 @@ node scripts/smoke-r5.mjs
 node scripts/smoke-r6.mjs
 node scripts/smoke-r7.mjs
 node scripts/smoke-r8.mjs
+node scripts/smoke-r9.mjs
+node scripts/smoke-r9-edit.mjs
 node scripts/smoke-review.mjs
 node scripts/smoke-phase5.mjs
 node scripts/smoke-phase6.mjs
@@ -445,14 +459,17 @@ node scripts/smoke-phase7.mjs
 
 ## 14. 构建产物与交付物
 
-- 源码 ZIP：`qibianci-r8-source.zip`（本工程，完整可编辑源码）
-- 对应 APK：`qibianci-r8.apk`（交付目录中单独提供，versionCode 15 / versionName 0.15.0）
-- 功能修改说明：`R8功能修改说明.md`
-- 测试报告：`R8测试报告.md`
-- 词形还原与语境说明：`R8词形还原与语境解析说明.md`
+- 源码 ZIP：`qibianci-r9-source.zip`（本工程，完整可编辑源码）
+- 对应 APK：`qibianci-r9.apk`（交付目录中单独提供，versionCode 16 / versionName 0.16.0）
+- 功能修改说明：`R9功能修改说明.md`
+- 测试报告：`R9测试报告.md`
+- NLP 选型说明：`R9NLP技术选型说明.md`
+- 模型与资源说明：`R9NLP模型与资源说明.md`
+- 数据库兼容说明：`R9数据库兼容说明.md`
+- 第三方许可证：`THIRD_PARTY_NOTICES.md`
 - 交付说明：`源码交付说明.md`
 - 进度记录：`进度日志.md`
 - 取舍记录：`我的取舍.md`
 - 已知问题：`已知问题.md`
 
-这是当前 R8 的实际源码工程，没有为了打包而重构业务逻辑，也没有把反编译代码当源码。
+这是当前 R9 的实际源码工程，没有为了打包而重构业务逻辑，也没有把反编译代码当源码。

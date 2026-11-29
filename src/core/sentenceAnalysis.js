@@ -132,7 +132,16 @@ for (const [base, forms] of ADJ_FORMS) {
 }
 
 const AUX = new Set(['is', 'am', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'having', 'do', 'does', 'did', 'will', 'would', 'can', 'could', 'shall', 'should', 'may', 'might', 'must']);
-const BE = new Set(['is', 'am', 'are', 'was', 'were', 'be', 'been', 'being']);
+/** 旧规则兜底只对受控常用形容词/副词考虑比较级，避免 father→fath。 */
+const COMPARATIVE_STEMS = new Set([
+  'fast', 'hard', 'high', 'low', 'long', 'short', 'old', 'young', 'tall', 'small',
+  'large', 'big', 'hot', 'cold', 'warm', 'cool', 'easy', 'happy', 'busy', 'early',
+  'late', 'quick', 'slow', 'strong', 'weak', 'rich', 'poor', 'cheap', 'safe',
+  'nice', 'fine', 'close', 'deep', 'wide', 'thin', 'fat', 'wet', 'dry', 'heavy',
+  'pretty', 'funny', 'simple', 'clever', 'narrow', 'gentle', 'common', 'modern',
+  'important', 'difficult', 'beautiful', 'interesting', 'careful', 'quiet',
+  'bright', 'dark', 'clean', 'dirty', 'full', 'empty', 'soft', 'loud',
+]);const BE = new Set(['is', 'am', 'are', 'was', 'were', 'be', 'been', 'being']);
 const HAVE = new Set(['have', 'has', 'had', 'having']);
 const MODALS = new Set(['will', 'would', 'can', 'could', 'shall', 'should', 'may', 'might', 'must']);
 const PRONOUNS = new Set(['i', 'you', 'he', 'she', 'it', 'we', 'they', 'me', 'him', 'her', 'us', 'them', 'this', 'that', 'these', 'those', 'who', 'which', 'what', 'someone', 'something', 'everyone', 'everything', 'nobody', 'nothing']);
@@ -227,15 +236,25 @@ function ruleCandidates(word) {
   }
   if (word.endsWith('er') && word.length > 4) {
     const stem = word.slice(0, -2);
+    const stemE = `${stem}e`;
+    const verified = COMPARATIVE_STEMS.has(stem) || COMPARATIVE_STEMS.has(stemE)
+      || (word.endsWith('ier') && COMPARATIVE_STEMS.has(`${word.slice(0, -3)}y`))
+      || (/([b-df-hj-np-tv-z])\1$/.test(stem) && COMPARATIVE_STEMS.has(stem.slice(0, -1)));
+    if (!verified) return out;
     add(stem, '比较级', 'adj');
-    add(`${stem}e`, '比较级', 'adj');
+    add(stemE, '比较级', 'adj');
     if (word.endsWith('ier')) add(`${word.slice(0, -3)}y`, '比较级', 'adj');
     if (/([b-df-hj-np-tv-z])\1$/.test(stem)) add(stem.slice(0, -1), '比较级', 'adj');
   }
   if (word.endsWith('est') && word.length > 5) {
     const stem = word.slice(0, -3);
+    const stemE = `${stem}e`;
+    const verified = COMPARATIVE_STEMS.has(stem) || COMPARATIVE_STEMS.has(stemE)
+      || (word.endsWith('iest') && COMPARATIVE_STEMS.has(`${word.slice(0, -4)}y`))
+      || (/([b-df-hj-np-tv-z])\1$/.test(stem) && COMPARATIVE_STEMS.has(stem.slice(0, -1)));
+    if (!verified) return out;
     add(stem, '最高级', 'adj');
-    add(`${stem}e`, '最高级', 'adj');
+    add(stemE, '最高级', 'adj');
     if (word.endsWith('iest')) add(`${word.slice(0, -4)}y`, '最高级', 'adj');
     if (/([b-df-hj-np-tv-z])\1$/.test(stem)) add(stem.slice(0, -1), '最高级', 'adj');
   }

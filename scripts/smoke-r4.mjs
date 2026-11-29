@@ -132,9 +132,9 @@ try {
     await page.locator('.cz-sentence.answer').waitFor();
     assert.match(await page.locator('.cz-sentence.answer').textContent(), /The cat is sleeping\./);
     assert.match(await page.locator('.cz-sentence.prompt').textContent(), /猫在睡觉/);
-    assert.equal(await page.locator('.cz-speaker-below').count(), 1);
+    assert.equal(await page.locator('.cz-sentence-tools .cz-speaker').count(), 1);
     await page.screenshot({ path: path.join(outDir, 'r4-sentence-card.png'), fullPage: true });
-    await page.click('.cz-sentence-answer');
+    await page.locator('.cz-sentence.answer').dispatchEvent('click');
     assert.equal(await page.locator('.cz-sentence.answer').count(), 0);
   });
 

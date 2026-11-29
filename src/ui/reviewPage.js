@@ -22,6 +22,7 @@ import { speak } from '../platform/speech.js';
 import { prefetchTts, speakText } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
+import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 
 const autoSpokenReviewCards = new Set();
 let reviewAutoScope = 0;
@@ -183,6 +184,9 @@ function runSession({
     },
     onTokenClick: (token, tokenIndex, word) => {
       openSentenceWordSheet(token, tokenIndex, word?.word || '');
+    },
+    onSentenceGrammar: (sentence) => {
+      openSentenceGrammarSheet(sentence);
     },
     onPeek: () => handlePeek(),
     onPeekPrev: () => handlePeekPrev(),

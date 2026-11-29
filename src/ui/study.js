@@ -26,6 +26,7 @@ import { prefetchTts, speakText } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { syncReminder } from '../platform/notifications.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
+import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 
 /** 本次 APP 运行期间已自动发音过的卡片，防止重渲染/重新挂载时重复播放。 */
 const autoSpokenCards = new Set();
@@ -138,6 +139,9 @@ export async function renderStudy(app) {
     },
     onTokenClick: (token, tokenIndex, word) => {
       openSentenceWordSheet(token, tokenIndex, word?.word || '');
+    },
+    onSentenceGrammar: (sentence) => {
+      openSentenceGrammarSheet(sentence);
     },
     onKnown: () => handleKnown(),
     onPeek: () => handlePeek(),

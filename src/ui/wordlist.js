@@ -5,8 +5,11 @@ import {
   toggleMark,
   clearKnown,
   addWordToBank,
+  updateWordInBank,
+  deleteWordFromBank,
 } from '../data/db.js';
 import { enrichWords, getDictEntry, formatPos } from '../data/dict.js';
+import { invalidateSentenceAnalysis } from '../nlp/engine.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
 import { speak } from '../platform/speech.js';
 
@@ -140,9 +143,13 @@ export async function renderWordList(app) {
             ${isLong ? `<button class="wl-expand" type="button" data-expand="${word.id}">${expanded ? '收起' : '展开'}</button>` : ''}
           </div>
         ` : ''}
-        <button class="wl-mark ${marked ? 'on' : ''}" type="button" data-mark="${word.id}">
-          ${marked ? '已在难词本' : '加入难词本'}
-        </button>
+        <div class="wl-row-actions">
+          <button class="wl-edit" type="button" data-edit="${word.id}" aria-label="${sentence ? '编辑句子' : '编辑单词'}">✎</button>
+          <button class="wl-mark ${marked ? 'on' : ''}" type="button" data-mark="${word.id}">
+            ${marked ? '已在难词本' : '加入难词本'}
+          </button>
+          ${sentence ? '' : `<button class="wl-del" type="button" data-del="${word.id}" aria-label="删除单词">删除</button>`}
+        </div>
       </div>
     `;
   }
@@ -257,6 +264,18 @@ export async function renderWordList(app) {
       if (word && !speak(word.word)) toast('系统 TTS 不可用');
       return;
     }
+    const editBtn = e.target.closest('[data-edit]');
+    if (editBtn) {
+      const word = track.words.find((w) => w.id === editBtn.dataset.edit);
+      if (word) openEditWord(word);
+      return;
+    }
+    const delBtn = e.target.closest('[data-del]');
+    if (delBtn) {
+      const word = track.words.find((w) => w.id === delBtn.dataset.del);
+      if (word) await deleteWord(word);
+      return;
+    }
     const markBtn = e.target.closest('[data-mark]');
     if (!markBtn) return;
     const word = track.words.find((w) => w.id === markBtn.dataset.mark);
@@ -277,6 +296,88 @@ export async function renderWordList(app) {
   renderParts();
   renderRows();
 
+  function openEditWord(word) {
+    const body = document.createElement('div');
+    if (sentence) {
+      body.innerHTML = `
+        <label class="field-label" for="edit-word">英文原句</label>
+        <textarea class="text-input" id="edit-word" rows="3" spellcheck="false">${esc(word.word)}</textarea>
+        <label class="field-label spaced" for="edit-meaning">中文翻译</label>
+        <textarea class="text-input" id="edit-meaning" rows="2">${esc(word.meaning || '')}</textarea>
+        <div class="muted dict-detect">保存后保持原句子 ID、分份和复习进度不变；下次打开会重新做离线 NLP 分析。</div>
+      `;
+    } else {
+      body.innerHTML = `
+        <label class="field-label" for="edit-word">单词</label>
+        <input class="text-input" id="edit-word" value="${esc(word.word)}" autocomplete="off" />
+        <label class="field-label spaced" for="edit-meaning">中文释义</label>
+        <textarea class="text-input" id="edit-meaning" rows="2">${esc(word.meaning || '')}</textarea>
+        <label class="field-label spaced" for="edit-phonetic">音标（可选）</label>
+        <input class="text-input" id="edit-phonetic" value="${esc(word.phonetic || '')}" autocomplete="off" />
+        <label class="field-label spaced" for="edit-pos">词性（可选）</label>
+        <input class="text-input" id="edit-pos" value="${esc(word.pos || '')}" placeholder="例如 n. / v. / adj." autocomplete="off" />
+        <label class="field-label spaced" for="edit-note">备注（可选）</label>
+        <input class="text-input" id="edit-note" value="${esc(word.note || '')}" autocomplete="off" />
+        <div class="muted dict-detect">保存后同步顺序轨和乱序轨，单词 ID 与学习进度保持不变。</div>
+      `;
+    }
+    const sheet = openSheet({
+      title: sentence ? '编辑句子' : '编辑单词',
+      subtitle: bank.name,
+      body,
+      footer: `
+        <button class="btn-ghost" type="button" data-cancel>取消</button>
+        <button class="btn-primary" type="button" data-save>保存</button>
+      `,
+    });
+    const wordInput = body.querySelector('#edit-word');
+    const meaningInput = body.querySelector('#edit-meaning');
+    wordInput.focus();
+    sheet.footer.querySelector('[data-cancel]').addEventListener('click', () => sheet.close());
+    sheet.footer.querySelector('[data-save]').addEventListener('click', async () => {
+      const nextWord = wordInput.value.trim();
+      if (!nextWord) {
+        toast(sentence ? '英文原句不能为空' : '单词不能为空');
+        return;
+      }
+      const patch = { word: nextWord, meaning: meaningInput.value.trim() };
+      if (!sentence) {
+        patch.phonetic = body.querySelector('#edit-phonetic').value.trim();
+        patch.pos = body.querySelector('#edit-pos').value.trim();
+        patch.note = body.querySelector('#edit-note').value.trim();
+      }
+      try {
+        await updateWordInBank(bankId, word.id, patch);
+        if (sentence) {
+          invalidateSentenceAnalysis(word.word);
+          invalidateSentenceAnalysis(nextWord);
+        }
+        sheet.close();
+        toast(sentence ? '句子已更新，进度已保留' : '单词已更新，进度已保留');
+        await app.refresh();
+      } catch (err) {
+        toast(err.message || '保存失败');
+      }
+    });
+  }
+
+  async function deleteWord(word) {
+    const ok = await confirmDialog({
+      title: `删除「${word.word}」？`,
+      message: '会从顺序轨和乱序轨移除，并删除这个词的学习进度；其他单词和复习计划不受影响。',
+      confirmText: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteWordFromBank(bankId, word.id);
+      toast('已删除');
+      await app.refresh();
+    } catch (err) {
+      toast(err.message || '删除失败');
+    }
+  }
+
   function openAddWord() {
     const body = document.createElement('div');
     body.innerHTML = `
@@ -284,6 +385,14 @@ export async function renderWordList(app) {
       <input class="text-input" id="add-word" placeholder="${sentence ? '例如 The cat is sleeping.' : '例如 apple'}" autocomplete="off" />
       <label class="field-label spaced" for="add-meaning">${sentence ? '中文翻译' : '释义（可选）'}</label>
       <input class="text-input" id="add-meaning" placeholder="${sentence ? '例如 猫在睡觉。' : '留空会尝试从词典补全'}" autocomplete="off" />
+      ${sentence ? '' : `
+        <label class="field-label spaced" for="add-phonetic">音标（可选）</label>
+        <input class="text-input" id="add-phonetic" placeholder="例如 /ˈæpl/" autocomplete="off" />
+        <label class="field-label spaced" for="add-pos">词性（可选）</label>
+        <input class="text-input" id="add-pos" placeholder="例如 n. / v. / adj." autocomplete="off" />
+        <label class="field-label spaced" for="add-note">备注（可选）</label>
+        <input class="text-input" id="add-note" autocomplete="off" />
+      `}
       <div class="muted dict-detect">${sentence ? '已分份的句库会放进数据量最少的份；顺序轨和乱序轨会同步添加。' : '已分份的词库会放进数据量最少的份；顺序轨和乱序轨会同步添加。'}</div>
     `;
     const sheet = openSheet({
@@ -313,8 +422,13 @@ export async function renderWordList(app) {
           meaning = pos ? `${pos} ${entry.meaning}` : entry.meaning;
         }
       }
+      const extra = sentence ? {} : {
+        phonetic: body.querySelector('#add-phonetic').value.trim(),
+        pos: body.querySelector('#add-pos').value.trim(),
+        note: body.querySelector('#add-note').value.trim(),
+      };
       try {
-        const res = await addWordToBank(bankId, { word, meaning });
+        const res = await addWordToBank(bankId, { word, meaning, ...extra });
         sheet.close();
         toast(`已加入「${res.word.word}」${res.part ? ` · 第 ${res.part} 份` : ''}`);
         await app.refresh();

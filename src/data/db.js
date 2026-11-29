@@ -260,6 +260,8 @@ function makeWord(entry, part = 0) {
     part: Number(part) || 0,
   };
   if (entry.phonetic) word.phonetic = String(entry.phonetic);
+  if (entry.pos) word.pos = String(entry.pos);
+  if (entry.note) word.note = String(entry.note);
   if (entry.syllables) word.syllables = String(entry.syllables);
   if (entry.etymology) word.etymology = entry.etymology;
   if (entry.example) word.example = String(entry.example);
@@ -634,10 +636,76 @@ export async function updateWordMeaning(trackId, wordId, meaning) {
 }
 
 /**
+ * 编辑单词/句子：保持 word.id、part、学习进度不变，同时同步顺序轨和乱序轨。
+ * 只更新传入的字段，未传字段保持原值。
+ */
+export async function updateWordInBank(bankId, wordId, patch = {}) {
+  const baseId = stripTrackId(bankId);
+  const seq = await getTrack(baseId);
+  if (!seq) throw new Error('词库不存在');
+  const word = seq.words.find((w) => w.id === wordId);
+  if (!word) throw new Error('词条不存在');
+
+  let nextWord = word.word;
+  if (patch.word != null) {
+    nextWord = String(patch.word).replace(/\s+/g, ' ').trim();
+    if (!nextWord) throw new Error('单词/句子不能为空');
+    const key = nextWord.toLowerCase();
+    if (seq.words.some((w) => w.id !== wordId && String(w.word || '').toLowerCase() === key)) {
+      throw new Error('这个词已经在词库里了');
+    }
+  }
+
+  const apply = (target) => {
+    if (patch.word != null) target.word = nextWord;
+    if (patch.meaning != null) target.meaning = String(patch.meaning || '').trim();
+    if (patch.phonetic != null) target.phonetic = String(patch.phonetic || '').trim();
+    if (patch.pos != null) target.pos = String(patch.pos || '').trim();
+    if (patch.note != null) target.note = String(patch.note || '').trim();
+  };
+
+  apply(word);
+  await persistTrackNow(seq);
+
+  const rnd = await getTrack(shuffleTrackId(baseId));
+  if (rnd) {
+    const mirrored = rnd.words.find((w) => w.id === wordId);
+    if (mirrored) {
+      apply(mirrored);
+      await persistTrackNow(rnd);
+    }
+  }
+  return word;
+}
+
+/** 删除单词/句子：同步两条轨道并删除对应进度；其他词条进度不受影响。 */
+export async function deleteWordFromBank(bankId, wordId) {
+  const baseId = stripTrackId(bankId);
+  const seq = await getTrack(baseId);
+  if (!seq) throw new Error('词库不存在');
+  const index = seq.words.findIndex((w) => w.id === wordId);
+  if (index < 0) throw new Error('词条不存在');
+  seq.words.splice(index, 1);
+  if (seq.progress) delete seq.progress[wordId];
+  await persistTrackNow(seq);
+
+  const rnd = await getTrack(shuffleTrackId(baseId));
+  if (rnd) {
+    const idx = rnd.words.findIndex((w) => w.id === wordId);
+    if (idx >= 0) {
+      rnd.words.splice(idx, 1);
+      if (rnd.progress) delete rnd.progress[wordId];
+      await persistTrackNow(rnd);
+    }
+  }
+  return { deletedId: wordId };
+}
+
+/**
  * 手动加词：加到当前词库，已分份时放进数据量最少的份（不重排已有 part），
  * 乱序轨存在时同步追加到末尾。同一词库内按小写单词去重。
  */
-export async function addWordToBank(bankId, { word, meaning = '' } = {}) {
+export async function addWordToBank(bankId, { word, meaning = '', phonetic = '', pos = '', note = '' } = {}) {
   const baseId = stripTrackId(bankId);
   const seq = await getTrack(baseId);
   if (!seq) throw new Error('词库不存在');
@@ -663,7 +731,7 @@ export async function addWordToBank(bankId, { word, meaning = '' } = {}) {
     part = best;
   }
 
-  const created = makeWord({ word: clean, meaning }, part);
+  const created = makeWord({ word: clean, meaning, phonetic, pos, note }, part);
   seq.words.push(created);
   await persistTrackNow(seq);
 

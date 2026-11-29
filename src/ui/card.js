@@ -1,4 +1,5 @@
 import { esc } from './dom.js';
+import { tokenizeSentence } from '../core/sentenceAnalysis.js';
 
 const SPEAKER = `
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -20,6 +21,13 @@ function listText(value) {
     return value.map((v) => (typeof v === 'string' ? v : v?.word || v?.text || '')).filter(Boolean).join(' / ');
   }
   return String(value);
+}
+
+function sentenceWordsHtml(text) {
+  return tokenizeSentence(text).map((part) => {
+    if (!part.isWord) return esc(part.text);
+    return `<button class="cz-word-token" type="button" data-token="${esc(part.text)}" data-token-index="${part.wordIndex}">${esc(part.text)}</button>`;
+  }).join('');
 }
 
 function exampleHtml(word) {
@@ -147,7 +155,7 @@ export function createCard(options = {}) {
               <div class="cz-slot">
                 ${expanded && sentenceHasMeaning ? `
                   <div class="cz-sentence-answer" data-act="collapse">
-                    <div class="cz-sentence answer ${sentenceSize}">${esc(word.word)}</div>
+                    <div class="cz-sentence answer ${sentenceSize}">${sentenceWordsHtml(word.word)}</div>
                     <button class="cz-speaker cz-speaker-below" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
                   </div>
                   <div class="cz-divider"></div>
@@ -251,10 +259,16 @@ export function createCard(options = {}) {
       render();
     });
     el.querySelector('[data-act="collapse"]')?.addEventListener('click', (e) => {
-      if (e.target.closest('[data-act="edit"]') || e.target.closest('[data-act="speak"]')) return;
+      if (e.target.closest('[data-act="edit"]') || e.target.closest('[data-act="speak"]') || e.target.closest('[data-token]')) return;
       state.expanded = false;
       state.exampleOpen = false;
       render();
+    });
+    el.querySelectorAll('[data-token]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        options.onTokenClick?.(btn.dataset.token, Number(btn.dataset.tokenIndex), state.word);
+      });
     });
     el.querySelector('[data-act="edit"]')?.addEventListener('click', (e) => {
       e.stopPropagation();

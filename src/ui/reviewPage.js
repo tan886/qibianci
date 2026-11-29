@@ -19,8 +19,12 @@ import { createCard } from './card.js';
 import { esc, toast, openSheet, formatRemaining } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
-import { prefetchTts } from '../platform/tts/engine.js';
+import { prefetchTts, speakText } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
+import { openSentenceWordSheet } from './sentenceLookup.js';
+
+const autoSpokenReviewCards = new Set();
+let reviewAutoScope = 0;
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -155,6 +159,7 @@ function runSession({
   onSpellSubmit,
   onSpellGiveUp,
 }) {
+  const autoScope = ++reviewAutoScope;
   const session = {
     queue: [...queue],
     index: 0,
@@ -175,6 +180,9 @@ function runSession({
     onEdit: (word) => handleEdit(word),
     onSpeak: (word) => {
       if (!speak(word.word)) toast('系统 TTS 不可用');
+    },
+    onTokenClick: (token, tokenIndex, word) => {
+      openSentenceWordSheet(token, tokenIndex, word?.word || '');
     },
     onPeek: () => handlePeek(),
     onPeekPrev: () => handlePeekPrev(),
@@ -203,6 +211,15 @@ function runSession({
     if (session.seen.some((w) => w.id === word.id)) return;
     session.seen.push(word);
     if (session.seen.length > 60) session.seen.shift();
+  }
+
+  /** 复习页所有单词入口共用：每张新卡片自动播放一次，句子模式跳过。 */
+  function autoSpeakCard(word) {
+    if (sentence || !settings.autoSpeakWord || !word?.word) return;
+    const key = `${autoScope}|${session.index}|${word.id}`;
+    if (autoSpokenReviewCards.has(key)) return;
+    autoSpokenReviewCards.add(key);
+    speakText(word.word).catch(() => {});
   }
 
   function updateInfo() {
@@ -234,6 +251,7 @@ function runSession({
       return;
     }
     card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    autoSpeakCard(word);
     prefetchTts(session.queue.slice(session.index + 1, session.index + 4).map((w) => w.word)).catch(() => {});
     session.cardShownAt = now();
     updateInfo();

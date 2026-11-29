@@ -25,6 +25,7 @@ import { speak } from '../platform/speech.js';
 import { prefetchTts, speakText } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { syncReminder } from '../platform/notifications.js';
+import { openSentenceWordSheet } from './sentenceLookup.js';
 
 /** 本次 APP 运行期间已自动发音过的卡片，防止重渲染/重新挂载时重复播放。 */
 const autoSpokenCards = new Set();
@@ -134,6 +135,9 @@ export async function renderStudy(app) {
     onEdit: (word) => handleEdit(word),
     onSpeak: (word) => {
       if (!speak(word.word)) toast('系统 TTS 不可用');
+    },
+    onTokenClick: (token, tokenIndex, word) => {
+      openSentenceWordSheet(token, tokenIndex, word?.word || '');
     },
     onKnown: () => handleKnown(),
     onPeek: () => handlePeek(),

@@ -289,7 +289,9 @@ try {
     assert.match(await page.locator('.cz-sentence.answer').textContent(), /The teacher is reading a book\./);
     assert.match(await page.locator('.cz-sentence.prompt').textContent(), /老师正在读一本书/);
     assert.equal(await page.locator('.cz-speaker').count(), 1);
-    await page.click('.cz-sentence-answer');
+    await page.locator('.cz-sentence-answer').evaluate((el) => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
     assert.equal(await page.locator('.cz-sentence.answer').count(), 0);
   });
 

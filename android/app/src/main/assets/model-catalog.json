@@ -1,0 +1,204 @@
+{
+  "catalogVersion": 1,
+  "updatedAt": "2026-11-29",
+  "defaultModelId": "qwen2.5-1.5b-instruct",
+  "note": "所有 files[].size 与 files[].sha256 来自官方/镜像仓库 LFS 元数据（2026-11-29 实测查询），revision 为固定 commit，避免 main 分支漂移。小时候模型使用单文件；7B 官方仓库为两段 split GGUF，llama.cpp 会自动加载同目录下一段。",
+  "models": [
+    {
+      "id": "qwen2.5-0.5b-instruct",
+      "name": "Qwen2.5-0.5B-Instruct",
+      "shortName": "0.5B 极速版",
+      "params": "0.5B",
+      "quantization": "Q4_K_M",
+      "architecture": "qwen2",
+      "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+          "size": 491400032,
+          "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+        }
+      ],
+      "totalSize": 491400032,
+      "contextLength": 32768,
+      "recommended": {
+        "contextSize": 2048,
+        "threads": 4,
+        "maxTokens": 512,
+        "gpuLayers": 0
+      },
+      "minFreeBytes": 1258291200,
+      "supportsGpu": true,
+      "legacyRoot": false,
+      "officialRepoUrl": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "description": "体积最小、加载最快，适合单词释义、简单语法和低内存手机。回答质量有限，不适合长句精讲。",
+      "useCases": [
+        "单词释义",
+        "简单语法问答",
+        "快速回答",
+        "低内存模式"
+      ],
+      "nLayers": 24
+    },
+    {
+      "id": "qwen2.5-1.5b-instruct",
+      "name": "Qwen2.5-1.5B-Instruct",
+      "shortName": "1.5B 日常版",
+      "params": "1.5B",
+      "quantization": "Q4_K_M",
+      "architecture": "qwen2",
+      "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+          "size": 1117320736,
+          "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+        }
+      ],
+      "totalSize": 1117320736,
+      "contextLength": 32768,
+      "recommended": {
+        "contextSize": 2048,
+        "threads": 4,
+        "maxTokens": 512,
+        "gpuLayers": 0
+      },
+      "minFreeBytes": 2415919104,
+      "supportsGpu": true,
+      "legacyRoot": false,
+      "officialRepoUrl": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "description": "默认推荐。日常英语学习、语法解释、句子分析、翻译改写都能覆盖，12GB 手机压力较小。",
+      "useCases": [
+        "日常英语学习",
+        "语法解释",
+        "句子分析",
+        "翻译与改错",
+        "普通 AI 聊天"
+      ],
+      "nLayers": 28
+    },
+    {
+      "id": "qwen2.5-3b-instruct",
+      "name": "Qwen2.5-3B-Instruct",
+      "shortName": "3B 平衡版",
+      "params": "3B",
+      "quantization": "Q4_K_M",
+      "architecture": "qwen2",
+      "repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+      "revision": "7dabda4d13d513e3e842b20f0d435c732f172cbe",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "qwen2.5-3b-instruct-q4_k_m.gguf",
+          "size": 2104932768,
+          "sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
+        }
+      ],
+      "totalSize": 2104932768,
+      "contextLength": 32768,
+      "recommended": {
+        "contextSize": 2048,
+        "threads": 6,
+        "maxTokens": 512,
+        "gpuLayers": 0
+      },
+      "minFreeBytes": 4026531840,
+      "supportsGpu": true,
+      "legacyRoot": false,
+      "officialRepoUrl": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF",
+      "description": "质量与速度的平衡点，适合复杂句分析、阅读理解和多轮对话。加载时间与内存占用高于 1.5B。",
+      "useCases": [
+        "英语学习",
+        "语法深入分析",
+        "复杂句分析",
+        "阅读理解",
+        "多轮对话"
+      ],
+      "nLayers": 36
+    },
+    {
+      "id": "qwen2.5-7b-instruct",
+      "name": "Qwen2.5-7B-Instruct",
+      "shortName": "7B 高质量版",
+      "params": "7B",
+      "quantization": "Q4_K_M",
+      "architecture": "qwen2",
+      "repo": "Qwen/Qwen2.5-7B-Instruct-GGUF",
+      "revision": "bb5d59e06d9551d752d08b292a50eb208b07ab1f",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf",
+          "size": 3993201344,
+          "sha256": "dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db"
+        },
+        {
+          "name": "qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf",
+          "size": 689872288,
+          "sha256": "539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a"
+        }
+      ],
+      "totalSize": 4683073632,
+      "contextLength": 32768,
+      "recommended": {
+        "contextSize": 2048,
+        "threads": 6,
+        "maxTokens": 512,
+        "gpuLayers": 0
+      },
+      "minFreeBytes": 7516192768,
+      "supportsGpu": true,
+      "legacyRoot": false,
+      "officialRepoUrl": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF",
+      "description": "官方 7B 分两段文件下载。复杂语法解释和长句分析质量最高，但加载慢、内存压力大，建议 12GB 及以上机型谨慎使用。",
+      "useCases": [
+        "复杂语法解释",
+        "长句深入分析",
+        "高质量英语学习辅助",
+        "复杂问题解答"
+      ],
+      "nLayers": 28
+    },
+    {
+      "id": "qwen2.5-7b-instruct-legacy",
+      "name": "Qwen2.5-7B-Instruct（R10 兼容包）",
+      "shortName": "7B 兼容包",
+      "params": "7B",
+      "quantization": "Q4_K_M",
+      "architecture": "qwen2",
+      "repo": "bartowski/Qwen2.5-7B-Instruct-GGUF",
+      "revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+          "size": 4683074240,
+          "sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423"
+        }
+      ],
+      "totalSize": 4683074240,
+      "contextLength": 32768,
+      "recommended": {
+        "contextSize": 2048,
+        "threads": 6,
+        "maxTokens": 512,
+        "gpuLayers": 0
+      },
+      "minFreeBytes": 7516192768,
+      "supportsGpu": true,
+      "legacyRoot": true,
+      "officialRepoUrl": "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF",
+      "description": "R10 已下载的单文件 7B 模型，保留此条目是为了让老用户升级后不必重新下载 4.4GB。来源为 bartowski 第三方量化仓库，不是 Qwen 官方仓库，界面会单独标注。",
+      "useCases": [
+        "R10 升级兼容",
+        "复杂语法解释",
+        "长句深入分析"
+      ],
+      "nLayers": 28
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "appId": "com.qibianci.app",
+  "appName": "七遍词",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

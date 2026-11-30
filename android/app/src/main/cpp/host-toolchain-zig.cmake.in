@@ -1,0 +1,16 @@
+# 仅用于交叉编译时构建 llama.cpp 的 vulkan-shaders-gen 主机工具。
+# Android 构建本身仍然使用 NDK clang；这里只是让 Windows 主机在没有
+# Visual Studio / MinGW 的情况下也能编译出 glslc 的调用器。
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+
+set(CMAKE_C_COMPILER "@QIBIANCI_ZIG_EXECUTABLE@")
+set(CMAKE_C_COMPILER_ARG1 "cc")
+set(CMAKE_CXX_COMPILER "@QIBIANCI_ZIG_EXECUTABLE@")
+set(CMAKE_CXX_COMPILER_ARG1 "c++")
+
+set(CMAKE_MAKE_PROGRAM "@QIBIANCI_NINJA_EXECUTABLE@" CACHE FILEPATH "Ninja")
+
+set(CMAKE_C_COMPILER_WORKS 1)
+set(CMAKE_CXX_COMPILER_WORKS 1)
+set(CMAKE_CROSSCOMPILING_EMULATOR "")

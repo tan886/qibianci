@@ -1,0 +1,157 @@
+{
+  "manifestVersion": 1,
+  "repository": {
+    "name": "qibianci-android",
+    "suggestedVisibility": "private",
+    "defaultBranch": "main",
+    "rootIsProjectRoot": true,
+    "gitInitialized": false,
+    "gitExecutableAvailable": false,
+    "gitHistory": null,
+    "note": "原项目无 Git 仓库；本机无 git 命令，未伪造历史。可用 GitHub Desktop 在此目录创建仓库。"
+  },
+  "application": {
+    "displayName": "七遍词",
+    "applicationId": "com.qibianci.app",
+    "versionName": "0.19.2",
+    "versionCode": 22,
+    "abi": "arm64-v8a",
+    "minSdk": 24,
+    "targetSdk": 36,
+    "compileSdk": 36
+  },
+  "toolchain": {
+    "node": "24.22.1",
+    "npm": "11.19.1",
+    "jdk": "21",
+    "gradle": "8.14.3",
+    "androidGradlePlugin": "8.13.0",
+    "buildTools": "36.0.0",
+    "ndk": "29.0.13113456",
+    "cmake": "3.31.6",
+    "capacitor": "8.6.2",
+    "vite": "7.1.5",
+    "vitest": "3.2.4",
+    "llamaCpp": "1.1.0",
+    "ggml": "1.1.1"
+  },
+  "stats": {
+    "fileCount": 1070,
+    "totalSizeNote": "约 45.3 MiB（精确字节见 FILE_INVENTORY.txt）",
+    "largestFile": "third_party/vulkan-headers/include/vulkan/vulkan_structs.hpp",
+    "largestFileBytes": 9004645,
+    "filesOver50MB": 0,
+    "filesOver100MB": 0,
+    "gitLfsRequired": false
+  },
+  "contents": {
+    "source": ["src/", "tests/", "scripts/"],
+    "android": ["android/"],
+    "native": ["android/app/src/main/cpp/", "third_party/llama.cpp/", "third_party/vulkan-headers/"],
+    "docs": ["docs/history/", "docs/handoff/", "MODEL_CATALOG/", "DIAGNOSTICS/", "RELEASES/"],
+    "agentRules": ["AGENTS.md", "GEMINI.md", ".agents/rules/", ".agents/workflows/"],
+    "buildConfig": ["package.json", "package-lock.json", "vite.config.js", "capacitor.config.json", "android/gradle/wrapper/", "android/build.gradle", "android/app/build.gradle"]
+  },
+  "excludedFromGit": [
+    "node_modules/",
+    "dist/",
+    "build/",
+    "android/.gradle/",
+    "android/app/.cxx/",
+    "android/.kotlin/",
+    "local.properties",
+    ".env",
+    ".env.* (允许 .env.example)",
+    "*.keystore",
+    "*.jks",
+    "*.apk",
+    "*.aab",
+    "*.gguf",
+    "*.log"
+  ],
+  "externalArtifacts": {
+    "directory": "qibianci-android-github-artifacts",
+    "signing": {
+      "file": "signing/qibianci-debug.keystore",
+      "certificateSha256": "738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed"
+    },
+    "apks": [
+      {
+        "file": "apk/qibianci-r11.2.2.apk",
+        "versionName": "0.19.2",
+        "versionCode": 22,
+        "bytes": 18349733,
+        "sha256": "d8e58b9ba6c4908c5457b193e4acb95b972ed6385c8383ea55e4ae7809de452b",
+        "current": true
+      },
+      {
+        "file": "apk/qibianci-r11.2.1.apk",
+        "versionName": "0.19.1",
+        "versionCode": 21,
+        "bytes": 18331997,
+        "sha256": "2c9c7e801a321b15e5486baacd143684fb98340f8b0261184da56b25db42b414"
+      },
+      {
+        "file": "apk/qibianci-r11.2.apk",
+        "versionName": "0.19.0",
+        "versionCode": 20,
+        "bytes": 30400688,
+        "sha256": "8472a245de23886f0967b00b524c43e71dd0e47201626c80cacd7101b943cb7c"
+      },
+      {
+        "file": "apk/qibianci-r11.apk",
+        "versionName": "0.18.1",
+        "versionCode": 19,
+        "bytes": 8727521,
+        "sha256": "dc21868b837babb39b7e775de777a81c0766944f663b3875f759391bdb77ea7a"
+      }
+    ]
+  },
+  "models": {
+    "included": false,
+    "catalog": "MODEL_CATALOG/model-catalog.json",
+    "documentation": "MODEL_CATALOG/README.md",
+    "modelIds": [
+      "qwen2.5-0.5b-instruct",
+      "qwen2.5-1.5b-instruct",
+      "qwen2.5-3b-instruct",
+      "qwen2.5-7b-instruct",
+      "qwen2.5-7b-instruct-legacy"
+    ]
+  },
+  "security": {
+    "hardcodedTtsKeys": false,
+    "envCommitted": false,
+    "keystoreCommitted": false,
+    "apkCommitted": false,
+    "notes": [
+      "百度/腾讯 TTS 密钥由用户在 APP 内填写，不入库。",
+      "android/app/build.gradle 中的 debug 口令为 Android SDK 公开默认值，不是私人凭据；keystore 未入库。",
+      "未发现 sk-、AKID、私钥、个人 Token。"
+    ]
+  },
+  "verification": {
+    "sourceMatchesMigrationProject": true,
+    "checkedAt": "2026-12-10",
+    "filesOver50MB": 0,
+    "filesOver100MB": 0,
+    "unitTests": "32 files / 277 tests passed (迁移前在 PROJECT 实测)",
+    "frontendBuild": "vite build succeeded (迁移前在 PROJECT 实测)",
+    "androidBuild": "未在本次重新执行",
+    "realDevice": "未验证"
+  },
+  "keyFileSha256": {
+    "package.json": "6f6c881bb72e3a1f530f7f857b56897170c57a6a936d6e689d801eb27e0cee5c",
+    "package-lock.json": "938449644e0db74edeaf22a533c9bded6a81bd8b9168685fd7830eedb3c287d4",
+    "AGENTS.md": "321ac783a6de048e158deb3b29b876ae1aa1208f4bd31090802ee4268a6712ba",
+    "GEMINI.md": "76a1ba47076673d67ba80c889adcf5bbfc34651668862ce858dcb8f04d6b38d6",
+    "src/main.js": "f958c9db2ecaa9759d694e449041c0b90e20af47026a479b4061bf036318d629",
+    "src/data/db.js": "e0cebd21f1e8f117ea20e3c1a114ff0af46a481fdd141fe55acfed7b4a60c764",
+    "android/app/build.gradle": "15ef20a32d291d1eb8f31d80a2a1f81c3a2fd877fb6620da6237be268c2a51a3",
+    "android/app/src/main/cpp/qibianci_llm.cpp": "01fa44fced9f418f5a727f2a0ed2bbe0b7932d0f5c519f29f4c109bfe73a6d18",
+    "android/app/src/main/cpp/CMakeLists.txt": "f11f248a259a44e3b55c6781a5fbbd165c57eb2d4cbc3e7d33c662773484295f",
+    "third_party/llama.cpp/CMakeLists.txt": "1e6e5befa3d91f0109b323c4d744539d1e1502867d6a112af79736c4f82817dc",
+    "third_party/vulkan-headers/include/vulkan/vulkan.h": "ace769f4cd4c69a846c1778be95bfcd326038c8adc7630584ba33bcadd2f70a5",
+    "android/app/src/main/assets/model-catalog.json": "81df54519842a2420b7abc35c61c9808fd8096a29d9bdaf339ef8fcc72f30d84"
+  }
+}

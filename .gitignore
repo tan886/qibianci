@@ -1,0 +1,55 @@
+# 依赖与构建缓存
+node_modules/
+dist/
+coverage/
+.cache/
+
+# Android / Gradle 构建产物
+.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/.kotlin/
+build/
+*.hprof
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 本机配置（不得提交）
+local.properties
+.env
+.env.*
+!.env.example
+signing.properties
+keystore.properties
+
+# 签名与密钥材料
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# 大型模型实体（仅忽略仓库根 models 目录，避免误伤 llama.cpp 源码中的 src/models）
+/models/
+*.gguf
+*.safetensors
+*.onnx
+*.tflite
+
+# 二进制安装包（通过 GitHub Release 或独立目录交付）
+*.apk
+*.aab
+
+# 日志与临时文件
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# 本地交付/迁移产物
+qibianci-migration-split/
+qibianci-antigravity-migration*.zip

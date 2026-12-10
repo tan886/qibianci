@@ -1,0 +1,15 @@
+# APK 发布记录（APK 不在 Git 仓库中）
+
+为避免把 18–30 MB 的二进制塞进普通 Git 历史，本仓库**不提交 APK**。APK 保存在仓库外的 `qibianci-android-github-artifacts/apk/`，或通过 GitHub Release 上传。
+
+| 文件 | versionName | versionCode | 大小（字节） | SHA-256 |
+|---|---|---:|---:|---|
+| `qibianci-r11.2.2.apk` | 0.19.2 | 22 | 18,349,733 | `d8e58b9ba6c4908c5457b193e4acb95b972ed6385c8383ea55e4ae7809de452b` |
+| `qibianci-r11.2.1.apk` | 0.19.1 | 21 | 18,331,997 | `2c9c7e801a321b15e5486baacd143684fb98340f8b0261184da56b25db42b414` |
+| `qibianci-r11.2.apk` | 0.19.0 | 20 | 30,400,688 | `8472a245de23886f0967b00b524c43e71dd0e47201626c80cacd7101b943cb7c` |
+| `qibianci-r11.apk` | 0.18.1 | 19 | 8,727,521 | `dc21868b837babb39b7e775de777a81c0766944f663b3875f759391bdb77ea7a` |
+
+- 四个 APK 使用同一证书：`CN=Android Debug`，SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
+- 当前发布版为 `qibianci-r11.2.2.apk`（0.19.2 / versionCode 22）。
+- 校验：`sha256sum -c SHA256SUMS.txt` 或 PowerShell `Get-FileHash`。
+- 上传 Release 时建议把 `SHA256SUMS.txt` 一并附上。

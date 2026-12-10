@@ -1,0 +1,35 @@
+# 统一换行处理；源码保留原始内容
+* text=auto
+
+# 可执行脚本必须 LF，避免 Linux/macOS 构建失败
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+
+# 文本类型（便于 GitHub 语言统计与 diff）
+*.js text
+*.java text
+*.cpp text
+*.cc text
+*.c text
+*.h text
+*.hpp text
+*.json text
+*.md text
+*.gradle text
+*.properties text
+*.xml text
+*.html text
+*.css text
+
+# 二进制
+*.jar binary
+*.so binary
+*.apk binary
+*.aab binary
+*.gguf binary
+*.keystore binary
+*.jks binary
+*.png binary
+*.jpg binary
+*.webp binary

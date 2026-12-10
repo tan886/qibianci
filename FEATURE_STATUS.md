@@ -1,0 +1,46 @@
+# 七遍词功能实现状态审计表（基于 0.19.2 / R11.2.2）
+
+> 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。本轮无 USB 真机或 Android 模拟器连接，所有真机栏均如实标注为 **未验证**。
+
+## 一、功能模块总表
+
+| 模块 | 子功能 | 源码实现状态 | 自动化测试状态 | 真机验证状态 | 关键源码依据 |
+|---|---|---|---|---|---|
+| **核心学习与复习** | 七遍记忆排期（stage 0–7、滚动/固定排期、0.6 模糊系数、零值修复） | 已实现 | 已通过（`scheduler.test.js` 28、`review.test.js` 9） | **未验证** | `src/core/constants.js`、`scheduler.js`、`review.js` |
+| | 顺序轨与分份内确定性乱序轨 | 已实现 | 已通过（`shuffle.test.js` 9、`split.test.js` 9、`db.test.js` 27） | **未验证** | `src/core/shuffle.js`、`split.js`、`src/data/db.js` |
+| | 单词学习会话（5 分钟组计时、30 分钟提醒、草稿断点恢复） | 已实现 | 部分覆盖（无 UI 会话真机/E2E 覆盖） | **未验证** | `src/ui/study.js`、`src/ui/card.js` |
+| | 复习会话（到期复习、提前复习、自主复习、拼写模式、极速自测） | 已实现 | 已通过纯逻辑（`spelling.test.js` 8、`selftest.test.js` 5） | **未验证** | `src/ui/reviewPage.js`、`reviewList.js`、`selfTest.js` |
+| | 错词/难词攻坚、快速刷词、硬造词、词表编辑 | 已实现 | 已通过纯逻辑（`word-editing.test.js` 6） | **未验证** | `src/ui/quickbrush.js`、`hardCreated.js`、`wordlist.js` |
+| | 打卡、连续天数、每日计数与趋势统计（词/句独立，兼容历史未知键） | 已实现 | 已通过（`checkin.test.js` 6、`activity.test.js` 3、`stats.test.js` 4、`trend.test.js` 4、`counters.test.js` 2） | **未验证** | `src/data/activity.js`、`counters.js`、`src/core/stats.js`、`trend.js` |
+| **词库与词典** | 多格式词库/句库导入与去重 | 已实现 | 已通过（`importer.test.js` 31） | **未验证** | `src/core/importer.js`、`sentenceParser.js`、`src/ui/importPage.js` |
+| | 离线词典导入、查询与词条自动补全（音标/释义/词性） | 已实现 | 已通过（`dict.test.js` 11） | **未验证** | `src/data/dict.js`、`src/core/dictParser.js`、`src/ui/dictSettings.js` |
+| **句子与本地 NLP** | `wink-nlp` 分词、词性、词形还原、浅层句法解析与点击查词弹窗 | 已实现 | 已通过（`nlp.test.js` 14、`sentence-analysis.test.js` 12、`sentence.test.js` 7） | **未验证** | `src/nlp/*`、`src/core/sentenceAnalysis.js`、`src/ui/sentenceLookup.js` |
+| **数据安全与备份** | IndexedDB `qibianci` v3 兼容升级与防抖/切后台强制落盘 | 已实现 | 已通过（`db-migration.test.js` 1、`db.test.js` 27） | **未验证** | `src/data/db.js` |
+| | JSON 与 ZIP（含 TTS 音频）导出备份与恢复、密钥保护 | 已实现 | 已通过（`backup.test.js` 3） | **未验证** | `src/platform/backup.js`、`src/ui/settings.js` |
+| **通知与触感** | 每日 20:00 本地复习提醒（`@capacitor/local-notifications`） | 已实现 | 未覆盖（原生插件依赖环境） | **未验证** | `src/platform/notifications.js` |
+| | 评价三档触感反馈与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **未验证** | `src/platform/haptics.js` |
+| **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |
+| | 腾讯云语音（TC3-HMAC-SHA256 签名 + 140 字符分段） | 已实现 | 已通过签名与分段测试（`tts-provider.test.js`） | **未验证** | `src/platform/tts/tencent.js` |
+| | Android 系统 TTS（音色枚举、语速持久化修复） | 已实现（缺播完回调） | 已通过 JS 语速映射测试（`r11-tts-speed.test.js` 4） | **未验证** | `src/platform/tts/system.js`、`SystemTtsPlugin.java` |
+| | TTS 批量预下载（并发 2、重试 3 次、配额熔断） | 已实现 | 部分覆盖（无真实网络/Android 实测） | **未验证** | `src/platform/tts/engine.js`、`src/platform/ttsBulk.js` |
+| **本地 AI 模型管理** | 5 款 Qwen2.5 GGUF 模型目录与按模型独立参数配置 | 已实现 | 已通过（`r11-model-catalog.test.js` 8、`r11-2-backend.test.js` 13） | **未验证** | `MODEL_CATALOG/model-catalog.json`、`src/core/modelCatalog.js`、`src/data/modelSettings.js` |
+| | 队列下载、Range 断点续传、暂停/取消、多文件原子提交 | 已实现 | 未覆盖（Java `ModelDownloadManager` 无单测） | **未验证** | `ModelDownloadManager.java`、`ModelManagerPlugin.java` |
+| | 本地 GGUF 导入与加载前全量 SHA-256 校验（可取消） | 已实现 | 未覆盖（Java `ModelVerifier` 无单测） | **未验证** | `ModelVerifier.java`、`ModelManagerPlugin.java` |
+| | 跨插件串行操作状态机（支持热切换防旧任务覆写） | 已实现（`READY` 阻塞其他模型管理操作） | 已通过 JUnit（`ModelOperationCoordinatorTest` 10） | **未验证** | `ModelOperationCoordinator.java`、`ModelOperationState.java` |
+| **本地 AI 推理与助手** | AI 悬浮球（位置几何保护）、聊天面板、4 模式 Prompt 与历史管理 | 已实现 | 已通过（`r11-ai-prompt.test.js` 8、`r11-fab-geometry.test.js` 6、`r11-2-1-chat.test.js` 8、`r10.test.js` 3） | **未验证** | `src/ui/aiAssistant.js`、`aiFab.js`、`aiHistoryPage.js`、`src/core/aiPrompt.js` |
+| | CPU / GPU(Vulkan) / 自动 / CPU+GPU 混合 四模式决策与执行 | 已实现 | 已通过 JS 策略与 C++ 源码级静态/单元测试 | **未验证** | `backendPolicy.js`、`LocalLlmPlugin.java`、`qibianci_llm.cpp` |
+| | C++ 显式 CPU 设备隔离、按 `n_batch` 分块 prefill、显存预检、warmup 与 CPU 回退 | 已实现 | 未真机运行（依赖 Android NDK + 真机 Vulkan 驱动） | **未验证** | `android/app/src/main/cpp/qibianci_llm.cpp` |
+| **诊断与排障** | 三端环形日志（JS 1500 / Java 300 / C++ 500）、19 细分原生错误码、导出系统分享 | 已实现（存在时间戳错位与 1024B 截断隐患） | 已通过（`r11-2-2-diagnostics.test.js` 9、`ModelErrorCodesTest` 3） | **未验证** | `src/data/diagnosticLog.js`、`src/ui/diagnosticsPage.js`、`ModelErrorCodes.java` |
+
+---
+
+## 二、未实现或有意不做的功能清单
+
+1. **Adreno OpenCL 推理后端**：未集成（`llama.cpp` 1.1.0 无可用 Adreno OpenCL 方案，仅交付 CPU 与 Vulkan）。
+2. **`VkPhysicalDeviceDriverProperties` 驱动名/版本号解析**：未实现，界面如实不显示虚构驱动版本（参见 `docs/handoff/CURRENT_ISSUES.md:41`）。
+3. **云端账号体系与多端自动同步**：本项目定位为单机离线 APP，数据同步依赖手动 JSON/ZIP 备份恢复。
+4. **32 位 ABI（`armeabi-v7a`）支持**：仅构建 `arm64-v8a`（`android/app/build.gradle:44`）。
+5. **TTS 缓存自动容量淘汰（LRU/上限清理）**：`src/data/ttsCache.js` 仅支持人工在设置页清理，无自动上限管理。
+6. **Android 系统 TTS 播完回调等待**：`SystemTtsPlugin.java:224-235` 未绑定 `UtteranceProgressListener`，入队即返回。
+7. **正式 Release Keystore 签名与混淆压缩配置**：`android/app/build.gradle:67-70` 中 `release` 构建类型目前未配置独立正式签名及 R8 混淆压缩。
+8. **真机自动化 UI 回归**：`scripts/smoke*.mjs` 为浏览器端 Playwright 冒烟脚本，无 Android 真机 Espresso/UIAutomator 实测覆盖。

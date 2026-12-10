@@ -1,27 +1,27 @@
 # 七遍词后续开发任务清单（TODO）
 
-> 本清单按优先级排期，当前接管审计阶段尚未修改任何业务代码，等待用户确认后按 P0 → P1 → P2 → P3 依次推进。
+> 本清单按优先级排期：已推进 P0-2、P0-4 与 P1-1～P1-4（待提交 GitHub），P0-3 真机实测待连接设备后完成。
 
 ## P0：安全加固与真机基线验收（最高优先级，阻塞后续功能迭代）
 
-- [ ] **P0-1 将 GitHub 仓库设为 Private**：在 `https://github.com/tan886/qibianci/settings` 将可见性由 Public 改为 Private。
-- [ ] **P0-2 提交并推送接管审计文档**：经用户确认后，将本次新建的 9 份审计文档提交推送至 `origin/main`。
-- [ ] **P0-3 真机实测 R11.2.2（`0.19.2 / vc22`）**：
-  - 将 `qibianci-android-github-artifacts/apk/qibianci-r11.2.2.apk` 覆盖安装到 OnePlus Ace 5（Android 15），验证 IndexedDB 学习记录完整保留。
+- [x] **P0-1 将 GitHub 仓库设为 Private**：用户已在 GitHub 将 `tan886/qibianci` 设为 Private（公开 API 返回 HTTP 404 已核实）。
+- [x] **P0-2 提交并推送接管审计文档**：已将 9 份接管文档提交并推送至 `origin/main`（`f972d22`）。
+- [ ] **P0-3 真机实测（目标测试包：`qibianci-r11.2.3.apk` / `0.19.3 / vc23`）**：
+  - 将 `qibianci-android-github-artifacts/apk/qibianci-r11.2.3.apk` 覆盖安装到 OnePlus Ace 5（Android 15），验证 IndexedDB 学习记录完整保留。
   - 在「设置 → AI 英语助手 → 诊断与错误日志」及聊天面板分别测试 **CPU / GPU(Vulkan) / 自动 / CPU+GPU 混合** 四种模式。
   - 导出真实诊断日志文本，核实 Adreno 750 上 Vulkan 是否可用或记录具体 `vk::SystemError` 错误文本，回填 `FEATURE_STATUS.md` 与 `KNOWN_ISSUES.md`。
-- [ ] **P0-4 本机零改动复现构建校验**：按 `BUILD_GUIDE.md` 补齐本地忽略的 `android/local.properties` 与 `android/app/qibianci-debug.keystore`，运行 `npm.cmd run sync:android` 与 `gradlew.bat assembleDebug`，确认本机可稳定产出与 R11.2.2 同签名可运行的 APK。
+- [x] **P0-4 本机零改动复现构建校验**：已补齐本地忽略的 `android/local.properties` 与调试签名并完成 `npm.cmd run build`、`npx.cmd cap sync android` 与 `gradlew.bat assembleDebug`（`18,349,565` B，证书指纹 `738c7b68...` 一致）。
 
 ---
 
 ## P1：原生诊断与模型管理稳定性修复（源码审计新发现）
 
-- [ ] **P1-1 修复 `qibianci_llm.cpp:350-367` JSON 缓冲截断**：将 `backend_info_json()` 改用 `std::string` 动态拼接，消除多设备或长 `gpuFallbackReason` 导致 `char head[1024]` 截断成非法 JSON 的隐患。
-- [ ] **P1-2 修复 Native 日志时间戳错位**：将 `qibianci_llm.cpp:59-61` 的 `steady_clock` 改为 `system_clock`，使 C++ 日志与 JS/Java 日志在 `diagnosticLog.js` 中能按真实时间对齐排序。
-- [ ] **P1-3 修复诊断页快速测试与导出问题**：
-  - `src/ui/diagnosticsPage.js:221` 改用 ChatML 格式包装诊断 Prompt；
-  - `src/ui/diagnosticsPage.js:198-205` 改用 `Share.share({ files: [res.uri] })` 并在 `finally` 中删除缓存临时文件（对齐 `backup.js`）。
-- [ ] **P1-4 优化 `ModelOperationCoordinator` 并发边界**：在 `READY`（已加载但未生成）状态下，允许针对**非当前已加载模型**执行下载、导入、校验或删除，解决加载一个模型后无法在模型中心管理其他模型的问题，并补充 JUnit 回归用例。
+- [x] **P1-1 修复 `qibianci_llm.cpp` JSON 缓冲截断**：`backend_info_json()` 与 `nativeLastErrorDetail` 已改用 `std::string` 动态拼接（已完成单测与 APK 编译，待真机验证）。
+- [x] **P1-2 修复 Native 日志时间戳错位**：`qibianci_llm.cpp` 改用 `system_clock::now()`，并在 `diagnosticsPage.js` 新增 `normalizeNativeTimestamp()` 兼容（已完成单测与 APK 编译，待真机验证）。
+- [x] **P1-3 修复诊断页快速测试与导出问题**：
+  - `src/ui/diagnosticsPage.js` 已改用 `buildDiagnosticTestPrompt()` 包裹 ChatML 模板；
+  - `exportLogs()` 已改用 `Share.share({ files: [res.uri] })` 并在 `finally` 删除 Cache 临时文件（已完成单测与 APK 编译，待真机验证）。
+- [x] **P1-4 优化 `ModelOperationCoordinator` 并发边界**：`ModelOperationState` 新增 `keepsLoadedModel()`，`ModelOperationCoordinator` 在 `READY` 状态下允许对非已加载模型下载/导入/校验/删除并恢复 `READY`（已完成 JUnit 17/17 与 APK 编译，待真机验证）。
 
 ---
 

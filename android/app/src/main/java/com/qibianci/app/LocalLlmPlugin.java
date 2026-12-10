@@ -280,9 +280,7 @@ public class LocalLlmPlugin extends Plugin {
         out.put("state", snap.state.name());
         out.put("stateLabel", snap.state.labelZh());
         out.put("operationId", snap.operationId);
-        out.put("loaded", snap.state == ModelOperationState.READY
-                || snap.state == ModelOperationState.GENERATING
-                || snap.state == ModelOperationState.STOPPING);
+        out.put("loaded", !snap.loadedModelId.isEmpty() && snap.state.keepsLoadedModel());
         out.put("generating", snap.state == ModelOperationState.GENERATING
                 || snap.state == ModelOperationState.STOPPING);
         out.put("loading", snap.state == ModelOperationState.VERIFYING

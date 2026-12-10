@@ -1,4 +1,5 @@
 import { getLlmStatus, getLlmDiagnostics, generateWithLocalModel, createRequestId } from '../platform/llm/localLlm.js';
+import { buildPrompt } from '../core/aiPrompt.js';
 import {
   listLogs,
   logStats,
@@ -9,7 +10,25 @@ import {
 } from '../data/diagnosticLog.js';
 import { esc, toast, confirmDialog } from './dom.js';
 
-const APP_VERSION = '0.19.2';
+const APP_VERSION = '0.19.3';
+const MIN_VALID_EPOCH_MS = 946684800000; // 2000-01-01T00:00:00Z
+
+/** 兼容旧版 native 单调时钟毫秒数：早于 2000 年的值回退为当前 Unix 毫秒时间戳。 */
+export function normalizeNativeTimestamp(ms, fallbackNow = Date.now()) {
+  const n = Number(ms);
+  return Number.isFinite(n) && n >= MIN_VALID_EPOCH_MS ? n : fallbackNow;
+}
+
+/** 构造带 Qwen2.5 ChatML 指令模板的诊断测试提示词。 */
+export function buildDiagnosticTestPrompt(contextSize = 2048) {
+  return buildPrompt({
+    mode: 'concise',
+    scenario: 'general',
+    userText: '请用一句中文解释 apple 的意思。',
+    contextSize: Number(contextSize) || 2048,
+    maxTokens: 32,
+  }).prompt;
+}
 
 function levelFromNative(code) {
   if (code >= 6) return 'FATAL';
@@ -32,7 +51,7 @@ function ingestNativeLogs(diag) {
   };
   for (const line of parse(diag?.nativeLogs)) {
     logEvent({
-      timestamp: line.ms || Date.now(),
+      timestamp: normalizeNativeTimestamp(line.ms),
       level: levelFromNative(Number(line.level) || 3),
       tag: `Native/${line.tag || 'llama'}`,
       stage: 'NATIVE_LOG',
@@ -42,7 +61,7 @@ function ingestNativeLogs(diag) {
   }
   for (const line of parse(diag?.javaLogs)) {
     logEvent({
-      timestamp: line.ms || Date.now(),
+      timestamp: normalizeNativeTimestamp(line.ms),
       level: line.level || 'INFO',
       tag: `Java/${line.tag || 'LocalLlm'}`,
       stage: 'JAVA_LOG',
@@ -201,8 +220,21 @@ export async function renderDiagnostics(app) {
         directory: Directory.Cache,
         encoding: Encoding.UTF8,
       });
-      await Share.share({ title: '七遍词诊断日志', url: res.uri, dialogTitle: '导出诊断日志' });
-      logEvent({ level: 'INFO', tag: 'Diagnostics', stage: 'LOG_EXPORTED', message: filename });
+      try {
+        await Share.share({
+          title: '七遍词诊断日志',
+          text: '七遍词诊断日志',
+          files: [res.uri],
+          dialogTitle: '导出诊断日志',
+        });
+        logEvent({ level: 'INFO', tag: 'Diagnostics', stage: 'LOG_EXPORTED', message: filename });
+      } finally {
+        try {
+          await Filesystem.deleteFile({ path: filename, directory: Directory.Cache });
+        } catch (cleanupErr) {
+          // 临时文件清理失败不影响日志导出结果
+        }
+      }
     } catch (err) {
       toast(err?.message || '导出失败，可先复制日志');
     }
@@ -219,7 +251,7 @@ export async function renderDiagnostics(app) {
     toast('开始诊断推理（固定 32 token）…');
     try {
       const res = await generateWithLocalModel({
-        prompt: '请用一句中文解释 apple 的意思。',
+        prompt: buildDiagnosticTestPrompt(status?.contextSize),
         modelId: status?.modelId || '',
         maxTokens: 32,
         temperature: 0.2,

@@ -8,14 +8,14 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.2`（对应内部迭代代号 **R11.2.2**） |
-| `versionCode` | `22` |
+| `versionName` | `0.19.3`（对应 R11.2.2 接管基线上的 P1 修复测试版 **R11.2.3**） |
+| `versionCode` | `23` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |
 | 本地数据库 | IndexedDB `qibianci`（版本 **3**，stores：`banks`、`tracks`、`kv`、`tts`、`dict`） |
 | 调试签名证书 SHA-256 | `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`（`CN=Android Debug, O=Android, C=US`） |
-| GitHub 远程仓库 | `https://github.com/tan886/qibianci.git`（分支 `main`，当前线上状态为 Public，建议改为 Private） |
+| GitHub 远程仓库 | `https://github.com/tan886/qibianci.git`（分支 `main`，**Private** 已确认） |
 
 > 版本号三处同步位置：`package.json`（`version`）、`android/app/build.gradle`（`versionCode` / `versionName`）、`src/ui/diagnosticsPage.js`（`APP_VERSION`）。
 

@@ -126,12 +126,20 @@ public final class ModelOperationCoordinator {
         }
     }
 
+    private boolean canStartFileOpLocked() {
+        return state == ModelOperationState.IDLE || state == ModelOperationState.READY;
+    }
+
+    private ModelOperationState restStateLocked() {
+        return loadedModelId.isEmpty() ? ModelOperationState.IDLE : ModelOperationState.READY;
+    }
+
     public Grant beginVerify(String modelId) {
         synchronized (lock) {
-            if (state != ModelOperationState.IDLE) {
-                return reject(ModelOperationState.IDLE, ModelErrorCodes.BUSY, "当前已有模型操作，请稍候");
+            if (!canStartFileOpLocked()) {
+                return reject(state, ModelErrorCodes.BUSY, "当前已有模型操作，请稍候");
             }
-            return grant("VERIFY", modelId, ModelOperationState.VERIFYING);
+            return grant("VERIFY", modelId, ModelOperationState.VERIFYING_DOWNLOAD);
         }
     }
 
@@ -169,6 +177,11 @@ public final class ModelOperationCoordinator {
 
     public Grant beginUnload() {
         synchronized (lock) {
+            if (state == ModelOperationState.DOWNLOADING || state == ModelOperationState.PAUSED
+                    || state == ModelOperationState.VERIFYING_DOWNLOAD
+                    || state == ModelOperationState.IMPORTING || state == ModelOperationState.DELETING) {
+                return reject(state, ModelErrorCodes.BUSY, "有下载/导入/删除任务进行中，请稍候再卸载");
+            }
             if (state == ModelOperationState.READY || state == ModelOperationState.FAILED
                     || state == ModelOperationState.GENERATING || state == ModelOperationState.STOPPING
                     || !loadedModelId.isEmpty()) {
@@ -188,11 +201,11 @@ public final class ModelOperationCoordinator {
 
     public Grant beginDelete(String modelId) {
         synchronized (lock) {
-            if (state != ModelOperationState.IDLE) {
-                return reject(state, ModelErrorCodes.MODEL_IN_USE, "模型正在使用或下载，不能删除");
-            }
-            if (modelId != null && modelId.equals(loadedModelId)) {
+            if (modelId != null && !modelId.isEmpty() && modelId.equals(loadedModelId)) {
                 return reject(state, ModelErrorCodes.MODEL_IN_USE, "模型已加载，请先卸载再删除");
+            }
+            if (!canStartFileOpLocked()) {
+                return reject(state, ModelErrorCodes.MODEL_IN_USE, "模型正在使用或下载，不能删除");
             }
             return grant("DELETE", modelId, ModelOperationState.DELETING);
         }
@@ -200,7 +213,10 @@ public final class ModelOperationCoordinator {
 
     public Grant beginDownload(String modelId) {
         synchronized (lock) {
-            if (state != ModelOperationState.IDLE) {
+            if (modelId != null && !modelId.isEmpty() && modelId.equals(loadedModelId)) {
+                return reject(state, ModelErrorCodes.MODEL_IN_USE, "模型已加载，请先卸载再重新下载");
+            }
+            if (!canStartFileOpLocked()) {
                 return reject(state, ModelErrorCodes.BUSY, "有其他模型操作进行中，暂不能下载");
             }
             return grant("DOWNLOAD", modelId, ModelOperationState.DOWNLOADING);
@@ -209,7 +225,10 @@ public final class ModelOperationCoordinator {
 
     public Grant beginImport(String modelId) {
         synchronized (lock) {
-            if (state != ModelOperationState.IDLE) {
+            if (modelId != null && !modelId.isEmpty() && modelId.equals(loadedModelId)) {
+                return reject(state, ModelErrorCodes.MODEL_IN_USE, "模型已加载，请先卸载再重新导入");
+            }
+            if (!canStartFileOpLocked()) {
                 return reject(state, ModelErrorCodes.BUSY, "有其他模型操作进行中，暂不能导入");
             }
             return grant("IMPORT", modelId, ModelOperationState.IMPORTING);
@@ -263,7 +282,7 @@ public final class ModelOperationCoordinator {
     public boolean completeSimple(long operationId, String reason) {
         synchronized (lock) {
             if (!isCurrentLocked(operationId)) return false;
-            state = ModelOperationState.IDLE;
+            state = restStateLocked();
             clearActiveLocked(reason == null ? "done" : reason);
             return true;
         }
@@ -310,7 +329,7 @@ public final class ModelOperationCoordinator {
     public boolean failOperation(long operationId, String code, String message) {
         synchronized (lock) {
             if (!isCurrentLocked(operationId)) return false;
-            state = ModelOperationState.IDLE;
+            state = restStateLocked();
             lastErrorCode = code == null ? ModelErrorCodes.INTERNAL : code;
             lastErrorMessage = message == null ? "" : message;
             clearActiveLocked("failed");

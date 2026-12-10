@@ -37,6 +37,13 @@ public enum ModelOperationState {
                 || this == LOADING || this == INITIALIZING_BACKEND || this == CREATING_CONTEXT;
     }
 
+    /** 已加载模型在当前状态下是否仍驻留有效（未被卸载或热切换替换）。 */
+    public boolean keepsLoadedModel() {
+        return this == READY || this == GENERATING || this == STOPPING
+                || this == DOWNLOADING || this == PAUSED || this == VERIFYING_DOWNLOAD
+                || this == IMPORTING || this == DELETING;
+    }
+
     public boolean isTransitional() {
         return this == VERIFYING || this == LOADING || this == INITIALIZING_BACKEND
                 || this == CREATING_CONTEXT || this == CANCELLING_LOAD

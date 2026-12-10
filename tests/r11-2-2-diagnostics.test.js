@@ -11,6 +11,10 @@ import {
   buildDiagnosticText,
   formatLogLine,
 } from '../src/data/diagnosticLog.js';
+import {
+  normalizeNativeTimestamp,
+  buildDiagnosticTestPrompt,
+} from '../src/ui/diagnosticsPage.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -134,5 +138,25 @@ describe('R11.2.2 错误传播与 UI 回归', () => {
     expect(cpp).toContain('device list: CPU only');
     expect(cpp).toContain('chunk_limit');
     expect(cpp).toContain('g_n_batch');
+    expect(cpp).toContain('system_clock::now()');
+    expect(cpp).not.toContain('char head[1024]');
+  });
+
+  it('Native 时间戳归一化、ChatML 诊断测试模板与安全分享清理', () => {
+    const validTs = 1765350000000;
+    const fallback = 1765350001234;
+    expect(normalizeNativeTimestamp(validTs, fallback)).toBe(validTs);
+    expect(normalizeNativeTimestamp(123456, fallback)).toBe(fallback);
+    expect(normalizeNativeTimestamp(0, fallback)).toBe(fallback);
+
+    const prompt = buildDiagnosticTestPrompt(2048);
+    expect(prompt).toContain('<|im_start|>system');
+    expect(prompt).toContain('<|im_start|>user');
+    expect(prompt).toContain('apple');
+    expect(prompt).toContain('<|im_start|>assistant');
+
+    const diagSrc = readFileSync(resolve(ROOT, 'src/ui/diagnosticsPage.js'), 'utf8');
+    expect(diagSrc).toContain('files: [res.uri]');
+    expect(diagSrc).toContain('Filesystem.deleteFile');
   });
 });

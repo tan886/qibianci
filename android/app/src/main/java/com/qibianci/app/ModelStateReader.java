@@ -43,10 +43,7 @@ public final class ModelStateReader {
         }
         boolean authenticity = installed && fresh && "official_download".equals(source);
 
-        boolean loaded = spec.id.equals(snap.loadedModelId)
-                && (snap.state == ModelOperationState.READY
-                || snap.state == ModelOperationState.GENERATING
-                || snap.state == ModelOperationState.STOPPING);
+        boolean loaded = spec.id.equals(snap.loadedModelId) && snap.state.keepsLoadedModel();
         boolean active = spec.id.equals(snap.activeModelId) && snap.state != ModelOperationState.IDLE;
         boolean inUse = loaded || (active && snap.state.holdsNativeModel());
 

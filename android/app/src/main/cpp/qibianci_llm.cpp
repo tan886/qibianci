@@ -11,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -27,7 +28,7 @@
 // ---------------- 诊断日志环形缓冲（供 APP 内日志中心导出） ----------------
 struct NativeLogLine {
     long seq;
-    long ms;
+    int64_t ms;
     int level;  // 2=DEBUG 3=INFO 4=WARN 5=ERROR 6=FATAL
     std::string tag;
     std::string msg;
@@ -57,7 +58,7 @@ static void native_log(int level, const char * fmt, ...) {
     line.ms = 0;
     {
         using namespace std::chrono;
-        line.ms = (long) duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+        line.ms = (int64_t) duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
     }
     line.level = level;
     line.tag = TAG;
@@ -313,14 +314,19 @@ static std::string backend_info_json() {
             }
         }
         if (i > 0) devices += ",";
-        char buf[256];
-        snprintf(buf, sizeof(buf),
-                 "{\"name\":\"%s\",\"description\":\"%s\",\"type\":\"%s\",\"backend\":\"%s\","
-                 "\"memoryFree\":%llu,\"memoryTotal\":%llu}",
-                 json_escape(name).c_str(), json_escape(desc).c_str(),
-                 device_type_name(props.type), json_escape(backend).c_str(),
-                 (unsigned long long) props.memory_free, (unsigned long long) props.memory_total);
-        devices += buf;
+        devices += "{\"name\":\"";
+        devices += json_escape(name);
+        devices += "\",\"description\":\"";
+        devices += json_escape(desc);
+        devices += "\",\"type\":\"";
+        devices += device_type_name(props.type);
+        devices += "\",\"backend\":\"";
+        devices += json_escape(backend);
+        devices += "\",\"memoryFree\":";
+        devices += std::to_string((unsigned long long) props.memory_free);
+        devices += ",\"memoryTotal\":";
+        devices += std::to_string((unsigned long long) props.memory_total);
+        devices += "}";
     }
     devices += "]";
     if (!first_gpu_name.empty()) {
@@ -347,24 +353,44 @@ static std::string backend_info_json() {
     }
 #endif
 
-    char head[1024];
-    snprintf(head, sizeof(head),
-             "{\"vulkanCompiled\":%s,\"vulkanApiVersion\":\"%u.%u.%u\","
-             "\"gpuOffloadSupported\":%s,\"gpuDeviceFound\":%s,"
-             "\"gpuDevice\":\"%s\",\"gpuDeviceDescription\":\"%s\","
-             "\"loadedGpuLayers\":%d,\"requestedGpuLayers\":%d,\"modelLayers\":%d,"
-             "\"gpuFallback\":%s,\"gpuFallbackReason\":\"%s\",\"gpuDecodeFailed\":%s,"
-             "\"loadMs\":%ld,\"devices\":%s}",
-             vulkan_compiled ? "true" : "false",
-             VK_VERSION_MAJOR(vulkan_api), VK_VERSION_MINOR(vulkan_api), VK_VERSION_PATCH(vulkan_api),
-             gpu_offload ? "true" : "false",
-             gpu_device_found ? "true" : "false",
-             json_escape(first_gpu_name).c_str(), json_escape(first_gpu_desc).c_str(),
-             g_effective_gpu_layers, g_requested_gpu_layers, g_model_layers,
-             g_gpu_fallback ? "true" : "false", json_escape(g_gpu_fallback_reason).c_str(),
-             g_gpu_decode_failed ? "true" : "false",
-             g_load_ms, devices.c_str());
-    return std::string(head);
+    unsigned int ver_major = 0;
+    unsigned int ver_minor = 0;
+    unsigned int ver_patch = 0;
+#ifdef QIBIANCI_VULKAN_ENABLED
+    ver_major = VK_VERSION_MAJOR(vulkan_api);
+    ver_minor = VK_VERSION_MINOR(vulkan_api);
+    ver_patch = VK_VERSION_PATCH(vulkan_api);
+#endif
+    std::string out = "{\"vulkanCompiled\":";
+    out += vulkan_compiled ? "true" : "false";
+    out += ",\"vulkanApiVersion\":\"";
+    out += std::to_string(ver_major) + "." + std::to_string(ver_minor) + "." + std::to_string(ver_patch);
+    out += "\",\"gpuOffloadSupported\":";
+    out += gpu_offload ? "true" : "false";
+    out += ",\"gpuDeviceFound\":";
+    out += gpu_device_found ? "true" : "false";
+    out += ",\"gpuDevice\":\"";
+    out += json_escape(first_gpu_name);
+    out += "\",\"gpuDeviceDescription\":\"";
+    out += json_escape(first_gpu_desc);
+    out += "\",\"loadedGpuLayers\":";
+    out += std::to_string(g_effective_gpu_layers);
+    out += ",\"requestedGpuLayers\":";
+    out += std::to_string(g_requested_gpu_layers);
+    out += ",\"modelLayers\":";
+    out += std::to_string(g_model_layers);
+    out += ",\"gpuFallback\":";
+    out += g_gpu_fallback ? "true" : "false";
+    out += ",\"gpuFallbackReason\":\"";
+    out += json_escape(g_gpu_fallback_reason);
+    out += "\",\"gpuDecodeFailed\":";
+    out += g_gpu_decode_failed ? "true" : "false";
+    out += ",\"loadMs\":";
+    out += std::to_string(g_load_ms);
+    out += ",\"devices\":";
+    out += devices;
+    out += "}";
+    return out;
 }
 
 static std::string build_info() {
@@ -1038,11 +1064,14 @@ Java_com_qibianci_app_LocalLlmPlugin_nativeLastErrorDetail(JNIEnv * env, jobject
         stage = g_last_stage;
         detail = g_last_error_detail;
     }
-    char buf[2048];
-    snprintf(buf, sizeof(buf),
-             "{\"code\":%d,\"stage\":\"%s\",\"detail\":\"%s\"}",
-             g_last_error.load(), json_escape(stage).c_str(), json_escape(detail).c_str());
-    return env->NewStringUTF(buf);
+    std::string out = "{\"code\":";
+    out += std::to_string(g_last_error.load());
+    out += ",\"stage\":\"";
+    out += json_escape(stage);
+    out += "\",\"detail\":\"";
+    out += json_escape(detail);
+    out += "\"}";
+    return env->NewStringUTF(out.c_str());
 }
 
 /** R11.2.2：清空并返回 native 环形日志（最新 500 条），JSON 数组字符串。 */
@@ -1061,8 +1090,8 @@ Java_com_qibianci_app_LocalLlmPlugin_nativeDrainLogs(JNIEnv * env, jobject) {
         first = false;
         char head[128];
         snprintf(head, sizeof(head),
-                 "{\"seq\":%ld,\"ms\":%ld,\"level\":%d,\"tag\":\"%s\",\"msg\":\"",
-                 line.seq, line.ms, line.level, json_escape(line.tag).c_str());
+                 "{\"seq\":%ld,\"ms\":%lld,\"level\":%d,\"tag\":\"%s\",\"msg\":\"",
+                 line.seq, (long long) line.ms, line.level, json_escape(line.tag).c_str());
         out += head;
         out += json_escape(line.msg);
         out += "\"}";

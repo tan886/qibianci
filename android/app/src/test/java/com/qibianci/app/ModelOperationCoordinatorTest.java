@@ -138,4 +138,66 @@ public class ModelOperationCoordinatorTest {
         assertEquals(ModelOperationState.IDLE, coordinator.state());
         assertEquals("", coordinator.loadedModelId());
     }
+
+    @Test
+    public void downloadOtherModelWhileReadyRestoresReadyOnComplete() {
+        loadReady("m0");
+        ModelOperationCoordinator.Grant selfDl = coordinator.beginDownload("m0");
+        assertFalse(selfDl.ok);
+        assertEquals(ModelErrorCodes.MODEL_IN_USE, selfDl.code);
+
+        ModelOperationCoordinator.Grant otherDl = coordinator.beginDownload("m1");
+        assertTrue(otherDl.ok);
+        assertEquals(ModelOperationState.DOWNLOADING, coordinator.state());
+        assertTrue(coordinator.state().keepsLoadedModel());
+        assertTrue(coordinator.completeSimple(otherDl.operationId, "download-completed"));
+        assertEquals(ModelOperationState.READY, coordinator.state());
+        assertEquals("m0", coordinator.loadedModelId());
+    }
+
+    @Test
+    public void deleteOtherModelWhileReadyRestoresReadyAndRejectsLoadedModel() {
+        loadReady("m0");
+        ModelOperationCoordinator.Grant selfDel = coordinator.beginDelete("m0");
+        assertFalse(selfDel.ok);
+        assertEquals(ModelErrorCodes.MODEL_IN_USE, selfDel.code);
+
+        ModelOperationCoordinator.Grant otherDel = coordinator.beginDelete("m1");
+        assertTrue(otherDel.ok);
+        assertEquals(ModelOperationState.DELETING, coordinator.state());
+        assertTrue(coordinator.completeSimple(otherDel.operationId, "deleted"));
+        assertEquals(ModelOperationState.READY, coordinator.state());
+        assertEquals("m0", coordinator.loadedModelId());
+    }
+
+    @Test
+    public void importAndVerifyWhileReadyRestoreReadyOnCompleteAndFail() {
+        loadReady("m0");
+        ModelOperationCoordinator.Grant imp = coordinator.beginImport("m1");
+        assertTrue(imp.ok);
+        assertEquals(ModelOperationState.IMPORTING, coordinator.state());
+        assertTrue(coordinator.failOperation(imp.operationId, ModelErrorCodes.MODEL_IMPORT_FAILED, "fail"));
+        assertEquals(ModelOperationState.READY, coordinator.state());
+
+        ModelOperationCoordinator.Grant verify = coordinator.beginVerify("m1");
+        assertTrue(verify.ok);
+        assertEquals(ModelOperationState.VERIFYING_DOWNLOAD, coordinator.state());
+        assertTrue(coordinator.completeSimple(verify.operationId, "verified"));
+        assertEquals(ModelOperationState.READY, coordinator.state());
+
+        ModelOperationCoordinator.Grant gen = coordinator.beginGenerate("m0");
+        assertTrue(gen.ok);
+    }
+
+    @Test
+    public void unloadWhileFileOperationRunningIsRejected() {
+        loadReady("m0");
+        ModelOperationCoordinator.Grant dl = coordinator.beginDownload("m1");
+        assertTrue(dl.ok);
+        ModelOperationCoordinator.Grant unload = coordinator.beginUnload();
+        assertFalse(unload.ok);
+        assertEquals(ModelErrorCodes.BUSY, unload.code);
+        assertTrue(coordinator.completeSimple(dl.operationId, "download-paused"));
+        assertEquals(ModelOperationState.READY, coordinator.state());
+    }
 }

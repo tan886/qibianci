@@ -8,8 +8,8 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.3`（对应 R11.2.2 接管基线上的 P1 修复测试版 **R11.2.3**） |
-| `versionCode` | `23` |
+| `versionName` | `0.19.4`（**R11.2.4**，新增多模式记忆强度检测与统一难词本） |
+| `versionCode` | `24` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |
@@ -66,7 +66,7 @@
 
 ### 3.2 仓库外交付物目录（`C:\Users\aikun\Desktop\qibianci-android-github-artifacts`，不入 Git）
 
-- `apk/`：存放 `qibianci-r11.apk`（0.18.1 / vc19）、`qibianci-r11.2.apk`（0.19.0 / vc20）、`qibianci-r11.2.1.apk`（0.19.1 / vc21）、`qibianci-r11.2.2.apk`（0.19.2 / vc22）。
+- `apk/`：存放 `qibianci-r11.apk`（0.18.1 / vc19）、`qibianci-r11.2.apk`（0.19.0 / vc20）、`qibianci-r11.2.1.apk`（0.19.1 / vc21）、`qibianci-r11.2.2.apk`（0.19.2 / vc22）、`qibianci-r11.2.3.apk`（0.19.3 / vc23）、`qibianci-r11.2.4.apk`（0.19.4 / vc24）。
 - `signing/`：存放固定调试签名私钥 `qibianci-debug.keystore`（证书 SHA-256 `738c7b68...`）。
 - `SHA256SUMS.txt` 与 `README.md`：外部二进制的哈希校验与安全保管说明。
 

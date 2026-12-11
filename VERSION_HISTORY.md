@@ -19,7 +19,8 @@
 | **R11.2** | `0.19.0` | `20` | v3 | 30 / 260 | 10 | 新增 `ModelOperationCoordinator` 状态机解决切换模型卡死问题、按模型独立后端策略与性能测试页 `aiPerfPage` |
 | **R11.2.1** | `0.19.1` | `21` | v3 | 31 / 268 | 10 | 修复聊天导入缺失、混合模式层数上限边界（`1..nLayers-1`）、防重复加载与崩溃防护 |
 | **R11.2.2** | `0.19.2` | `22` | v3 | 32 / 277 | 13 | 修复 CPU 模式连带初始化 Vulkan 设备隐患（显式 `devices` 列表）、prefill 按真实 `n_batch` 分块、19 个原生细分错误码、三端诊断日志系统与导出 |
-| **R11.2.3**（当前） | **`0.19.3`** | **`23`** | **v3** | **32 / 278** | **17** | P1 缺陷修复：`qibianci_llm.cpp` 动态拼接 JSON 防截断、Native 日志改用 `system_clock`、诊断测试套用 ChatML 模板与规范文件分享清理、`ModelOperationCoordinator` 在 `READY` 时支持管理其他未加载模型 |
+| **R11.2.3** | `0.19.3` | `23` | v3 | 32 / 278 | 17 | P1 缺陷修复：`qibianci_llm.cpp` 动态拼接 JSON 防截断、Native 日志改用 `system_clock`、诊断测试套用 ChatML 模板与规范文件分享清理、`ModelOperationCoordinator` 在 `READY` 时支持管理其他未加载模型 |
+| **R11.2.4**（当前） | **`0.19.4`** | **`24`** | **v3** | **33 / 288** | **17** | 新增 **记忆强度检测模式**：支持多单元勾选、看英想中 / 看中想英 / 双向混合 / 听音辨词四模式、1–30 秒自定义限时、超时与不熟自动汇总入跨单元统一「难词本」 |
 
 ---
 
@@ -36,16 +37,17 @@
 | **R11.2** | `0.19.0` / `20` | `30,400,688` | `8472a245de23886f0967b00b524c43e71dd0e47201626c80cacd7101b943cb7c` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.apk` |
 | **R11.2.1** | `0.19.1` / `21` | `18,331,997` | `2c9c7e801a321b15e5486baacd143684fb98340f8b0261184da56b25db42b414` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.1.apk` |
 | **R11.2.2** | `0.19.2` / `22` | `18,349,733` | `d8e58b9ba6c4908c5457b193e4acb95b972ed6385c8383ea55e4ae7809de452b` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.2.apk` |
-| **R11.2.3**（当前） | **`0.19.3` / `23`** | **`18,350,745`** | **`1c78c1d62dacaee278f5c56c674ed07a3d493fd303be3ac3d27d288ce9de895f`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.3.apk` |
+| **R11.2.3** | `0.19.3` / `23` | `18,350,745` | `1c78c1d62dacaee278f5c56c674ed07a3d493fd303be3ac3d27d288ce9de895f` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.3.apk` |
+| **R11.2.4**（当前） | **`0.19.4` / `24`** | **`18,360,897`** | **`dcde4b60cd5cb14b5baee9995875ee45705b957f123e97d5edde0597115acc3d`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.4.apk` |
 
-- **共同签名信息（8 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
-- 注：R9 与 R10 APK 在本次 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.3 六个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
+- **共同签名信息（9 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
+- 注：R9 与 R10 APK 在本次 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.4 七个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
 
 ---
 
 ## 三、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 23`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 24`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

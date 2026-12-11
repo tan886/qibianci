@@ -12,6 +12,7 @@ import { renderWordList } from './ui/wordlist.js';
 import { renderQuickBrush } from './ui/quickbrush.js';
 import { renderHardCreated } from './ui/hardCreated.js';
 import { renderSelfTest } from './ui/selfTest.js';
+import { renderMemoryCheck } from './ui/memoryCheck.js';
 import { renderModelCenter } from './ui/modelCenter.js';
 import { renderAiHistory } from './ui/aiHistoryPage.js';
 import { renderAiPerformance } from './ui/aiPerfPage.js';
@@ -95,6 +96,8 @@ async function render() {
     await renderHardCreated(app);
   } else if (route === 'self-test') {
     await renderSelfTest(app);
+  } else if (route === 'memory-check') {
+    await renderMemoryCheck(app);
   } else if (route === 'models') {
     await renderModelCenter(app);
   } else if (route === 'ai-history') {

@@ -1,6 +1,6 @@
-# 七遍词功能实现状态审计表（基于 0.19.2 / R11.2.2）
+# 七遍词功能实现状态审计表（基于 0.19.3 源码与扩展功能）
 
-> 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。本轮无 USB 真机或 Android 模拟器连接，所有真机栏均如实标注为 **未验证**。
+> 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **未验证**。
 
 ## 一、功能模块总表
 
@@ -11,6 +11,7 @@
 | | 单词学习会话（5 分钟组计时、30 分钟提醒、草稿断点恢复） | 已实现 | 部分覆盖（无 UI 会话真机/E2E 覆盖） | **未验证** | `src/ui/study.js`、`src/ui/card.js` |
 | | 复习会话（到期复习、提前复习、自主复习、拼写模式、极速自测） | 已实现 | 已通过纯逻辑（`spelling.test.js` 8、`selftest.test.js` 5） | **未验证** | `src/ui/reviewPage.js`、`reviewList.js`、`selfTest.js` |
 | | 错词/难词攻坚、快速刷词、硬造词、词表编辑 | 已实现 | 已通过纯逻辑（`word-editing.test.js` 6） | **未验证** | `src/ui/quickbrush.js`、`hardCreated.js`、`wordlist.js` |
+| | 记忆强度检测与跨单元统一难词本（看英想中/看中想英/双向混合/听音辨词、1–30 秒自定义限时、跨单元超时/不熟自动汇总入统一难词本） | 已实现 | 已通过（`memory-check.test.js` 10） | **未验证** | `src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/data/db.js` |
 | | 打卡、连续天数、每日计数与趋势统计（词/句独立，兼容历史未知键） | 已实现 | 已通过（`checkin.test.js` 6、`activity.test.js` 3、`stats.test.js` 4、`trend.test.js` 4、`counters.test.js` 2） | **未验证** | `src/data/activity.js`、`counters.js`、`src/core/stats.js`、`trend.js` |
 | **词库与词典** | 多格式词库/句库导入与去重 | 已实现 | 已通过（`importer.test.js` 31） | **未验证** | `src/core/importer.js`、`sentenceParser.js`、`src/ui/importPage.js` |
 | | 离线词典导入、查询与词条自动补全（音标/释义/词性） | 已实现 | 已通过（`dict.test.js` 11） | **未验证** | `src/data/dict.js`、`src/core/dictParser.js`、`src/ui/dictSettings.js` |
@@ -26,11 +27,11 @@
 | **本地 AI 模型管理** | 5 款 Qwen2.5 GGUF 模型目录与按模型独立参数配置 | 已实现 | 已通过（`r11-model-catalog.test.js` 8、`r11-2-backend.test.js` 13） | **未验证** | `MODEL_CATALOG/model-catalog.json`、`src/core/modelCatalog.js`、`src/data/modelSettings.js` |
 | | 队列下载、Range 断点续传、暂停/取消、多文件原子提交 | 已实现 | 未覆盖（Java `ModelDownloadManager` 无单测） | **未验证** | `ModelDownloadManager.java`、`ModelManagerPlugin.java` |
 | | 本地 GGUF 导入与加载前全量 SHA-256 校验（可取消） | 已实现 | 未覆盖（Java `ModelVerifier` 无单测） | **未验证** | `ModelVerifier.java`、`ModelManagerPlugin.java` |
-| | 跨插件串行操作状态机（支持热切换防旧任务覆写） | 已实现（`READY` 阻塞其他模型管理操作） | 已通过 JUnit（`ModelOperationCoordinatorTest` 10） | **未验证** | `ModelOperationCoordinator.java`、`ModelOperationState.java` |
-| **本地 AI 推理与助手** | AI 悬浮球（位置几何保护）、聊天面板、4 模式 Prompt 与历史管理 | 已实现 | 已通过（`r11-ai-prompt.test.js` 8、`r11-fab-geometry.test.js` 6、`r11-2-1-chat.test.js` 8、`r10.test.js` 3） | **未验证** | `src/ui/aiAssistant.js`、`aiFab.js`、`aiHistoryPage.js`、`src/core/aiPrompt.js` |
-| | CPU / GPU(Vulkan) / 自动 / CPU+GPU 混合 四模式决策与执行 | 已实现 | 已通过 JS 策略与 C++ 源码级静态/单元测试 | **未验证** | `backendPolicy.js`、`LocalLlmPlugin.java`、`qibianci_llm.cpp` |
+| | 跨插件串行操作状态机（支持热切换防旧任务覆写） | 已实现（`READY` 时支持管理其他未加载模型） | 已通过 JUnit（`ModelOperationCoordinatorTest` 14） | 已通过（0.19.3 真机反馈正常） | `ModelOperationCoordinator.java`、`ModelOperationState.java` |
+| **本地 AI 推理与助手** | AI 悬浮球（位置几何保护）、聊天面板、4 模式 Prompt 与历史管理 | 已实现 | 已通过（`r11-ai-prompt.test.js` 8、`r11-fab-geometry.test.js` 6、`r11-2-1-chat.test.js` 8、`r10.test.js` 3） | 已通过（0.19.3 真机反馈正常） | `src/ui/aiAssistant.js`、`aiFab.js`、`aiHistoryPage.js`、`src/core/aiPrompt.js` |
+| | CPU / GPU(Vulkan) / 自动 / CPU+GPU 混合 四模式决策与执行 | 已实现（混合模式在当前设备已知存在兼容性报错） | 已通过 JS 策略与 C++ 源码级静态/单元测试 | CPU/GPU/自动正常，混合模式报错（0.19.3 实测） | `backendPolicy.js`、`LocalLlmPlugin.java`、`qibianci_llm.cpp` |
 | | C++ 显式 CPU 设备隔离、按 `n_batch` 分块 prefill、显存预检、warmup 与 CPU 回退 | 已实现 | 未真机运行（依赖 Android NDK + 真机 Vulkan 驱动） | **未验证** | `android/app/src/main/cpp/qibianci_llm.cpp` |
-| **诊断与排障** | 三端环形日志（JS 1500 / Java 300 / C++ 500）、19 细分原生错误码、导出系统分享 | 已实现（存在时间戳错位与 1024B 截断隐患） | 已通过（`r11-2-2-diagnostics.test.js` 9、`ModelErrorCodesTest` 3） | **未验证** | `src/data/diagnosticLog.js`、`src/ui/diagnosticsPage.js`、`ModelErrorCodes.java` |
+| **诊断与排障** | 三端环形日志（JS 1500 / Java 300 / C++ 500）、19 细分原生错误码、导出系统分享 | 已实现（0.19.3 修复 JSON 截断、`system_clock` 与导出分享临时文件清理） | 已通过（`r11-2-2-diagnostics.test.js` 10、`ModelErrorCodesTest` 3） | **未验证** | `src/data/diagnosticLog.js`、`src/ui/diagnosticsPage.js`、`ModelErrorCodes.java` |
 
 ---
 

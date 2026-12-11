@@ -1,15 +1,13 @@
 # 七遍词后续开发任务清单（TODO）
 
-> 本清单按优先级排期：已推进 P0-2、P0-4 与 P1-1～P1-4（待提交 GitHub），P0-3 真机实测待连接设备后完成。
+> 本清单按优先级排期：已推进 P0-1、P0-2、P0-4 与 P1-1～P1-4（已于 `1416d0e` 提交 GitHub）；并新增 **记忆强度检测模式（四模式回忆 + 1–30 秒自定义限时 + 跨单元统一难词本）**（待新版 APK 构建后真机实测）。
 
 ## P0：安全加固与真机基线验收（最高优先级，阻塞后续功能迭代）
 
 - [x] **P0-1 将 GitHub 仓库设为 Private**：用户已在 GitHub 将 `tan886/qibianci` 设为 Private（公开 API 返回 HTTP 404 已核实）。
 - [x] **P0-2 提交并推送接管审计文档**：已将 9 份接管文档提交并推送至 `origin/main`（`f972d22`）。
-- [ ] **P0-3 真机实测（目标测试包：`qibianci-r11.2.3.apk` / `0.19.3 / vc23`）**：
-  - 将 `qibianci-android-github-artifacts/apk/qibianci-r11.2.3.apk` 覆盖安装到 OnePlus Ace 5（Android 15），验证 IndexedDB 学习记录完整保留。
-  - 在「设置 → AI 英语助手 → 诊断与错误日志」及聊天面板分别测试 **CPU / GPU(Vulkan) / 自动 / CPU+GPU 混合** 四种模式。
-  - 导出真实诊断日志文本，核实 Adreno 750 上 Vulkan 是否可用或记录具体 `vk::SystemError` 错误文本，回填 `FEATURE_STATUS.md` 与 `KNOWN_ISSUES.md`。
+- [x] **P0-3 0.19.3 真机常规验收（OnePlus Ace 5）**：用户已在手机完成 `0.19.3 (vc23)` 安装与日常功能测试（仅混合推理模式因设备兼容暂搁置，后续开发重心回归背单词核心功能）。
+- [ ] **P0-5 记忆强度检测模式真机实测**：构建 `0.19.4 (vc24)` 新版 APK 安装后，验证多单元选择、看英想中 / 看中想英 / 双向混合 / 听音辨词 4 种模式、1–30 秒自定义限时与跨单元统一「难词本」交互体验。
 - [x] **P0-4 本机零改动复现构建校验**：已补齐本地忽略的 `android/local.properties` 与调试签名并完成 `npm.cmd run build`、`npx.cmd cap sync android` 与 `gradlew.bat assembleDebug`（`18,349,565` B，证书指纹 `738c7b68...` 一致）。
 
 ---

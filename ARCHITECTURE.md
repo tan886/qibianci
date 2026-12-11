@@ -1,10 +1,10 @@
-# 七遍词系统架构（基于 0.19.2 / R11.2.2 源码实测）
+# 七遍词系统架构（基于 0.19.3 源码实测）
 
 ## 一、总体分层架构
 
 ```mermaid
 flowchart TD
-    UI["Vite 前端 UI 层 (src/ui/*, 14 条 Hash 路由, 原生 ES Module)"]
+    UI["Vite 前端 UI 层 (src/ui/*, 15 条 Hash 路由, 原生 ES Module)"]
     Core["核心算法与领域层 (src/core/*: 七遍排期/复习/导入/Prompt/模型目录)"]
     NLP["本地英语 NLP 层 (src/nlp/*: wink-nlp 2.4.0 + wink-eng-lite-web-model 1.8.1)"]
     Data["本地持久化层 (src/data/*: IndexedDB qibianci v3 + localStorage 诊断缓冲)"]
@@ -30,8 +30,8 @@ flowchart TD
 
 ## 二、前端路由、状态与生命周期
 
-- **入口与路由**（`src/main.js:23-124`）：无前端框架，基于原生 DOM + `location.hash` 管理 14 个页面路由：
-  - 核心学习：`home`、`import`、`study`、`review-list`、`review-session`、`wordlist`、`quickbrush`、`hard-created`、`self-test`
+- **入口与路由**（`src/main.js:23-127`）：无前端框架，基于原生 DOM + `location.hash` 管理 15 个页面路由：
+  - 核心学习：`home`、`import`、`study`、`review-list`、`review-session`、`wordlist`、`quickbrush`、`hard-created`、`self-test`、`memory-check`
   - 配置与 AI：`settings`、`models`、`ai-history`、`ai-performance`、`diagnostics`
 - **串行渲染队列**：`scheduleRender()` 将页面切换串行入队，每次渲染前先等待上一页 `app.cleanup()` 完成（负责停止音频播放、清除计时器、卸载悬浮球及保存学习草稿），避免异步竞态与定时器泄漏。
 - **后台落盘钩子**：`installFlushHooks(window)`（`src/data/db.js:226-253`）同时监听浏览器的 `visibilitychange`（hidden）、`pagehide` 以及 Capacitor `App.addListener('appStateChange')`，在切后台或退出前强制触发 `flushAll()`。
@@ -47,9 +47,9 @@ flowchart TD
 
 | Store | `keyPath` | 引入版本 | 用途 |
 |---|---|---|---|
-| `banks` | `id` | v1 | 词库/句库元信息（`kind: 'word' | 'sentence'`、`trackMode: 'seq' | 'rnd'`） |
+| `banks` | `id` | v1 | 词库/句库元信息（`kind: 'word' | 'sentence'`、`trackMode: 'seq' | 'rnd'`、统一难词本 `isUnifiedHardBank`） |
 | `tracks` | `trackId` | v1 | 轨道完整词条表（`words`）、分份计划（`plan`）、学习进度映射（`progress`） |
-| `kv` | `key` | v1 | 用户设置、当前词库、学习草稿（`studyDraft:*`）、打卡与统计计数、云端 TTS 密钥、AI 历史/性能记录 |
+| `kv` | `key` | v1 | 用户设置（含记忆检测偏好）、当前词库、统一难词本指针（`unifiedHardBankId`）、学习草稿（`studyDraft:*`）、打卡与统计计数、云端 TTS 密钥、AI 历史/性能记录 |
 | `tts` | `key` | v2 | 云端 TTS 合成音频 Blob 与元数据缓存 |
 | `dict` | `word` | v3 | 离线词典词条（音标、词性、释义，键为小写单词） |
 

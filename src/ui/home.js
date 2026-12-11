@@ -7,6 +7,7 @@ import {
   resplitPlan,
   deleteBank,
   removeShuffleTrack,
+  isUnifiedHardBank,
   kvGet,
   kvSet,
 } from '../data/db.js';
@@ -259,6 +260,7 @@ function homeHtml(data) {
           <button class="mini-chip" type="button" data-action="quickbrush">速刷</button>
           <button class="mini-chip" type="button" data-action="wordlist">${sentence ? '句表' : '词表'}</button>
           ${sentence ? '' : '<button class="mini-chip" type="button" data-action="selftest">自测</button>'}
+          ${sentence ? '' : '<button class="mini-chip" type="button" data-action="memory-check">记忆检测</button>'}
         </div>
         <div class="mc-percent">${pct}%</div>
         <div class="mc-percent-label">掌握度</div>
@@ -373,6 +375,7 @@ function wireHome(data) {
   $('[data-action="quickbrush"]')?.addEventListener('click', () => app.navigate('quickbrush'));
   $('[data-action="wordlist"]')?.addEventListener('click', () => app.navigate('wordlist'));
   $('[data-action="selftest"]')?.addEventListener('click', () => app.navigate('self-test'));
+  $('[data-action="memory-check"]')?.addEventListener('click', () => app.navigate('memory-check'));
   $('[data-action="due"]')?.addEventListener('click', () => {
     if (!data.groups.length) {
       toast('还没有需要复习的词');
@@ -534,7 +537,7 @@ async function openBankSwitcher(data) {
   body.innerHTML = rows.map(({ bank, due }) => `
     <button class="bank-item ${bank.id === data.bank.id ? 'current' : ''}" type="button" data-bank="${bank.id}">
       <span class="bank-item-main">
-        <span class="bank-item-name">${esc(bank.name)}</span>
+        <span class="bank-item-name">${esc(bank.name)}${isUnifiedHardBank(bank) ? ' <span class="tiny-tag">难词汇总</span>' : ''}</span>
         <span class="bank-item-sub ${due ? 'amber' : ''}">${due ? `${due} ${unit}待复习` : '暂无待复习'}</span>
       </span>
       ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}

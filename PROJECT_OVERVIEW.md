@@ -25,7 +25,7 @@
 
 1. **七遍记忆学习与复习系统**
    - `stage 0–7` 七遍科学间隔：第 1/2 遍当组内完成，之后按 30 分钟 → 12 小时 → 36 小时 → 84 小时 → 168 小时滚动排期。
-   - 支持**顺序轨**与**乱序轨**（按分份内确定性随机种子洗牌）、**单词库**与**句子库**双模式、自主复习、提前复习、拼写测试、极速自测、快速刷词、难词本攻坚、每日打卡与趋势统计。
+   - 支持**顺序轨**与**乱序轨**（按分份内确定性随机种子洗牌）、**单词库**与**句子库**双模式、自主复习、提前复习、拼写测试、极速自测、**记忆强度检测（四模式回忆 + 1–30 秒自定义限时 + 跨单元统一难词本）**、快速刷词、难词本攻坚、每日打卡与趋势统计。
 2. **离线词典与本地英语 NLP**
    - 支持导入离线词典至 IndexedDB `dict` 表，学习卡片与导入阶段自动补全音标和释义。
    - 集成 `wink-nlp@2.4.0` + `wink-eng-lite-web-model@1.8.1`，完全离线完成句子分词、词性标注、词形还原、浅层句法成分识别与点击查词。
@@ -52,12 +52,12 @@
 | `src/data/` | 数据持久化层：IndexedDB `qibianci` v3、`ttsCache`、离线词典、`activity`/`counters`、设置、模型配置与诊断日志 |
 | `src/nlp/` | 本地英语 NLP：`wink-nlp` 封装、分词、词性、词形还原、规则句法分析 |
 | `src/platform/` | 平台桥接：JSON/ZIP 备份恢复、通知提醒、触感反馈、三端 TTS 引擎、本地 LLM 与模型管理接口 |
-| `src/ui/` | 前端 14 个 Hash 路由页面、卡片组件、弹窗（词义编辑、句子查词、语法分析）、AI 悬浮球与聊天面板 |
+| `src/ui/` | 前端 15 个 Hash 路由页面、卡片组件、弹窗（词义编辑、句子查词、语法分析）、AI 悬浮球与聊天面板 |
 | `android/app/src/main/java/com/qibianci/app/` | Android 原生插件：`MainActivity`、`LocalLlmPlugin`、`ModelManagerPlugin`、`ModelDownloadManager`、`ModelOperationCoordinator`、`ModelRegistry`、`ModelVerifier`、`ModelErrorCodes`、`SystemTtsPlugin` 等 |
 | `android/app/src/main/cpp/` | C++ JNI 推理桥接（`qibianci_llm.cpp`）、`CMakeLists.txt`、`host-toolchain-zig.cmake.in` |
 | `android/app/src/test/java/com/qibianci/app/` | Android JVM 单元测试（`ModelOperationCoordinatorTest`、`ModelErrorCodesTest`） |
 | `third_party/` | `llama.cpp`（1.1.0 / `ggml` 1.1.1）与 `vulkan-headers` 源码 |
-| `tests/` | Vitest 前端单元测试（32 个文件，277 个用例） |
+| `tests/` | Vitest 前端单元测试（33 个文件，288 个用例） |
 | `scripts/` | 历史阶段 Playwright 冒烟脚本（15 个 `.mjs` 文件） |
 | `MODEL_CATALOG/` | `model-catalog.json`（与 `android/app/src/main/assets/model-catalog.json` 一致）及下载校验说明 |
 | `DIAGNOSTICS/`、`RELEASES/` | 诊断说明、APK 版本与 SHA-256 记录 |

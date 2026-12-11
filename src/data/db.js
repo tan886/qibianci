@@ -15,6 +15,7 @@ let dbPromise = null;
 const trackCache = new Map();
 const dirtyTracks = new Set();
 const flushTimers = new Map();
+let hardBankQueue = Promise.resolve();
 
 function clearFlushTimer(trackId) {
   const timer = flushTimers.get(trackId);
@@ -29,6 +30,7 @@ function resetCaches() {
   flushTimers.clear();
   dirtyTracks.clear();
   trackCache.clear();
+  hardBankQueue = Promise.resolve();
 }
 
 export function openDB() {
@@ -269,6 +271,7 @@ function makeWord(entry, part = 0) {
   if (entry.confusables) word.confusables = entry.confusables;
   if (entry.phrases) word.phrases = entry.phrases;
   if (entry.synDiff) word.synDiff = entry.synDiff;
+  if (entry.sourceBankName) word.sourceBankName = String(entry.sourceBankName);
   return word;
 }
 
@@ -288,6 +291,7 @@ export async function createBankFromItems(name, items, meta = {}) {
     kind: meta.kind === 'sentence' ? 'sentence' : 'word',
     sourceBankId: meta.sourceBankId || null,
     isShuffleBank: !!meta.isShuffleBank,
+    isUnifiedHardBank: !!meta.isUnifiedHardBank,
   };
   const track = {
     trackId: bankId,
@@ -743,6 +747,161 @@ export async function addWordToBank(bankId, { word, meaning = '', phonetic = '',
   return { word: created, part };
 }
 
+export const UNIFIED_HARD_BANK_KEY = 'unifiedHardBankId';
+export const UNIFIED_HARD_BANK_NAME = '难词本';
+
+const HARD_BANK_BACKFILL_FIELDS = [
+  'meaning',
+  'phonetic',
+  'pos',
+  'note',
+  'syllables',
+  'example',
+  'exampleZh',
+  'sourceBankName',
+];
+
+/** 判断词库是否为记忆强度检测共用「难词本」 */
+export function isUnifiedHardBank(bank) {
+  return Boolean(
+    bank
+    && (bank.kind || 'word') !== 'sentence'
+    && (bank.isUnifiedHardBank || String(bank.name || '').trim() === UNIFIED_HARD_BANK_NAME),
+  );
+}
+
+function backfillWordFields(target, source) {
+  let changed = false;
+  for (const field of HARD_BANK_BACKFILL_FIELDS) {
+    const cur = String(target[field] || '').trim();
+    const next = String(source[field] || '').trim();
+    if (!cur && next) {
+      target[field] = next;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/** 查找现有统一「难词本」；若不存在返回 null */
+export async function getUnifiedHardBank() {
+  const savedId = await kvGet(UNIFIED_HARD_BANK_KEY, '');
+  if (savedId) {
+    const [bank, track] = await Promise.all([getBank(savedId), getTrack(savedId)]);
+    if (bank && track && (bank.kind || 'word') !== 'sentence') {
+      if (!bank.isUnifiedHardBank) {
+        bank.isUnifiedHardBank = true;
+        await saveBank(bank);
+      }
+      return { bank, track };
+    }
+  }
+
+  const banks = await listBanks();
+  for (const candidate of banks) {
+    if (!isUnifiedHardBank(candidate)) continue;
+    const track = await getTrack(candidate.id);
+    if (!track) continue;
+    if (!candidate.isUnifiedHardBank) {
+      candidate.isUnifiedHardBank = true;
+      await saveBank(candidate);
+    }
+    await kvSet(UNIFIED_HARD_BANK_KEY, candidate.id);
+    return { bank: candidate, track };
+  }
+  return null;
+}
+
+/** 确保统一「难词本」存在；首次使用时自动创建并记录 kv 指针 */
+export async function ensureUnifiedHardBank() {
+  const existing = await getUnifiedHardBank();
+  if (existing) return existing;
+  const created = await createBankFromItems(UNIFIED_HARD_BANK_NAME, [], {
+    kind: 'word',
+    isUnifiedHardBank: true,
+  });
+  await kvSet(UNIFIED_HARD_BANK_KEY, created.bank.id);
+  return created;
+}
+
+async function addWordToUnifiedHardBankInner(entry = {}) {
+  const clean = String(entry.word || '').replace(/\s+/g, ' ').trim();
+  if (!clean) throw new Error('单词不能为空');
+
+  const { bank, track: seq } = await ensureUnifiedHardBank();
+  const key = clean.toLowerCase();
+  const existing = seq.words.find(
+    (w) => String(w.word || '').replace(/\s+/g, ' ').trim().toLowerCase() === key,
+  );
+
+  if (existing) {
+    const changed = backfillWordFields(existing, entry);
+    if (changed) {
+      await persistTrackNow(seq);
+      const rnd = await getTrack(shuffleTrackId(bank.id));
+      const mirrored = rnd?.words?.find((w) => w.id === existing.id);
+      if (mirrored && backfillWordFields(mirrored, existing)) {
+        await persistTrackNow(rnd);
+      }
+    }
+    return {
+      added: false,
+      alreadyExists: true,
+      bankId: bank.id,
+      bankName: bank.name,
+      word: existing,
+    };
+  }
+
+  let part = 0;
+  if (seq.plan) {
+    const maxPart = Math.max(1, Number(seq.plan.partCount) || 1);
+    const curPart = Math.max(1, Number(seq.plan.currentPart) || 1);
+    part = curPart <= maxPart ? curPart : maxPart;
+    seq.plan.totalWords = seq.words.length + 1;
+    if (Number(seq.plan.currentPart) > maxPart) {
+      seq.plan.currentPart = part;
+    }
+  }
+
+  // 生成独立 word.id，避免与原单元轨道词条 ID 冲突
+  const created = makeWord({ ...entry, id: undefined, word: clean }, part);
+  seq.words.push(created);
+  await persistTrackNow(seq);
+
+  const rnd = await getTrack(shuffleTrackId(bank.id));
+  if (rnd) {
+    rnd.words.push(makeWord({ ...created }, part));
+    if (rnd.plan) {
+      const rndMaxPart = Math.max(1, Number(rnd.plan.partCount) || 1);
+      rnd.plan.totalWords = rnd.words.length;
+      if (Number(rnd.plan.currentPart) > rndMaxPart) {
+        rnd.plan.currentPart = rndMaxPart;
+      }
+    }
+    await persistTrackNow(rnd);
+  }
+
+  return {
+    added: true,
+    alreadyExists: false,
+    bankId: bank.id,
+    bankName: bank.name,
+    word: created,
+    part,
+  };
+}
+
+/**
+ * 串行写入统一「难词本」（所有单元的超时/不熟词共用一个词库）：
+ * 按小写词形去重，已存在时非破坏补全缺失字段，若原难词本已学完则自动回退到当前可学份。
+ */
+export function addWordToUnifiedHardBank(entry = {}) {
+  const run = hardBankQueue.then(() => addWordToUnifiedHardBankInner(entry));
+  hardBankQueue = run.catch(() => {});
+  return run;
+}
+
 /** 按 id 批量补全单词表字段（词典补全用） */
 export async function applyWordPatches(trackId, patches = {}) {
   const track = await getTrack(trackId);
@@ -831,6 +990,9 @@ export async function deleteBank(bankId) {
   await dropTrack(baseId);
   await dropTrack(shuffleTrackId(baseId));
   await remove('banks', baseId);
+  if ((await kvGet(UNIFIED_HARD_BANK_KEY, '')) === baseId) {
+    await kvSet(UNIFIED_HARD_BANK_KEY, '');
+  }
 }
 
 /* ---------------- 备份 ---------------- */

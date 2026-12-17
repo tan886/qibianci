@@ -45,6 +45,7 @@
    git grep -n -I -E "AKID[A-Za-z0-9]{13,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY" -- . ":(exclude)third_party" ":(exclude)package-lock.json"
    ```
 8. **经用户明确确认后推送**：执行 `git commit` 与 `git push origin main`，绝不执行 `git push --force`、历史重写或删除远程提交。
+9. **同步发布 GitHub Releases（每次新版本必做）**：凡完成代码修改并构建出新版本 APK，须同步创建并推送 `v<versionName>` Tag，并将最新 APK 与 `RELEASES/SHA256SUMS.txt` 上传至 `https://github.com/tan886/qibianci/releases`，Release 说明须完整列出本次**全部细节改动**、单测/构建结果与包体 SHA-256。
 
 ### 每次推送后的标准汇报清单
 
@@ -52,15 +53,15 @@
 - 修改文件清单
 - 测试结果（区分前端 Vitest、Android JUnit 与真机状态）
 - 构建结果
-- 推送分支（如 `main`）
+- 推送分支（如 `main`）与 Release 发布链接（若发版）
 - GitHub 仓库地址（`https://github.com/tan886/qibianci`）
 
 ---
 
 ## 四、APK 与大型模型的分发规范
 
-1. **APK 分发（GitHub Releases）**：
-   - 将构建好的 APK（如 `qibianci-r11.2.6.apk`）与 `RELEASES/SHA256SUMS.txt` 作为 Release 附件上传。
+1. **APK 分发（GitHub Releases，强制闭环）**：
+   - **每次修改并生成新版本 APK 后**，必须同步创建 `v<versionName>` Tag，并将最新 APK（如 `qibianci-r11.2.6.apk`）与 `RELEASES/SHA256SUMS.txt` 作为 Release 附件上传，且正文须详尽记录**全部细节改动**（含历史旧版安装包归档）。
    - **严禁把 `qibianci-android-github-artifacts/signing/` 传到 Release 或仓库**。
 2. **GGUF 大模型管理**：
    - 不进 Git；统一由 `MODEL_CATALOG/model-catalog.json` 与 `android/app/src/main/assets/model-catalog.json`（两者需保持一致）维护 `repo`、固定 `revision`、`files[].name`、`files[].size` 与 `files[].sha256`，APP 内通过 `hf-mirror.com` 下载并强校验 SHA-256。

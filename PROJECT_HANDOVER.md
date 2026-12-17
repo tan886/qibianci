@@ -234,7 +234,10 @@ Set-Location android
 3. **唯一调试签名与覆盖安装**：
    - `qibianci-debug.keystore` 永久保管在仓外 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 必须为 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
    - 保持 `applicationId = "com.qibianci.app"` 与 `versionCode` 递增即可覆盖安装保留学习数据；**若未来改用正式 Release 签名，老用户必须先在 APP 内导出 ZIP 备份，再卸载重装并导入**。
-4. **归档与发布**：将新 APK 归档至仓外 `artifacts/apk/qibianci-r11.2.x.apk`，更新仓内 `RELEASES/README.md` 与 `RELEASES/SHA256SUMS.txt`（APK 本身绝不提交进 Git 仓库，可通过 GitHub Releases 分发）。
+4. **归档与在线发布（长期强制规范）**：
+   - 将新 APK 归档至仓外 `artifacts/apk/qibianci-r11.2.x.apk`，同步更新仓内 `RELEASES/README.md` 与 `RELEASES/SHA256SUMS.txt`（APK 本身与签名私钥绝不提交进 Git 仓库）。
+   - **每次更改完最新版本并构建出新 APK 后，必须同步创建并推送 `v<versionName>` Tag，并将最新 APK 与 `SHA256SUMS.txt` 发布到 GitHub Releases（`https://github.com/tan886/qibianci/releases`），Release 正文必须写出本次全部细节改动与包体 SHA-256**。
+   - **在线历史全量归档**：`R9 (0.16.0)` 至 `R11.2.1 (0.19.1)` 归档于 Tag `archive-r9-to-r11.2.1`，`0.19.2` 至 `0.19.6` 各自拥有独立 Tag 与 Release（当前 `Latest` 为 `v0.19.6`）。
 
 ---
 
@@ -283,4 +286,4 @@ Set-Location android
    - 不得将单元测试通过说成真机验证通过；不得伪造 Vulkan/模型性能数据。
    - 不得把 `.keystore`、`local.properties`、`.apk`、`.gguf` 或 API 密钥写入代码/文档并提交 Git。
 5. **实施最小必要修改与验证**：修改前先看 `src/` / `android/` 实际代码；改完后补齐单元测试并跑全量 `npm.cmd test`；涉及原生或发版时同步更新 3 处版本号并构建校验 APK。
-6. **同步文档与安全推送**：按 `GITHUB_WORKFLOW.md` 完成敏感信息扫描后提交，并同步更新 `README.md`、`VERSION_HISTORY.md`、`FEATURE_STATUS.md`、`PROJECT_HANDOVER.md`、`RELEASES/README.md` 后推送 `origin main`。
+6. **同步文档、推送源码并发布 GitHub Releases**：按 `GITHUB_WORKFLOW.md` 完成敏感信息扫描后提交，同步更新 `README.md`、`VERSION_HISTORY.md`、`FEATURE_STATUS.md`、`PROJECT_HANDOVER.md`、`RELEASES/README.md` 并推送 `origin main`；**只要构建了新版本 APK，必须同步创建 `v<versionName>` Tag 并将最新 APK、校验文本与全部细节改动上传至 GitHub Releases**。

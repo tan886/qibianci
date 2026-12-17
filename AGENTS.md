@@ -62,6 +62,7 @@
 2. APK 与源码必须来自同一次构建。
 3. 必须计算 SHA-256，并保留修改说明与已知问题。
 4. 不得把密钥、Token、密码写入源码、文档或迁移包。
+5. **每次发布强制上传 GitHub Releases（长期规范）**：以后每次更改完最新版本并构建出新 APK 后，必须同步创建 `v<versionName>` Git Tag，并将最新 APK 与 `RELEASES/SHA256SUMS.txt` 上传至 GitHub Releases，Release 说明必须写出本次**全部细节改动**（功能、修复、UI/交互、数据/配置、测试与构建结果、APK 字节数与 SHA-256）；严禁上传签名私钥。
 
 ## 7. 事实与表述
 

@@ -19,4 +19,6 @@
   - 所有版本共享 `com.qibianci.app` 与同一调试签名，满足 `versionCode` 单调递增时（如从 `vc23`/`vc25` 升至 `vc26`）可直接覆盖安装，IndexedDB 学习数据、词库与 TTS 缓存保留不丢失。
   - **严禁直接安装低 `versionCode` 旧包或卸载重装**：Android 拒绝覆盖降级，卸载会永久清空本地 IndexedDB 与 `files/models/`；如需回退请先在 APP 设置页导出 ZIP 备份。
 - 校验：`sha256sum -c SHA256SUMS.txt` 或 PowerShell `Get-FileHash`。
-- 上传 Release 时建议把 `SHA256SUMS.txt` 一并附上。
+- **在线分发与归档（GitHub Releases）**：
+  - 全系列安装包（`0.16.0` R9 至 `0.19.6` R11.2.6，共 11 个 APK）已归档托管于 `https://github.com/tan886/qibianci/releases`（`v0.19.6` 标记为 `Latest`；`0.16.0–0.19.1` 归档于 `archive-r9-to-r11.2.1`），方便跨设备直接下载。
+  - **长期发版规范**：今后每次改动代码并构建新版本后，必须同步创建 `v<versionName>` Tag 并将最新 APK、更新后的 `SHA256SUMS.txt` 及**全部细节改动**上传至 GitHub Releases（严禁上传签名私钥）。

@@ -22,7 +22,7 @@ import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
 import { prefetchTts, speakText, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
-import { burstParticles } from './motion.js';
+import { burstFireworks, burstParticles } from './motion.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
@@ -143,7 +143,7 @@ function completionPage(app, { title, todayNew, hardCount, streakText, sentence 
   app.root.querySelector('[data-hard]')?.addEventListener('click', () => {
     app.navigate('review-session?marked=1&sort=markedAt');
   });
-  burstParticles(app.root.querySelector('.done-icon'), { color: 'var(--green)', count: 14 });
+  burstFireworks(app.root.querySelector('.done-icon'));
   app.setCleanup(null);
 }
 

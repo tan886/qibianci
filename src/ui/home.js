@@ -23,11 +23,13 @@ import { getTrendPair } from '../data/activity.js';
 import { fillTrackFromDict } from '../data/dict.js';
 import { esc, toast, openSheet, confirmDialog, formatRemaining } from './dom.js';
 import { openSplitDialog } from './splitDialog.js';
+import { mountLiquidTabBar } from './liquidGlass.js';
 
 let appRef = null;
 let trendRange = 7;
 let trendSelected = null;
 let trendView = null;
+let lastTabKind = null;
 
 async function loadHome() {
   const allBanks = await listBanks();
@@ -188,12 +190,13 @@ function trendCardHtml(data) {
 
 function tabbarHtml(kind) {
   return `
-    <nav class="home-tabs">
+    <nav class="home-tabs" data-home-tabs data-active-kind="${kind}">
+      <span class="home-tab-lens" data-tab-lens aria-hidden="true"></span>
       <button class="home-tab ${kind === 'word' ? 'active' : ''}" type="button" data-home-kind="word">
-        <span class="home-tab-icon">📖</span>单词
+        <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
       </button>
       <button class="home-tab ${kind === 'sentence' ? 'active' : ''}" type="button" data-home-kind="sentence">
-        <span class="home-tab-icon">💬</span>句子
+        <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
       </button>
     </nav>
   `;
@@ -345,19 +348,22 @@ export async function renderHome(app) {
   }
 
   app.root.innerHTML = homeHtml(data);
-  const pctTarget = data.stats.totalWords
-    ? Math.round((data.stats.mastered / data.stats.totalWords) * 100)
-    : 0;
-  animateNumber(app.root.querySelector('.mc-percent'), pctTarget, { suffix: '%', duration: 480 });
+  const pctTarget = Number(data.stats.totalPercent) || 0;
+  animateNumber(app.root.querySelector('.mc-percent'), pctTarget, { suffix: '%', duration: 760 });
   wireHome(data);
 }
 
 async function wireHomeTabs(kind) {
   const app = appRef;
-  app.root.querySelectorAll('[data-home-kind]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const next = btn.dataset.homeKind === 'sentence' ? 'sentence' : 'word';
-      if (next === kind) return;
+  const navEl = app.root.querySelector('[data-home-tabs]');
+  const prevKind = lastTabKind;
+  lastTabKind = kind;
+  if (!navEl) return;
+
+  mountLiquidTabBar(navEl, {
+    kind,
+    prevKind,
+    onSwitch: async (next) => {
       trendView = null;
       trendSelected = null;
       await kvSet('homeKind', next);
@@ -365,7 +371,7 @@ async function wireHomeTabs(kind) {
       const target = all.find((b) => (b.kind || 'word') === next);
       if (target) await app.setCurrentBankId(target.id);
       await app.refresh();
-    });
+    },
   });
 }
 
@@ -533,6 +539,7 @@ async function openBankSwitcher(data) {
   const app = appRef;
   const sentence = (data.kind || 'word') === 'sentence';
   const unit = sentence ? '句' : '词';
+  const bankWord = sentence ? '句库' : '词库';
   const rows = await Promise.all(data.banks.map(async (bank) => {
     const track = await getCurrentTrack(bank.id);
     return { bank, due: track ? totalDueCount(track.progress) : 0 };
@@ -551,7 +558,7 @@ async function openBankSwitcher(data) {
   `).join('');
 
   const sheet = openSheet({
-    title: sentence ? '切换句库' : '切换句库'.replace('句库', bankWord),
+    title: `切换${bankWord}`,
     body,
     footer: data.banks.length >= 2
       ? `<button class="btn-primary" type="button" data-merge>合并${bankWord}</button><button class="btn-ghost" type="button" data-cancel>取消</button>`

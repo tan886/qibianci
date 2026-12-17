@@ -51,7 +51,7 @@ export function installGlobalMotion(doc = document) {
       el.classList.remove('fx-spring-back');
       void el.offsetWidth;
       el.classList.add('fx-spring-back');
-      setTimeout(() => el.classList.remove('fx-spring-back'), 320);
+      setTimeout(() => el.classList.remove('fx-spring-back'), 460);
     }
   };
 
@@ -80,15 +80,15 @@ export function installGlobalMotion(doc = document) {
     ripple.style.left = `${x - size / 2}px`;
     ripple.style.top = `${y - size / 2}px`;
     target.appendChild(ripple);
-    setTimeout(() => ripple.remove(), 540);
+    setTimeout(() => ripple.remove(), 760);
   }, { passive: true });
 
   doc.addEventListener('pointerup', clearPress, { passive: true });
   doc.addEventListener('pointercancel', clearPress, { passive: true });
 }
 
-/** #04 克制成就感粒子庆祝：只在标难词/连对剔除/完成结算时触发 */
-export function burstParticles(targetEl, { color = '', count = 10 } = {}) {
+/** #04 粒子/烟花庆祝：支持常规小爆裂与双层绚丽烟花 */
+export function burstParticles(targetEl, { color = '', count = 14, firework = false } = {}) {
   if (!targetEl || isReducedMotion() || typeof document === 'undefined') return;
   const rect = targetEl.getBoundingClientRect?.();
   if (!rect || (!rect.width && !rect.height)) return;
@@ -98,17 +98,24 @@ export function burstParticles(targetEl, { color = '', count = 10 } = {}) {
   const layer = document.createElement('div');
   layer.className = 'fx-particle-layer';
 
-  const palette = color
-    ? [color, 'var(--amber)', 'var(--green)']
-    : ['var(--primary)', 'var(--amber)', 'var(--green)'];
+  const palette = firework
+    ? ['#34d399', '#38bdf8', '#fbbf24', '#f472b6', 'var(--primary)', '#a7f3d0']
+    : (color ? [color, 'var(--amber)', 'var(--green)'] : ['var(--primary)', 'var(--amber)', 'var(--green)']);
 
-  for (let i = 0; i < count; i += 1) {
+  const total = firework ? Math.max(20, count) : count;
+  for (let i = 0; i < total; i += 1) {
     const dot = document.createElement('span');
-    dot.className = 'fx-particle';
-    const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.35 - 0.17);
-    const dist = 24 + Math.random() * 32;
+    const isOuter = firework && i % 2 === 0;
+    dot.className = `fx-particle${firework ? ' firework' : ''}`;
+    const angle = (Math.PI * 2 * i) / total + (Math.random() * 0.28 - 0.14);
+    const dist = firework
+      ? (isOuter ? 54 + Math.random() * 44 : 26 + Math.random() * 24)
+      : (28 + Math.random() * 34);
+    const size = firework ? (isOuter ? 8 : 5) : 7;
     dot.style.left = `${cx}px`;
     dot.style.top = `${cy}px`;
+    dot.style.width = `${size}px`;
+    dot.style.height = `${size}px`;
     dot.style.setProperty('--fx-dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
     dot.style.setProperty('--fx-dy', `${(Math.sin(angle) * dist).toFixed(1)}px`);
     dot.style.background = palette[i % palette.length];
@@ -116,11 +123,15 @@ export function burstParticles(targetEl, { color = '', count = 10 } = {}) {
   }
 
   document.body.appendChild(layer);
-  setTimeout(() => layer.remove(), 620);
+  setTimeout(() => layer.remove(), 920);
+}
+
+export function burstFireworks(targetEl, options = {}) {
+  return burstParticles(targetEl, { count: 22, firework: true, ...options });
 }
 
 /** #07 减速数字滚动（ease-out cubic） */
-export function animateNumber(el, target, { from = 0, duration = 620, suffix = '' } = {}) {
+export function animateNumber(el, target, { from = 0, duration = 760, suffix = '' } = {}) {
   if (!el) return;
   const end = Number(target) || 0;
   const start = Number(from) || 0;

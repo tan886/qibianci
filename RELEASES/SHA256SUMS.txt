@@ -1,3 +1,4 @@
+07b4388bb0fc2ff7b7143496a72d071fe0d13410e2c88af94ad2adf6ac1a327a  qibianci-r11.2.6.apk
 bd707edf9f1f1a65b622e4e9cc6131b8cf7ae96899cef6b269e731adb5fe2d1f  qibianci-r11.2.5.apk
 dcde4b60cd5cb14b5baee9995875ee45705b957f123e97d5edde0597115acc3d  qibianci-r11.2.4.apk
 1c78c1d62dacaee278f5c56c674ed07a3d493fd303be3ac3d27d288ce9de895f  qibianci-r11.2.3.apk

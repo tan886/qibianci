@@ -30,22 +30,22 @@ import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
-import { animateNumber, burstParticles, checkSvgHtml } from './motion.js';
+import { animateNumber, burstFireworks, checkSvgHtml } from './motion.js';
 
 const CARD_UI_COPY = {
   'en-cn': {
     badge: '英 → 中',
-    revealBtn: '想起来了 · 点开查看中文释义',
+    revealBtn: '想起来了 · 轻点掀牌看中文',
     prompt: '与你想的中文意思一致吗？',
   },
   'cn-en': {
     badge: '中 → 英',
-    revealBtn: '想起来了 · 点开查看英文单词',
+    revealBtn: '想起来了 · 轻点掀牌看英文',
     prompt: '与你想的英文单词一致吗？',
   },
   audio: {
     badge: '听音 → 词义',
-    revealBtn: '想起来了 · 点开查看单词与释义',
+    revealBtn: '想起来了 · 轻点掀牌核对',
     prompt: '英文单词和中文意思都对上了吗？',
   },
 };
@@ -96,72 +96,96 @@ function formatMeaningHtml(display) {
     : '<span class="muted">（暂无释义）</span>';
 }
 
-function buildStemHtml(cardMode, display) {
+function buildBigFrontHtml(cardMode, display, copy) {
   if (cardMode === 'cn-en') {
     return `
-      <div class="mc-cn-stem card">
-        <div class="mc-cn-stem-tag">请想出对应的英文单词</div>
-        <div class="mc-cn-stem-text">${formatMeaningHtml(display)}</div>
+      <div class="big-card-head">
+        <span class="mc-dir-pill">${esc(copy.badge)}</span>
+        <span class="big-card-hint-tag">回忆英文</span>
       </div>
+      <div class="big-card-center">
+        <div class="big-card-meaning">${formatMeaningHtml(display)}</div>
+      </div>
+      <div class="big-card-foot mc-flip-cue">${esc(copy.revealBtn)}</div>
     `;
   }
   if (cardMode === 'audio') {
     return `
-      <div class="mc-audio-stem card">
+      <div class="big-card-head">
+        <span class="mc-dir-pill">${esc(copy.badge)}</span>
+        <span class="big-card-hint-tag">听音辨词</span>
+      </div>
+      <div class="big-card-center">
         <button class="mc-audio-play-btn" type="button" data-speak-audio>
           <span>🔊</span>
           <span>点击重听发音</span>
         </button>
-        <div class="mc-audio-stem-hint">听发音，在限时内想起英文拼写与中文词义</div>
+        <div class="mc-audio-stem-hint">听发音，在限时内想起拼写与词义</div>
       </div>
+      <div class="big-card-foot mc-flip-cue">${esc(copy.revealBtn)}</div>
     `;
   }
   return `
-    <div class="qb-word-line">
-      <button class="qb-word" type="button" data-speak>${esc(display.word)}</button>
-      <button class="cz-speaker qb-speaker" type="button" data-speak2 aria-label="发音">🔊</button>
+    <div class="big-card-head">
+      <span class="mc-dir-pill">${esc(copy.badge)}</span>
+      <button class="cz-speaker qb-speaker" type="button" data-speak aria-label="发音">🔊</button>
     </div>
-    ${display.phonetic ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
+    <div class="big-card-center">
+      <div class="big-card-word">${esc(display.word)}</div>
+      ${display.phonetic ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
+    </div>
+    <div class="big-card-foot mc-flip-cue">${esc(copy.revealBtn)}</div>
   `;
 }
 
-function buildAnswerCardHtml(cardMode, display) {
+function buildBigBackHtml(cardMode, display) {
   const noteHtml = display.note ? `<div class="mc-note">${esc(display.note)}</div>` : '';
   if (cardMode === 'cn-en') {
     return `
-      <div class="cz-meaning-card mc-revealed-card">
-        <div class="mc-en-answer-line">
-          <button class="mc-en-answer-word" type="button" data-speak-ans>${esc(display.word)}</button>
-          <button class="cz-speaker qb-speaker" type="button" data-speak-ans2 aria-label="发音">🔊</button>
-        </div>
+      <div class="big-card-head">
+        <span class="big-card-reminder">${formatMeaningHtml(display)}</span>
+        <button class="cz-speaker qb-speaker" type="button" data-speak-ans aria-label="发音">🔊</button>
+      </div>
+      <div class="cz-divider"></div>
+      <div class="big-card-center">
+        <div class="big-card-word">${esc(display.word)}</div>
         ${display.phonetic ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
         ${noteHtml}
       </div>
+      <div class="big-card-foot">请在下方选择熟悉或不熟悉</div>
     `;
   }
   if (cardMode === 'audio') {
     return `
-      <div class="cz-meaning-card mc-revealed-card">
-        <div class="mc-en-answer-line">
-          <button class="mc-en-answer-word" type="button" data-speak-ans>${esc(display.word)}</button>
-          <button class="cz-speaker qb-speaker" type="button" data-speak-ans2 aria-label="发音">🔊</button>
-        </div>
+      <div class="big-card-head">
+        <span class="big-card-reminder">听音核对</span>
+        <button class="cz-speaker qb-speaker" type="button" data-speak-ans aria-label="发音">🔊</button>
+      </div>
+      <div class="cz-divider"></div>
+      <div class="big-card-center">
+        <div class="big-card-word">${esc(display.word)}</div>
         ${display.phonetic ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
-        <div class="cz-divider"></div>
-        <div class="cz-meaning">${formatMeaningHtml(display)}</div>
+        <div class="big-card-sub-meaning">${formatMeaningHtml(display)}</div>
         ${noteHtml}
       </div>
+      <div class="big-card-foot">请在下方选择熟悉或不熟悉</div>
     `;
   }
   return `
-    <div class="cz-meaning-card mc-revealed-card">
-      <div class="cz-meaning">${formatMeaningHtml(display)}</div>
+    <div class="big-card-head">
+      <span class="big-card-reminder">${esc(display.word)}</span>
+      <button class="cz-speaker qb-speaker" type="button" data-speak-ans aria-label="发音">🔊</button>
+    </div>
+    <div class="cz-divider"></div>
+    <div class="big-card-center">
+      <div class="big-card-meaning">${formatMeaningHtml(display)}</div>
       ${noteHtml}
     </div>
+    <div class="big-card-foot">请在下方选择熟悉或不熟悉</div>
   `;
 }
 
-/** 记忆强度检测模式：支持普通单元筛查（入难词本）与难词本连对 2 次剔除模式、全流程撤回与 3D 翻卡 */
+/** 记忆强度检测模式：支持普通单元筛查（入难词本）与难词本连对 2 次剔除模式、全流程撤回与整卡 3D 掀牌 */
 export async function renderMemoryCheck(app) {
   let disposed = false;
   let timerId = 0;
@@ -220,7 +244,7 @@ export async function renderMemoryCheck(app) {
 
   const state = {
     view: 'setup',
-    sessionKind: 'units', // 'units' | 'hard-eliminate'
+    sessionKind: 'units',
     hardInfo: initialHardInfo,
     selectedIds: new Set(nonEmptyUnits.map((u) => u.bank.id)),
     mode: normalizeMemoryCheckMode(settings.memoryCheckMode),
@@ -302,7 +326,7 @@ export async function renderMemoryCheck(app) {
         <div class="mc-check-tip card">
           <div class="mc-tip-title">${esc(modeMeta.label)} · <span data-tip-sec>${secText}</span> 秒回忆规则</div>
           <div class="mc-tip-line">• ${esc(modeMeta.desc)}。</div>
-          <div class="mc-tip-line">• <b><span data-tip-sec>${secText}</span> 秒内想起</b>：点开核对，对上了点「熟悉」，不符点「不熟悉」进难词本；<b>超时未点开</b>直接并入统一「难词本」。</div>
+          <div class="mc-tip-line">• <b><span data-tip-sec>${secText}</span> 秒内想起</b>：轻点掀牌核对，对上了点「熟悉」，不符点「不熟悉」进难词本；<b>超时未点开</b>直接并入统一「难词本」。</div>
         </div>
 
         ${hardCount > 0 ? `
@@ -531,11 +555,7 @@ export async function renderMemoryCheck(app) {
         renderSetup();
         return;
       }
-      const entries = [{
-        bank: hard.bank,
-        words: hard.track.words,
-      }];
-      launchSession('hard-eliminate', entries, e.currentTarget);
+      launchSession('hard-eliminate', [{ bank: hard.bank, words: hard.track.words }], e.currentTarget);
     });
   }
 
@@ -611,7 +631,7 @@ export async function renderMemoryCheck(app) {
       const sid = state.sessionId;
       state.eliminatedCount += 1;
       updateHeaderBadge();
-      if (burstAnchorEl) burstParticles(burstAnchorEl, { color: 'var(--green)', count: 12 });
+      if (burstAnchorEl) burstFireworks(burstAnchorEl);
       toast(`连对 ${HARD_ELIMINATION_TARGET_PASSES} 次，已移出难词本！`);
 
       if (hardBankId && wordId) {
@@ -700,7 +720,7 @@ export async function renderMemoryCheck(app) {
     const sid = state.sessionId;
     const currentIndex = state.index;
 
-    let cardPhase = 'recalling'; // 'recalling' | 'revealed' | 'timeout'
+    let cardPhase = 'recalling';
     let cardHandled = false;
     let remainingMs = timeoutMs;
     let lastTickAt = performance.now();
@@ -733,25 +753,22 @@ export async function renderMemoryCheck(app) {
           </div>
         </div>
 
-        <div class="qb-main mc-check-main">
-          ${buildStemHtml(cardMode, display)}
-          <div class="mc-status-slot" data-status-slot></div>
+        <div class="qb-main qb-big-stage mc-check-main">
           <div class="mc-deck-stage">
             ${remainingAhead >= 2 ? '<div class="mc-deck-peek mc-deck-peek-2"></div>' : ''}
             ${remainingAhead >= 1 ? '<div class="mc-deck-peek mc-deck-peek-1"></div>' : ''}
             <div class="mc-flip-scene">
-              <div class="mc-flip-card" data-flip-card>
-                <div class="mc-flip-face mc-flip-front">
-                  <button class="cz-reveal mc-reveal-btn" type="button" data-action="reveal">
-                    ${esc(copy.revealBtn)}
-                  </button>
+              <div class="mc-flip-card big-flip-card" data-flip-card>
+                <div class="mc-flip-face mc-flip-front big-card-face">
+                  ${buildBigFrontHtml(cardMode, display, copy)}
                 </div>
-                <div class="mc-flip-face mc-flip-back" data-zone-back>
-                  ${buildAnswerCardHtml(cardMode, display)}
+                <div class="mc-flip-face mc-flip-back big-card-face">
+                  ${buildBigBackHtml(cardMode, display)}
                 </div>
               </div>
             </div>
           </div>
+          <div class="mc-status-slot" data-status-slot></div>
         </div>
 
         <div class="qb-actions mc-check-actions" data-actions></div>
@@ -765,9 +782,6 @@ export async function renderMemoryCheck(app) {
     const actionsEl = app.root.querySelector('[data-actions]');
 
     const speakCurrent = () => speak(display.word);
-    app.root.querySelector('[data-speak]')?.addEventListener('click', speakCurrent);
-    app.root.querySelector('[data-speak2]')?.addEventListener('click', speakCurrent);
-    app.root.querySelector('[data-speak-audio]')?.addEventListener('click', speakCurrent);
 
     if (cardMode === 'audio' || (cardMode === 'en-cn' && settings.autoSpeakWord)) {
       speakCurrent();
@@ -957,10 +971,13 @@ export async function renderMemoryCheck(app) {
     }, 50);
 
     flipCardEl?.addEventListener('click', (e) => {
-      if (e.target.closest('[data-action="reveal"]')) {
-        revealAnswer();
-      } else if (e.target.closest('[data-speak-ans], [data-speak-ans2]')) {
+      if (e.target.closest('[data-speak], [data-speak-audio], [data-speak-ans]')) {
+        e.stopPropagation();
         speakCurrent();
+        return;
+      }
+      if (cardPhase === 'recalling') {
+        revealAnswer();
       }
     });
 
@@ -1086,10 +1103,9 @@ export async function renderMemoryCheck(app) {
         </div>
       `;
 
-      const pctEl = app.root.querySelector('[data-roll-pct]');
-      animateNumber(pctEl, elimSummary.strengthPercent, { suffix: '%' });
+      animateNumber(app.root.querySelector('[data-roll-pct]'), elimSummary.strengthPercent, { suffix: '%', duration: 760 });
       if (elimSummary.removedCount > 0) {
-        burstParticles(app.root.querySelector('.mc-summary-hero'), { color: 'var(--green)', count: 14 });
+        burstFireworks(app.root.querySelector('.mc-summary-hero'));
       }
 
       app.root.querySelectorAll('[data-restore-removed]').forEach((btn) => {
@@ -1184,9 +1200,9 @@ export async function renderMemoryCheck(app) {
       </div>
     `;
 
-    animateNumber(app.root.querySelector('[data-roll-pct]'), summary.strengthPercent, { suffix: '%' });
+    animateNumber(app.root.querySelector('[data-roll-pct]'), summary.strengthPercent, { suffix: '%', duration: 760 });
     if (summary.strengthPercent >= 80) {
-      burstParticles(app.root.querySelector('.mc-summary-hero'), { color: 'var(--green)', count: 12 });
+      burstFireworks(app.root.querySelector('.mc-summary-hero'));
     }
 
     app.root.querySelector('[data-action="go-hard-bank"]')?.addEventListener('click', async () => {

@@ -1,4 +1,5 @@
 import { getBank, getCurrentTrackId, getTrack, toggleMark } from '../data/db.js';
+import { enrichWords } from '../data/dict.js';
 import { getSettings } from '../data/settings.js';
 import { now } from '../core/clock.js';
 import { buildQuestions, scopeWords, SELFTEST_MS } from '../core/selftest.js';
@@ -6,12 +7,11 @@ import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
-import { animateNumber, burstParticles } from './motion.js';
+import { animateNumber, burstFireworks, burstParticles, checkSvgHtml } from './motion.js';
 
 const SCOPE_LABEL = { all: '全部词', today: '今日词', hard: '难词' };
 const SCOPE_NEXT = { all: 'today', today: 'hard', hard: 'all' };
 const DIR_LABEL = { 'cn-en': '中 → 英', 'en-cn': '英 → 中' };
-const LETTERS = ['A', 'B', 'C', 'D'];
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -46,9 +46,11 @@ export async function renderSelfTest(app) {
   }
 
   const progress = track.progress || {};
+  const displayMap = await enrichWords(track.words);
+  const displayOf = (word) => (word && displayMap.get(word.id)) || word;
   const query = app.getQuery();
   const state = {
-    direction: 'cn-en',
+    direction: 'en-cn',
     scope: query.get('scope') === 'today' ? 'today' : 'all',
     questions: [],
     index: 0,
@@ -82,21 +84,22 @@ export async function renderSelfTest(app) {
 
   function startRound() {
     cleanup();
+    const usable = track.words.map(displayOf);
     const poolSize = new Set(
-      track.words.filter((w) => w.word && w.meaning).map((w) => w.word.toLowerCase()),
+      usable.filter((w) => w.word && w.meaning).map((w) => w.word.toLowerCase()),
     ).size;
     if (poolSize < 4) {
       toast('词太少，至少需要 4 个词');
       simplePage(app, '词太少，至少需要 4 个词', '给词库补几个带释义的词再来');
       return false;
     }
-    const candidates = scopeWords(track.words, progress, state.scope, now());
+    const candidates = scopeWords(usable, progress, state.scope, now());
     if (!candidates.length) {
       state.questions = [];
       renderEmpty();
       return false;
     }
-    state.questions = buildQuestions(candidates, track.words, {
+    state.questions = buildQuestions(candidates, usable, {
       direction: state.direction,
       count: 5,
     });
@@ -168,32 +171,44 @@ export async function renderSelfTest(app) {
     }
     state.answered = false;
     const isEnCn = q.direction === 'en-cn';
+    const enriched = displayOf(q.word);
 
     app.root.innerHTML = `
       <div class="page selftest-page">
         ${topRowHtml()}
-        <div class="st-body">
-          <div class="st-stem-row">
-            ${isEnCn
-              ? `<button class="st-stem st-stem-speak" type="button" data-speak-stem>${esc(q.stem)} <span class="st-stem-spk">🔊</span></button>`
-              : `<div class="st-stem">${esc(q.stem)}</div>`}
-            <span class="st-hint">${esc(q.hint)}${isEnCn ? ' · 点击英文可再听发音' : ''}</span>
-          </div>
-          <div class="st-options">
-            ${q.options.map((opt, i) => `
-              <button class="st-option" type="button" data-opt="${i}">
-                <span class="st-letter">${LETTERS[i]}</span>
-                <span class="st-option-text">${esc(opt.text)}</span>
+        <div class="st-body st-body-thumb">
+          <div class="st-hero">
+            ${isEnCn ? `
+              <button class="st-hero-word" type="button" data-speak-stem>${esc(q.stem)}</button>
+              <button class="st-hero-phonetic" type="button" data-speak-stem2>
+                <span>🔊</span>
+                <span>${esc(enriched?.phonetic || '点击发音')}</span>
               </button>
-            `).join('')}
+            ` : `
+              <div class="st-hero-cn">${esc(q.stem)}</div>
+              <span class="st-hint">${esc(q.hint)}</span>
+            `}
           </div>
-          <div class="st-tip" data-st-tip>点击选项，查看对错</div>
+
+          <div class="st-lower">
+            <div class="st-options st-grid-2x2">
+              ${q.options.map((opt, i) => `
+                <button class="st-option st-block-option" type="button" data-opt="${i}">
+                  <span class="st-opt-badge" data-opt-badge hidden></span>
+                  <div class="st-opt-sub" data-opt-sub hidden></div>
+                  <div class="st-option-text">${esc(opt.text)}</div>
+                </button>
+              `).join('')}
+            </div>
+            <div class="st-tip" data-st-tip>${isEnCn ? '点击下方大方块作答 · 点英文随时重听' : '看中文，点击下方英文大方块作答'}</div>
+          </div>
         </div>
       </div>
     `;
 
     wireTop();
     app.root.querySelector('[data-speak-stem]')?.addEventListener('click', () => speakWord(q.word.word));
+    app.root.querySelector('[data-speak-stem2]')?.addEventListener('click', () => speakWord(q.word.word));
     app.root.querySelectorAll('[data-opt]').forEach((btn) => {
       btn.addEventListener('click', () => choose(Number(btn.dataset.opt)));
     });
@@ -231,20 +246,58 @@ export async function renderSelfTest(app) {
 
     const q = state.questions[state.index];
     const chosen = q.options[index];
+    const isCorrect = !!chosen?.correct;
+    const buttons = Array.from(app.root.querySelectorAll('[data-opt]'));
+
     state.answers.push({
       question: q,
       chosen: chosen?.text || '',
-      correct: !!chosen?.correct,
+      correct: isCorrect,
     });
 
-    app.root.querySelectorAll('[data-opt]').forEach((btn, i) => {
+    buttons.forEach((btn, i) => {
       btn.disabled = true;
       const opt = q.options[i];
-      if (opt.correct) btn.classList.add('correct');
-      else if (i === index) btn.classList.add('wrong');
+      const badgeEl = btn.querySelector('[data-opt-badge]');
+      const subEl = btn.querySelector('[data-opt-sub]');
+
+      if (isCorrect) {
+        if (i === index) {
+          btn.classList.add('correct');
+          if (badgeEl) {
+            badgeEl.hidden = false;
+            badgeEl.innerHTML = checkSvgHtml();
+          }
+          if (subEl && opt.wordText && q.direction === 'en-cn') {
+            subEl.textContent = opt.wordText;
+            subEl.hidden = false;
+          } else if (subEl && opt.meaning && q.direction === 'cn-en') {
+            subEl.textContent = opt.meaning;
+            subEl.hidden = false;
+          }
+        } else {
+          btn.classList.add('dimmed');
+        }
+      } else if (opt.correct) {
+        btn.classList.add('correct');
+        if (badgeEl) {
+          badgeEl.hidden = false;
+          badgeEl.innerHTML = checkSvgHtml();
+        }
+      } else if (i === index) {
+        btn.classList.add('wrong');
+        if (subEl) {
+          subEl.textContent = q.direction === 'en-cn' ? (opt.wordText || '') : (opt.meaning || '');
+          subEl.hidden = !subEl.textContent;
+        }
+      }
     });
 
-    triggerRatingHaptic(chosen?.correct ? 'remember' : 'unfamiliar').catch(() => {});
+    const chosenBtn = buttons[index];
+    triggerRatingHaptic(isCorrect ? 'remember' : 'unfamiliar').catch(() => {});
+    if (isCorrect && chosenBtn) {
+      burstFireworks(chosenBtn);
+    }
 
     // 看中想英：选完后再自动读正确英文单词；提供直接点击重听
     if (q.direction === 'cn-en' && settings.autoSpeakWord !== false) {
@@ -265,7 +318,7 @@ export async function renderSelfTest(app) {
       }
       state.index += 1;
       renderQuestion();
-    }, 1050);
+    }, 1350);
   }
 
   function finishRound() {
@@ -306,10 +359,10 @@ export async function renderSelfTest(app) {
       </div>
     `;
 
-    animateNumber(app.root.querySelector('[data-st-score]'), correct, { duration: 480 });
-    animateNumber(app.root.querySelector('[data-st-pct]'), pct, { suffix: '%', duration: 540 });
-    if (correct === total && total > 0) {
-      burstParticles(app.root.querySelector('.st-result'), { color: 'var(--green)', count: 12 });
+    animateNumber(app.root.querySelector('[data-st-score]'), correct, { duration: 640 });
+    animateNumber(app.root.querySelector('[data-st-pct]'), pct, { suffix: '%', duration: 760 });
+    if (pct >= 80 && total > 0) {
+      burstFireworks(app.root.querySelector('.st-result'));
     }
 
     app.root.querySelector('[data-again]').addEventListener('click', () => startRound());
@@ -324,7 +377,7 @@ export async function renderSelfTest(app) {
           btn.textContent = p.marked ? '已加入难词本' : '已移出难词本';
           btn.disabled = true;
           triggerRatingHaptic('fuzzy').catch(() => {});
-          if (p.marked) burstParticles(btn, { color: 'var(--amber)', count: 8 });
+          if (p.marked) burstParticles(btn, { color: 'var(--amber)', count: 10 });
         } catch (err) {
           toast(err.message || '标记失败');
         }

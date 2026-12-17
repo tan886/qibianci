@@ -82,33 +82,19 @@ export async function renderQuickBrush(app) {
         <button class="wl-tab" type="button" data-range="marked">${sentence ? '只看难句' : '只看难词'}</button>
       </div>
 
-      <div class="qb-main">
-        <div class="qb-word-line" data-stem-line>
-          <button class="qb-word ${sentence ? 'sentence' : ''}" type="button" data-speak>—</button>
-          <button class="cz-speaker qb-speaker" type="button" data-speak2 aria-label="发音">🔊</button>
-        </div>
-        <div class="qb-hint" data-hint></div>
-
-        <div class="mc-deck-stage qb-deck-stage">
+      <div class="qb-main qb-big-stage">
+        <div class="mc-deck-stage qb-deck-stage" data-deck-stage>
           <div class="mc-deck-peek mc-deck-peek-2" data-peek2 hidden></div>
           <div class="mc-deck-peek mc-deck-peek-1" data-peek1 hidden></div>
           <div class="mc-flip-scene">
-            <div class="mc-flip-card" data-flip-card>
-              <div class="mc-flip-face mc-flip-front">
-                <button class="cz-reveal qb-reveal" type="button" data-reveal></button>
-              </div>
-              <div class="mc-flip-face mc-flip-back">
-                <div class="cz-meaning-card qb-meaning" data-collapse>
-                  <div class="cz-meaning" data-answer-text></div>
-                  <div class="qb-ans-tools" data-ans-tools hidden>
-                    <button class="mini-chip" type="button" data-speak-ans>🔊 朗读英文</button>
-                  </div>
-                </div>
-              </div>
+            <div class="mc-flip-card big-flip-card" data-flip-card>
+              <div class="mc-flip-face mc-flip-front big-card-face" data-front-face></div>
+              <div class="mc-flip-face mc-flip-back big-card-face" data-back-face></div>
             </div>
           </div>
         </div>
 
+        <div class="qb-empty-done" data-done-box hidden></div>
         <div class="qb-count" data-count></div>
       </div>
 
@@ -116,20 +102,16 @@ export async function renderQuickBrush(app) {
     </div>
   `;
 
-  const stemLineEl = app.root.querySelector('[data-stem-line]');
-  const wordBtn = app.root.querySelector('[data-speak]');
-  const speakBtn2 = app.root.querySelector('[data-speak2]');
-  const hintEl = app.root.querySelector('[data-hint]');
-  const countEl = app.root.querySelector('[data-count]');
-  const actions = app.root.querySelector('.qb-actions');
-  const dirBtn = app.root.querySelector('[data-dir]');
-  const deckStageEl = app.root.querySelector('.qb-deck-stage');
+  const deckStageEl = app.root.querySelector('[data-deck-stage]');
   const peek1El = app.root.querySelector('[data-peek1]');
   const peek2El = app.root.querySelector('[data-peek2]');
   const flipCardEl = app.root.querySelector('[data-flip-card]');
-  const revealBtnEl = app.root.querySelector('[data-reveal]');
-  const answerTextEl = app.root.querySelector('[data-answer-text]');
-  const ansToolsEl = app.root.querySelector('[data-ans-tools]');
+  const frontFaceEl = app.root.querySelector('[data-front-face]');
+  const backFaceEl = app.root.querySelector('[data-back-face]');
+  const doneBoxEl = app.root.querySelector('[data-done-box]');
+  const countEl = app.root.querySelector('[data-count]');
+  const actions = app.root.querySelector('.qb-actions');
+  const dirBtn = app.root.querySelector('[data-dir]');
 
   function currentWord() {
     return state.queue[state.index];
@@ -140,58 +122,68 @@ export async function renderQuickBrush(app) {
     if (word && !speak(word.word)) toast('系统 TTS 不可用');
   }
 
-  function syncFlipState(word) {
+  function renderCardFaces(word) {
     const display = displayOf(word);
     if (!display) return;
     const cnToEn = state.direction === 'cn-en';
-    flipCardEl?.classList.toggle('flipped', state.showMeaning);
-    if (revealBtnEl) {
-      revealBtnEl.textContent = cnToEn
-        ? (sentence ? '轻点查看英文句子' : '轻点查看英文单词')
-        : '轻点查看中文释义';
-    }
-    if (cnToEn) {
-      answerTextEl.textContent = display.word || '（暂无内容）';
-      answerTextEl.classList.toggle('sentence', sentence);
-      ansToolsEl.hidden = false;
-    } else {
-      answerTextEl.innerHTML = esc(display.meaning) || '<span class="muted">（暂无释义）</span>';
-      answerTextEl.classList.remove('sentence');
-      ansToolsEl.hidden = true;
-    }
+    const dirTag = cnToEn ? '中 → 英' : '英 → 中';
+
+    frontFaceEl.innerHTML = `
+      <div class="big-card-head">
+        <span class="mc-dir-pill">${dirTag}</span>
+        ${cnToEn ? '<span class="big-card-hint-tag">回忆英文</span>' : '<button class="cz-speaker qb-speaker" type="button" data-speak-front aria-label="发音">🔊</button>'}
+      </div>
+      <div class="big-card-center">
+        ${cnToEn
+          ? `<div class="big-card-meaning ${sentence ? 'sentence' : ''}">${esc(display.meaning) || '<span class="muted">（暂无中文释义）</span>'}</div>`
+          : `
+            <div class="big-card-word ${sentence ? 'sentence' : ''}">${esc(display.word)}</div>
+            ${display.phonetic && !sentence ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
+          `}
+      </div>
+      <div class="big-card-foot">轻点卡片掀牌翻面</div>
+    `;
+
+    backFaceEl.innerHTML = `
+      <div class="big-card-head">
+        <span class="big-card-reminder">${esc(cnToEn ? (display.meaning || '') : display.word)}</span>
+        <button class="cz-speaker qb-speaker" type="button" data-speak-back aria-label="发音">🔊</button>
+      </div>
+      <div class="cz-divider"></div>
+      <div class="big-card-center">
+        ${cnToEn
+          ? `
+            <div class="big-card-word ${sentence ? 'sentence' : ''}">${esc(display.word)}</div>
+            ${display.phonetic && !sentence ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
+          `
+          : `<div class="big-card-meaning ${sentence ? 'sentence' : ''}">${esc(display.meaning) || '<span class="muted">（暂无释义）</span>'}</div>`}
+      </div>
+      <div class="big-card-foot">轻点可翻回正面</div>
+    `;
   }
 
   flipCardEl?.addEventListener('click', (e) => {
     const word = currentWord();
     if (!word) return;
-    if (e.target.closest('[data-speak-ans]')) {
+    if (e.target.closest('[data-speak-front], [data-speak-back]')) {
       e.stopPropagation();
       speakCurrent();
       return;
     }
-    if (e.target.closest('[data-reveal]')) {
-      state.showMeaning = true;
+    state.showMeaning = !state.showMeaning;
+    flipCardEl.classList.toggle('flipped', state.showMeaning);
+    if (state.showMeaning) {
       triggerRatingHaptic('unfamiliar').catch(() => {});
-      syncFlipState(word);
       if (state.direction === 'cn-en' && shouldAutoSpeak()) {
         speakCurrent();
       }
-      return;
-    }
-    if (e.target.closest('[data-collapse]')) {
-      state.showMeaning = false;
-      syncFlipState(word);
     }
   });
 
   function setDone(content, showRetry = false) {
-    stemLineEl.hidden = false;
-    wordBtn.textContent = content;
-    wordBtn.disabled = true;
-    wordBtn.classList.remove('meaning-stem');
-    if (speakBtn2) speakBtn2.hidden = true;
-    hintEl.textContent = '';
     deckStageEl.hidden = true;
+    doneBoxEl.hidden = false;
+    doneBoxEl.textContent = content;
     countEl.textContent = '';
     actions.innerHTML = `
       ${state.history.length ? '<button class="cz-btn undo" type="button" data-undo>↩ 上一个</button>' : ''}
@@ -218,7 +210,6 @@ export async function renderQuickBrush(app) {
       return;
     }
 
-    const display = displayOf(word);
     const cnToEn = state.direction === 'cn-en';
     const remainingAhead = state.queue.length - 1 - state.index;
 
@@ -226,26 +217,14 @@ export async function renderQuickBrush(app) {
       sentence, track, part: word.part, stage: progress[word.id]?.stage ?? 0, phase: 'quickbrush',
     });
 
+    doneBoxEl.hidden = true;
     deckStageEl.hidden = false;
     if (peek1El) peek1El.hidden = remainingAhead < 1;
     if (peek2El) peek2El.hidden = remainingAhead < 2;
 
-    if (cnToEn) {
-      wordBtn.disabled = true;
-      wordBtn.classList.add('meaning-stem');
-      wordBtn.textContent = display.meaning || '（暂无中文释义）';
-      if (speakBtn2) speakBtn2.hidden = true;
-      hintEl.textContent = '根据中文回忆英文，翻开卡片可听发音';
-    } else {
-      wordBtn.disabled = false;
-      wordBtn.classList.remove('meaning-stem');
-      wordBtn.textContent = display.word;
-      if (speakBtn2) speakBtn2.hidden = false;
-      hintEl.textContent = sentence ? '点击英文或喇叭可听整句发音' : '点单词可听发音';
-    }
-
     state.showMeaning = false;
-    syncFlipState(word);
+    flipCardEl.classList.remove('flipped');
+    renderCardFaces(word);
 
     if (!cnToEn && shouldAutoSpeak()) {
       speakCurrent();
@@ -335,12 +314,6 @@ export async function renderQuickBrush(app) {
     state.index = last.prevIndex;
     render();
   }
-
-  wordBtn.addEventListener('click', () => {
-    if (state.direction === 'cn-en') return;
-    speakCurrent();
-  });
-  speakBtn2?.addEventListener('click', speakCurrent);
 
   dirBtn?.addEventListener('click', () => {
     state.direction = state.direction === 'cn-en' ? 'en-cn' : 'cn-en';

@@ -64,9 +64,16 @@ export function buildQuestions(candidates, pool, {
       distractors.push(cand);
     }
     const options = shuffle([
-      { text: direction === 'cn-en' ? word.word : word.meaning, correct: true },
+      {
+        text: direction === 'cn-en' ? word.word : word.meaning,
+        wordText: word.word,
+        meaning: word.meaning,
+        correct: true,
+      },
       ...distractors.map((d) => ({
         text: direction === 'cn-en' ? d.word : d.meaning,
+        wordText: d.word,
+        meaning: d.meaning,
         correct: false,
       })),
     ], rng);

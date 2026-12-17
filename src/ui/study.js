@@ -25,7 +25,7 @@ import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
 import { prefetchTts, speakText, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
-import { burstParticles } from './motion.js';
+import { burstFireworks, burstParticles } from './motion.js';
 import { syncReminder } from '../platform/notifications.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
@@ -530,7 +530,7 @@ export async function renderStudy(app) {
       e.currentTarget.textContent = '复习提醒已开启（每天 20:00）';
     });
     app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
-    burstParticles(app.root.querySelector('.finish-badge'), { color: 'var(--green)', count: 14 });
+    burstFireworks(app.root.querySelector('.finish-badge'));
     app.setCleanup(null);
   }
 

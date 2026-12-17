@@ -13,6 +13,10 @@
   --primary: #8b93f8;
   --primary-2: #6e76e0;
   --primary-soft: rgba(139, 147, 248, 0.14);
+  --on-primary: #101018;
+  --primary-shadow: 0 8px 22px rgba(99, 102, 241, 0.28);
+  --tabbar-bg: rgba(20, 21, 34, 0.82);
+  --tabbar-lens-bg: rgba(139, 147, 248, 0.22);
   --amber: #fbbf6a;
   --amber-soft: rgba(251, 191, 106, 0.14);
   --green: #4ade9b;
@@ -260,7 +264,7 @@ button {
   top: 0;
   bottom: 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, #6e76e0, #8b93f8);
+  background: linear-gradient(90deg, var(--primary-2), var(--primary));
 }
 
 .progress-dot {
@@ -271,8 +275,8 @@ button {
   margin-left: -5px;
   margin-top: -5px;
   border-radius: 50%;
-  background: #c7cbff;
-  box-shadow: 0 0 0 3px rgba(139, 147, 248, 0.18);
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .progress-text {
@@ -297,14 +301,14 @@ button {
   min-height: 48px;
   padding: 0 20px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #8b93f8, #6e76e0);
-  color: #101018;
+  background: linear-gradient(180deg, var(--primary), var(--primary-2));
+  color: var(--on-primary);
   font-size: 16px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.28);
+  box-shadow: var(--primary-shadow);
 }
 
 .primary-btn:active {
@@ -390,7 +394,7 @@ button {
 
 .track-card.active {
   border-color: var(--primary-2);
-  background: linear-gradient(180deg, rgba(99, 102, 241, 0.18), rgba(99, 102, 241, 0.08));
+  background: linear-gradient(180deg, var(--primary-soft), transparent);
 }
 
 .track-name {
@@ -511,9 +515,9 @@ button {
 }
 
 .preset-btn.selected {
-  background: linear-gradient(180deg, #8b93f8, #6e76e0);
+  background: linear-gradient(180deg, var(--primary), var(--primary-2));
   border-color: transparent;
-  color: #101018;
+  color: var(--on-primary);
 }
 
 .preset-btn:disabled {
@@ -934,8 +938,8 @@ button {
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #8b93f8, #6e76e0);
-  color: #101018;
+  background: linear-gradient(180deg, var(--primary), var(--primary-2));
+  color: var(--on-primary);
 }
 
 .btn-ghost {
@@ -1097,7 +1101,7 @@ button {
 .thin-fill {
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, #6e76e0, #8b93f8);
+  background: linear-gradient(90deg, var(--primary-2), var(--primary));
 }
 
 .rc-foot {
@@ -1114,8 +1118,8 @@ button {
 }
 
 .pill-btn.primary {
-  background: linear-gradient(180deg, #8b93f8, #6e76e0);
-  color: #101018;
+  background: linear-gradient(180deg, var(--primary), var(--primary-2));
+  color: var(--on-primary);
 }
 
 .pill-btn.amber {
@@ -1306,6 +1310,10 @@ html[data-theme="light"] {
   --primary: #6366f1;
   --primary-2: #4f46e5;
   --primary-soft: #ede9fe;
+  --on-primary: #ffffff;
+  --primary-shadow: 0 8px 20px rgba(79, 70, 229, 0.24);
+  --tabbar-bg: rgba(255, 255, 255, 0.84);
+  --tabbar-lens-bg: rgba(99, 102, 241, 0.14);
   --amber: #d97706;
   --amber-soft: #fef3c7;
   --green: #059669;
@@ -1660,7 +1668,7 @@ html[data-theme="light"] .icon-btn {
   margin-top: 12px;
   padding: 7px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(129, 140, 248, 0.3);
+  border: 1px solid var(--primary-2);
   color: var(--primary);
   font-size: 12px;
   font-weight: 700;
@@ -1990,7 +1998,7 @@ html[data-theme="light"] .icon-btn {
 }
 
 html[data-theme="light"] .cz::before {
-  background: linear-gradient(180deg, #eef0ff 0%, var(--bg) 100%);
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 100%);
   opacity: 1;
 }
 
@@ -2151,8 +2159,8 @@ html[data-theme="light"] .cz-example {
   margin-left: auto;
   padding: 7px 12px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #8b93f8, #6e76e0);
-  color: #101018;
+  background: linear-gradient(180deg, var(--primary), var(--primary-2));
+  color: var(--on-primary);
   font-size: 12px;
   font-weight: 800;
 }
@@ -2592,7 +2600,7 @@ html[data-theme="light"] .cz-example {
   width: 26px;
   max-width: 76%;
   border-radius: 6px 6px 0 0;
-  background: linear-gradient(180deg, #818cf8, #6366f1);
+  background: linear-gradient(180deg, var(--primary), var(--primary-2));
   transition: height 0.25s ease;
 }
 
@@ -2617,7 +2625,7 @@ html[data-theme="light"] .cz-example {
   transform: translateX(-50%);
   font-size: 11px;
   font-weight: 700;
-  color: #8b93f8;
+  color: var(--primary);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -3205,7 +3213,7 @@ html[data-theme="light"] .trend-caret {
 .tts-progress {
   padding: 10px;
   border-radius: 10px;
-  background: rgba(129, 140, 248, 0.08);
+  background: var(--primary-soft);
   font-size: 11px;
   color: var(--text-2);
   display: flex;
@@ -3298,7 +3306,7 @@ html[data-theme="light"] .trend-caret {
   margin-top: 12px;
   padding: 10px;
   border-radius: 10px;
-  background: rgba(129, 140, 248, 0.08);
+  background: var(--primary-soft);
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-2);
@@ -3371,33 +3379,69 @@ html[data-theme="light"] .trend-caret {
 /* ---------- 首页底部 Tab（只出现在两个首页） ---------- */
 
 .home-page.has-tabbar {
-  padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
 .home-tabs {
   position: fixed;
   left: 50%;
-  bottom: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 30;
-  width: 100%;
-  max-width: 480px;
+  width: calc(100% - 28px);
+  max-width: 452px;
   display: flex;
-  gap: 8px;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-  background: rgba(20, 21, 34, 0.94);
-  border-top: 1px solid var(--border);
-  backdrop-filter: blur(14px);
+  gap: 0;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--tabbar-bg);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 28px rgba(0, 0, 0, 0.22);
+  touch-action: none;
+  user-select: none;
 }
 
-html[data-theme="light"] .home-tabs {
-  background: rgba(255, 255, 255, 0.96);
+.home-tab-lens {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc(50% - 5px);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--tabbar-lens-bg);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.32),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 12px rgba(0, 0, 0, 0.14);
+  transition:
+    transform 0.54s cubic-bezier(0.24, 1.24, 0.36, 1),
+    background 0.26s ease,
+    box-shadow 0.26s ease;
+}
+
+.home-tabs.lens-active .home-tab-lens,
+.home-tabs.lens-gliding .home-tab-lens {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: url(#qibianci-lg-lens) blur(10px) saturate(210%) brightness(1.12);
+  -webkit-backdrop-filter: blur(12px) saturate(210%) brightness(1.12);
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.72),
+    inset -1px -1px 2px rgba(56, 189, 248, 0.28),
+    0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
 .home-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
-  padding: 9px 8px;
-  border-radius: 12px;
+  padding: 10px 8px;
+  border-radius: 999px;
   color: var(--hint);
   font-size: 13px;
   font-weight: 700;
@@ -3405,11 +3449,16 @@ html[data-theme="light"] .home-tabs {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  transition: color 0.26s ease, transform 0.24s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 
 .home-tab.active {
-  background: var(--primary-soft);
   color: var(--primary);
+}
+
+.home-tab.lens-hover {
+  transform: scale(1.08);
+  color: var(--text);
 }
 
 .home-tab-icon {
@@ -5110,7 +5159,7 @@ html[data-theme="light"] .home-tabs {
 
 .mc-btn-familiar {
   background: var(--primary-soft);
-  border: 1px solid rgba(139, 147, 248, 0.45);
+  border: 1px solid var(--primary-2);
 }
 
 .mc-summary-hero {
@@ -5389,7 +5438,7 @@ html[data-theme="light"] .home-tabs {
   padding: 12px 22px;
   border-radius: 999px;
   background: var(--primary-soft);
-  border: 1px solid rgba(139, 147, 248, 0.45);
+  border: 1px solid var(--primary-2);
   color: var(--primary);
   font-size: 16px;
   font-weight: 700;
@@ -5416,10 +5465,10 @@ html[data-theme="light"] .home-tabs {
 }
 
 /* ==========================================================================
-   0.19.5 新增：多主题（8套）、液态玻璃、10项微交互、3D翻卡堆叠、撤回与合并词表
+   0.19.5 / 0.19.6：多主题（8套）、苹果 Liquid Glass 光学材质、微交互、2×2 自测、大牌面掀牌翻转
    ========================================================================== */
 
-/* ---------- 8 套主题配色（4 深 + 4 浅） ---------- */
+/* ---------- 8 套主题配色（4 深 + 4 浅，全部独立主按钮与底栏变量） ---------- */
 
 html[data-theme-preset="claude-dark"] {
   --bg: #1e1e1c;
@@ -5435,6 +5484,10 @@ html[data-theme-preset="claude-dark"] {
   --primary: #d97757;
   --primary-2: #c26243;
   --primary-soft: rgba(217, 119, 87, 0.16);
+  --on-primary: #ffffff;
+  --primary-shadow: 0 8px 22px rgba(217, 119, 87, 0.28);
+  --tabbar-bg: rgba(36, 35, 32, 0.84);
+  --tabbar-lens-bg: rgba(217, 119, 87, 0.22);
   --amber: #e6a23c;
   --amber-soft: rgba(230, 162, 60, 0.15);
   --green: #58b982;
@@ -5461,6 +5514,10 @@ html[data-theme-preset="forest"] {
   --primary: #52b788;
   --primary-2: #3d9970;
   --primary-soft: rgba(82, 183, 136, 0.16);
+  --on-primary: #0b1913;
+  --primary-shadow: 0 8px 22px rgba(82, 183, 136, 0.26);
+  --tabbar-bg: rgba(20, 32, 27, 0.84);
+  --tabbar-lens-bg: rgba(82, 183, 136, 0.22);
   --amber: #f4b860;
   --amber-soft: rgba(244, 184, 96, 0.15);
   --green: #6ee7b7;
@@ -5487,6 +5544,10 @@ html[data-theme-preset="claude-light"] {
   --primary: #d97757;
   --primary-2: #c26243;
   --primary-soft: rgba(217, 119, 87, 0.14);
+  --on-primary: #ffffff;
+  --primary-shadow: 0 8px 20px rgba(217, 119, 87, 0.24);
+  --tabbar-bg: rgba(250, 249, 245, 0.88);
+  --tabbar-lens-bg: rgba(217, 119, 87, 0.16);
   --amber: #b45309;
   --amber-soft: #fef3c7;
   --green: #15803d;
@@ -5514,6 +5575,10 @@ html[data-theme-preset="paper"] {
   --primary: #215d4a;
   --primary-2: #194738;
   --primary-soft: rgba(33, 93, 74, 0.12);
+  --on-primary: #ffffff;
+  --primary-shadow: 0 8px 20px rgba(33, 93, 74, 0.22);
+  --tabbar-bg: rgba(248, 244, 233, 0.88);
+  --tabbar-lens-bg: rgba(33, 93, 74, 0.14);
   --amber: #b7791f;
   --amber-soft: #fef3c7;
   --green: #215d4a;
@@ -5527,67 +5592,92 @@ html[data-theme-preset="paper"] .sheet {
   background: #fbf8f0;
 }
 
-/* ---------- 液态玻璃双主题（暗夜 + 冰透） ---------- */
+/* ---------- 苹果 Liquid Glass 双主题（三层架构 + 方向性菲涅尔镜面倒角 + 超通透底栏） ---------- */
 
 html[data-theme-preset="glass-dark"] {
-  --bg: #0b1020;
-  --bg-top: #15223e;
-  --card: rgba(25, 34, 58, 0.62);
-  --card-2: rgba(36, 48, 80, 0.64);
-  --panel: rgba(52, 68, 108, 0.56);
-  --text: #eef4ff;
-  --text-2: #b8c7e8;
-  --hint: #8599c2;
-  --border: rgba(255, 255, 255, 0.16);
-  --divider: rgba(255, 255, 255, 0.09);
-  --primary: #7dd3fc;
-  --primary-2: #38bdf8;
-  --primary-soft: rgba(125, 211, 252, 0.18);
+  --bg: #080d1a;
+  --bg-top: #12203f;
+  --card: rgba(18, 27, 50, 0.42);
+  --card-2: rgba(28, 41, 74, 0.48);
+  --panel: rgba(45, 65, 112, 0.44);
+  --text: #f0f5ff;
+  --text-2: #bed0f0;
+  --hint: #8ca2cc;
+  --border: rgba(255, 255, 255, 0.14);
+  --divider: rgba(255, 255, 255, 0.08);
+  --primary: #60c5ff;
+  --primary-2: #2563eb;
+  --primary-soft: rgba(96, 197, 255, 0.18);
+  --on-primary: #071326;
+  --primary-shadow: 0 10px 26px rgba(37, 99, 235, 0.32);
+  --tabbar-bg: rgba(16, 24, 46, 0.34);
+  --tabbar-lens-bg: rgba(135, 206, 255, 0.16);
   --amber: #fcd34d;
   --amber-soft: rgba(252, 211, 77, 0.18);
   --green: #4ade80;
   --green-soft: rgba(74, 222, 128, 0.18);
   --danger: #fda4af;
   --danger-soft: rgba(253, 164, 175, 0.18);
-  --glass-surface: rgba(22, 31, 56, 0.58);
-  --glass-border: rgba(255, 255, 255, 0.2);
-  --glass-specular: rgba(255, 255, 255, 0.26);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  --glass-surface: rgba(19, 29, 54, 0.36);
+  --glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(96, 197, 255, 0.06) 100%);
+  --glass-rim-bright: rgba(255, 255, 255, 0.34);
+  --glass-rim-soft: rgba(125, 211, 252, 0.16);
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
 }
 
 html[data-theme-preset="glass-light"] {
-  --bg: #eaf2ff;
-  --bg-top: #dceaff;
-  --card: rgba(255, 255, 255, 0.66);
-  --card-2: rgba(240, 247, 255, 0.72);
-  --panel: rgba(222, 234, 252, 0.75);
+  --bg: #e7f0ff;
+  --bg-top: #d4e6ff;
+  --card: rgba(255, 255, 255, 0.42);
+  --card-2: rgba(242, 248, 255, 0.54);
+  --panel: rgba(219, 234, 254, 0.58);
   --text: #0f172a;
   --text-2: #334155;
   --hint: #64748b;
-  --border: rgba(255, 255, 255, 0.78);
+  --border: rgba(255, 255, 255, 0.58);
   --divider: rgba(15, 23, 42, 0.07);
   --primary: #2563eb;
   --primary-2: #1d4ed8;
-  --primary-soft: rgba(37, 99, 235, 0.13);
+  --primary-soft: rgba(37, 99, 235, 0.14);
+  --on-primary: #ffffff;
+  --primary-shadow: 0 10px 24px rgba(37, 99, 235, 0.24);
+  --tabbar-bg: rgba(255, 255, 255, 0.32);
+  --tabbar-lens-bg: rgba(255, 255, 255, 0.42);
   --amber: #d97706;
   --amber-soft: rgba(217, 119, 6, 0.14);
   --green: #059669;
   --green-soft: rgba(5, 150, 105, 0.14);
   --danger: #dc2626;
   --danger-soft: rgba(220, 38, 38, 0.14);
-  --glass-surface: rgba(255, 255, 255, 0.62);
-  --glass-border: rgba(255, 255, 255, 0.85);
-  --glass-specular: rgba(255, 255, 255, 0.95);
+  --glass-surface: rgba(255, 255, 255, 0.36);
+  --glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(56, 189, 248, 0.12) 100%);
+  --glass-rim-bright: rgba(255, 255, 255, 0.92);
+  --glass-rim-soft: rgba(147, 197, 253, 0.36);
   --shadow: 0 12px 32px rgba(30, 58, 138, 0.1);
 }
 
+@keyframes lgOrbFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(12px, -16px, 0) scale(1.06); }
+}
+
 html[data-glass="1"] body {
-  background:
-    radial-gradient(circle at 14% 12%, rgba(56, 189, 248, 0.24), transparent 44%),
-    radial-gradient(circle at 86% 24%, rgba(167, 139, 250, 0.22), transparent 46%),
-    radial-gradient(circle at 52% 84%, rgba(52, 211, 153, 0.18), transparent 50%),
-    linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 60%);
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 72%);
   background-attachment: fixed;
+}
+
+html[data-glass="1"] body::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 16%, rgba(56, 189, 248, 0.42), transparent 38%),
+    radial-gradient(circle at 84% 28%, rgba(168, 85, 247, 0.34), transparent 40%),
+    radial-gradient(circle at 26% 74%, rgba(52, 211, 153, 0.32), transparent 42%),
+    radial-gradient(circle at 76% 86%, rgba(59, 130, 246, 0.36), transparent 40%);
+  animation: lgOrbFloat 18s ease-in-out infinite;
 }
 
 html[data-glass="1"] .card,
@@ -5598,41 +5688,46 @@ html[data-glass="1"] .settings-card,
 html[data-glass="1"] .mc-timer-card,
 html[data-glass="1"] .cz-meaning-card,
 html[data-glass="1"] .theme-card,
+html[data-glass="1"] .big-card-face,
+html[data-glass="1"] .st-block-option,
 html[data-glass="1"] .sheet {
-  background: var(--glass-surface);
-  border-color: var(--glass-border);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: inset 0 1px 0 var(--glass-specular), var(--shadow);
+  background-color: var(--glass-surface);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(26px) saturate(210%);
+  -webkit-backdrop-filter: blur(26px) saturate(210%);
+  box-shadow:
+    inset 1.5px 1.5px 0 var(--glass-rim-bright),
+    inset -1px -1px 0 var(--glass-rim-soft),
+    var(--shadow);
+}
+
+html[data-glass="1"] .primary-btn {
+  background: linear-gradient(145deg, var(--primary), var(--primary-2));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+    var(--primary-shadow);
 }
 
 html[data-glass="1"] .home-tabs {
-  left: 14px;
-  right: 14px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  max-width: 452px;
-  margin: 0 auto;
-  padding: 6px;
-  border-radius: 999px;
-  background: var(--glass-surface);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: blur(26px) saturate(200%);
-  -webkit-backdrop-filter: blur(26px) saturate(200%);
-  box-shadow: inset 0 1px 0 var(--glass-specular), 0 14px 32px rgba(0, 0, 0, 0.2);
+  background-color: var(--tabbar-bg);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-rim-bright);
+  backdrop-filter: blur(22px) saturate(220%);
+  -webkit-backdrop-filter: blur(22px) saturate(220%);
+  box-shadow:
+    inset 1.5px 1.5px 0 var(--glass-rim-bright),
+    inset -1px -1px 0 var(--glass-rim-soft),
+    0 14px 36px rgba(0, 0, 0, 0.22);
 }
 
-html[data-glass="1"] .home-tab {
-  border-radius: 999px;
-  transition: background 0.24s ease, color 0.2s ease, transform 0.2s ease;
-}
-
-html[data-glass="1"] .home-tab.active {
-  background: var(--primary-soft);
-  box-shadow: inset 0 1px 0 var(--glass-specular);
-}
-
-html[data-glass="1"] .has-tabbar {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+html[data-glass="1"] .home-tab-lens {
+  background: var(--tabbar-lens-bg);
+  box-shadow:
+    inset 1.5px 1.5px 0 var(--glass-rim-bright),
+    inset -1px -1px 1.5px var(--glass-rim-soft),
+    0 4px 14px rgba(0, 0, 0, 0.14);
 }
 
 /* ---------- 主题选择器 ---------- */
@@ -5736,7 +5831,7 @@ html[data-glass="1"] .has-tabbar {
 }
 
 .fx-spring-back {
-  animation: fxSpringBounce 0.3s cubic-bezier(0.22, 1.4, 0.36, 1);
+  animation: fxSpringBounce 0.44s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 /* #03 跟手波纹 */
@@ -5748,7 +5843,7 @@ html[data-glass="1"] .has-tabbar {
 @keyframes fxRippleExpand {
   0% {
     transform: scale(0);
-    opacity: 0.3;
+    opacity: 0.26;
   }
   100% {
     transform: scale(1);
@@ -5762,7 +5857,7 @@ html[data-glass="1"] .has-tabbar {
   background: currentColor;
   pointer-events: none;
   transform: scale(0);
-  animation: fxRippleExpand 0.52s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  animation: fxRippleExpand 0.72s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 
 /* #02 弹性开关 */
@@ -5795,11 +5890,15 @@ html[data-glass="1"] .has-tabbar {
 
 @keyframes fxParticleFly {
   0% {
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate(-50%, -50%) scale(0.8);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(calc(-50% + var(--fx-dx)), calc(-50% + var(--fx-dy))) scale(1.15);
     opacity: 1;
   }
   100% {
-    transform: translate(calc(-50% + var(--fx-dx)), calc(-50% + var(--fx-dy))) scale(0.2);
+    transform: translate(calc(-50% + var(--fx-dx) * 1.16), calc(-50% + var(--fx-dy) + 18px)) scale(0.15);
     opacity: 0;
   }
 }
@@ -5809,7 +5908,11 @@ html[data-glass="1"] .has-tabbar {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  animation: fxParticleFly 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fxParticleFly 0.84s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-particle.firework {
+  box-shadow: 0 0 8px currentColor;
 }
 
 /* #05 SVG 勾选描边动画 */
@@ -5831,7 +5934,7 @@ html[data-glass="1"] .has-tabbar {
   stroke-linejoin: round;
   stroke-dasharray: 20;
   stroke-dashoffset: 0;
-  animation: fxCheckDraw 0.2s ease-out;
+  animation: fxCheckDraw 0.32s ease-out;
 }
 
 /* #06 液态滑块 + 同步悬浮气泡 */
@@ -5942,7 +6045,7 @@ html[data-glass="1"] .has-tabbar {
   display: grid;
   width: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.44s cubic-bezier(0.22, 1.15, 0.36, 1);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mc-flip-card.flipped {
@@ -5958,6 +6061,149 @@ html[data-glass="1"] .has-tabbar {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ---------- 整张大牌面「掀牌翻转」样式（速刷 & 记忆检测） ---------- */
+
+.qb-big-stage {
+  gap: 12px;
+  min-height: 0;
+}
+
+.big-flip-card {
+  min-height: 296px;
+}
+
+.big-card-face {
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: 18px 18px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.big-card-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.14) 48%,
+    transparent 76%
+  );
+  opacity: 0;
+  transform: translateX(-35%);
+  transition: transform 0.7s ease, opacity 0.5s ease;
+}
+
+.big-flip-card.flipped .mc-flip-front::after {
+  opacity: 0.7;
+  transform: translateX(45%);
+}
+
+.big-flip-card:not(.flipped) .mc-flip-back::after {
+  opacity: 0.6;
+  transform: translateX(45%);
+}
+
+.big-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.big-card-hint-tag {
+  font-size: 11px;
+  color: var(--hint);
+  font-weight: 600;
+}
+
+.big-card-reminder {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.big-card-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 4px;
+  text-align: center;
+}
+
+.big-card-word {
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.18;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.big-card-word.sentence {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.45;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.big-card-meaning {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.big-card-meaning.sentence {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.big-card-sub-meaning {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.big-card-foot {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--hint);
+  padding-top: 8px;
+}
+
+.mc-flip-cue {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.qb-empty-done {
+  padding: 40px 16px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--hint);
+  text-align: center;
 }
 
 .mc-flip-front {
@@ -6127,6 +6373,127 @@ html[data-glass="1"] .has-tabbar {
   max-height: 44vh;
   overflow-y: auto;
   margin-bottom: 4px;
+}
+
+/* ---------- 极速自测下半屏 2×2 大拇指方块 ---------- */
+
+.st-body-thumb {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-top: 16px;
+}
+
+.st-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 8px;
+  text-align: center;
+}
+
+.st-hero-word {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.st-hero-phonetic {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.st-hero-cn {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.st-lower {
+  margin-top: auto;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+.st-options.st-grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 0;
+}
+
+.st-block-option {
+  position: relative;
+  width: 100%;
+  min-height: 104px;
+  padding: 14px 12px;
+  border-radius: 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  transition:
+    opacity 0.34s ease,
+    transform 0.34s cubic-bezier(0.22, 1.2, 0.36, 1),
+    border-color 0.24s ease,
+    background 0.24s ease;
+}
+
+.st-block-option.dimmed {
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+}
+
+.st-block-option .st-option-text {
+  font-size: 15.5px;
+  line-height: 1.4;
+  text-align: left;
+  width: 100%;
+}
+
+.st-opt-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #062817;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.st-opt-sub {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary);
+  padding-right: 24px;
+  word-break: break-word;
+}
+
+.st-block-option.correct .st-opt-sub {
+  color: var(--green);
+}
+
+.st-block-option.wrong .st-opt-sub {
+  color: var(--danger);
 }
 
 /* ---------- 简洁无动效模式降级 ---------- */

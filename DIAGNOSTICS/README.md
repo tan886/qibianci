@@ -56,7 +56,7 @@
 
 ## 复现与定位建议
 
-1. 安装 `RELEASES/qibianci-r11.2.2.apk`。
+1. 安装最新版本 APK（当前为仓外 `qibianci-android-github-artifacts/apk/qibianci-r11.2.6.apk`，历史版本见 `RELEASES/README.md`）。
 2. 打开诊断页，确认 `state`、`backend`、`gpuFallbackReason`。
 3. 依次测试 CPU / GPU / 自动 / 混合，记录 `lastErrorDetail`。
 4. 有 USB 调试时：`adb logcat -s QibianciLlama LocalLlm`。

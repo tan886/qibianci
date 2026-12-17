@@ -1,55 +1,119 @@
 # 七遍词版本历史与历史成果档案
 
-> 本文档汇总自项目 `docs/history/**` 原始文档、本机留存的历史源码 ZIP 以及 7 个已验证 APK 的实测元信息。历史数据均经工具链实测核对，未做推算或补齐。
-
-## 一、迭代版本演进总表（R5 → R11.2.2）
-
-> 早期重构阶段记录见 `docs/history/00-项目总览/进度日志.md`（包含阶段 2 `versionCode 1`、阶段 3 `0.3.0 / versionCode 3` 等）。以下为 R5 起完整可核实序列：
-
-| 迭代代号 | `versionName` | `versionCode` | DB 版本 | 前端单测（文件 / 用例） | Java JUnit | 核心变更与已修复问题 |
-|---|---|---|---|---|---|---|
-| **R5** | `0.12.0` | `12` | v3 | 19 / 167（+ Playwright 34 步） | — | 单词/句子双轨基线、七遍排期与复习、百度 TTS 与语音缓存（v2）、离线词典（v3）、ZIP/JSON 备份 |
-| **R6** | `0.13.0` | `13` | v3 | 21 / 185（+ Playwright 75 步） | — | 新增腾讯云 TTS（TC3 签名）与 Android 系统 TTS 三端引擎、多服务商 `tts2_` 缓存键、评价触感反馈（90ms 去重） |
-| **R7** | `0.14.0` | `14` | v3 | 21 / 186（+ Playwright 85 步） | — | 单词自动发音默认开启、趋势统计兼容正序/乱序合并与历史未知键保留 |
-| **R8** | `0.15.0` | `15` | v3 | 22 / 198（+ Playwright 97 步） | — | 句子分析、词形还原与语境解析规则增强 |
-| **R9** | `0.16.0` | `16` | v3 | 24 / 218（ZIP 含 24 `.test.js`） | — | 引入 `wink-nlp@2.4.0` + `wink-eng-lite-web-model@1.8.1` 本地离线分词/词性/句法、词条释义在线编辑（解决原本拟定 R6 编号回退风险，直接定为 vc16） |
-| **R10** | `0.17.0` | `17` | v3 | 25 / 221 | — | 引入本地 `llama.cpp` + Qwen2.5-7B-Instruct 单文件模型、AI 英语助手悬浮球与对话面板、模型下载/导入/SHA-256 校验（注：R10 文档曾误写可直接降级回 R9，R11 已纠正） |
-| **R11 (R11-0)** | `0.18.0` | `18` | v3 | 28→29 / 241+ | — | 5 款 Qwen2.5 模型目录（0.5B–7B）、断点续传队列下载、Vulkan 后端支持与四模式推理框架、CMake Debug 强制 `-O3`、R11 新 JNI 签名（与 R10 旧 `.so` 不兼容） |
-| **R11.1** | `0.18.1` | `19` | v3 | 29（ZIP 含 29 `.test.js`） | — | R11 增量修订构建（注：本机 R11 ZIP 中 `package.json` 仍写 `0.18.0`，`build.gradle` 为 `0.18.1 / vc19`） |
-| **R11.2** | `0.19.0` | `20` | v3 | 30 / 260 | 10 | 新增 `ModelOperationCoordinator` 状态机解决切换模型卡死问题、按模型独立后端策略与性能测试页 `aiPerfPage` |
-| **R11.2.1** | `0.19.1` | `21` | v3 | 31 / 268 | 10 | 修复聊天导入缺失、混合模式层数上限边界（`1..nLayers-1`）、防重复加载与崩溃防护 |
-| **R11.2.2** | `0.19.2` | `22` | v3 | 32 / 277 | 13 | 修复 CPU 模式连带初始化 Vulkan 设备隐患（显式 `devices` 列表）、prefill 按真实 `n_batch` 分块、19 个原生细分错误码、三端诊断日志系统与导出 |
-| **R11.2.3** | `0.19.3` | `23` | v3 | 32 / 278 | 17 | P1 缺陷修复：`qibianci_llm.cpp` 动态拼接 JSON 防截断、Native 日志改用 `system_clock`、诊断测试套用 ChatML 模板与规范文件分享清理、`ModelOperationCoordinator` 在 `READY` 时支持管理其他未加载模型 |
-| **R11.2.4** | `0.19.4` | `24` | v3 | 33 / 288 | 17 | 新增 **记忆强度检测模式**：支持多单元勾选、看英想中 / 看中想英 / 双向混合 / 听音辨词四模式、1–30 秒自定义限时、超时与不熟自动汇总入跨单元统一「难词本」 |
-| **R11.2.6**（当前） | **`0.19.6`** | **`26`** | **v3** | **35 / 298** | **17** | 修复词库切换点击无反应、`0%` 进度读数、液态玻璃底部 tabbar 居中错位与全主题紫色残留；自测升级下部 2×2 大拇指方块布局与答对双环烟花；速刷/检测记忆升级全屏感 3D 掀牌翻转与卡片堆叠；Apple Liquid Glass 多层折射卡片与透明 SDF 透镜滑块切换动画 |
-| R11.2.5 | `0.19.5` | `25` | v3 | 34 / 294 | 17 | 难词本连对 2 次检测剔除与防误删放回、全背词场景「↩ 上一个」撤回与统一原生震动、单词/句子自动发音与速刷双方向、多词表合并、10 项微交互动效（含 3D 翻卡与卡片堆叠）及 8 套多主题（含双液态玻璃 + Claude 暖陶/暖炭） |
+> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `68464ec`）及 11 个本机留存 APK 的实测元信息。
+> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.6）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
 
 ---
 
-## 二、本机留存 APK 实测档案（7 个文件全部实测校验）
+## 一、迭代版本演进总表（R5 → R11.2.6）
 
-以下数据均在 **2026-12-10** 通过 `Get-FileHash -Algorithm SHA256`、`aapt dump badging` 与 `apksigner verify --print-certs` 实测获得：
+> 早期重构阶段记录见 `docs/history/00-项目总览/进度日志.md`（包含阶段 2 `versionCode 1`、阶段 3 `0.3.0 / versionCode 3` 等）。以下为 R5 起完整可核实序列：
+
+| 迭代代号 | `versionName` | `versionCode` | DB 版本 | 前端单测（文件 / 用例） | Java JUnit | Git Commit / 来源 | 核心变更与已修复问题 |
+|---|---|---:|---|---:|---:|---|---|
+| **R5** | `0.12.0` | `12` | v3 | 19 / 167（+ Playwright 34 步） | — | Git 前归档 | 单词/句子双轨基线、七遍排期与复习、百度 TTS 与语音缓存（v2）、离线词典（v3）、ZIP/JSON 备份 |
+| **R6** | `0.13.0` | `13` | v3 | 21 / 185（+ Playwright 75 步） | — | Git 前归档 | 新增腾讯云 TTS（TC3 签名）与 Android 系统 TTS 三端引擎、多服务商 `tts2_` 缓存键、评价触感反馈（90ms 去重） |
+| **R7** | `0.14.0` | `14` | v3 | 21 / 186（+ Playwright 85 步） | — | Git 前归档 | 单词自动发音默认开启、趋势统计兼容正序/乱序合并与历史未知键保留 |
+| **R8** | `0.15.0` | `15` | v3 | 22 / 198（+ Playwright 97 步） | — | Git 前归档 | 句子分析、词形还原与语境解析规则增强 |
+| **R9** | `0.16.0` | `16` | v3 | 24 / 218 | — | Git 前归档 | 引入 `wink-nlp@2.4.0` + `wink-eng-lite-web-model@1.8.1` 本地离线分词/词性/句法、词条释义在线编辑 |
+| **R10** | `0.17.0` | `17` | v3 | 25 / 221 | — | Git 前归档 | 引入本地 `llama.cpp` + Qwen2.5-7B-Instruct 单文件模型、AI 英语助手悬浮球与对话面板、模型下载/导入/SHA-256 校验 |
+| **R11 (R11-0)** | `0.18.0` | `18` | v3 | 28→29 / 241+ | — | Git 前归档 | 5 款 Qwen2.5 模型目录（0.5B–7B）、队列断点下载、实验性 Vulkan 入口、新 JNI 签名、`ModelOperationCoordinator`、`aiPrompt` 上下文预算、悬浮球几何记忆 |
+| **R11.1** | `0.18.1` | `19` | v3 | 29 / — | — | Git 前归档 | 增量修订构建（源码 ZIP 中 `build.gradle` 为 `0.18.1 / vc19`，`package.json` 仍写 `0.18.0`；具体代码级增量 **历史版本待确认**） |
+| **R11.2** | `0.19.0` | `20` | v3 | 30 / 260 | 10 | Git 前归档 | 默认启用 Vulkan 后端（`third_party/vulkan-headers` + Zig 交叉工具链）、`nativeBackendInfo()` 真探测、四模式策略 `backendPolicy.js`、性能页 `aiPerfPage` |
+| **R11.2.1** | `0.19.1` | `21` | v3 | 31 / 268 | 10 | Git 前归档 | 修复 `getModelRuntimeSettings` 导入缺失、混合层数上限 `1..nLayers-1`、GPU 显存预检与 `ubatch<=128`、JNI `try/catch`、`backendInfo` 线程隔离 |
+| **R11.2.2** | `0.19.2` | `22` | v3 | 32 / 277 | 13 | `65a72db` | 修复 CPU 模式连带初始化 Vulkan 设备隐患（显式 `{CPU, NULL}`）、按 `n_batch` 分块 prefill、19 细分错误码、三端诊断日志系统与导出 |
+| **R11.2.3** | `0.19.3` | `23` | v3 | 32 / 278 | 17 | `1416d0e` | P1 修复：C++ 动态拼接 JSON 防截断、Native 日志改用 `system_clock`、ChatML 诊断模板、`READY` 时允许管理未加载模型（已获手机真机确认） |
+| **R11.2.4** | `0.19.4` | `24` | v3 | 33 / 288 | 17 | `562e489` / `da99303` | 新增「记忆强度检测模式」（多单元勾选、看英想中/看中想英/双向混合/听音辨词、1–30 秒自定义限时、跨单元统一难词本） |
+| **R11.2.5** | `0.19.5` | `25` | v3 | 34 / 294 | 17 | `48e352e` | 难词本连对 2 次剔除与防误删放回、全背词场景「↩ 上一个」撤回、统一 Capacitor Haptics、单词/句子自动发音、双方向速刷、多词表合并、8 主题 + 10 项微交互 |
+| **R11.2.6**（当前） | **`0.19.6`** | **`26`** | **v3** | **35 / 298** | **17** | `68464ec` | 修复词库弹窗/0% 进度/玻璃底栏错位/18 处紫色泄漏；重构 2×2 下半屏大方块自测+烟花、大牌面 3D 掀牌、Apple Liquid Glass 与透明滑动胶囊底栏 |
+
+---
+
+## 二、0.18.0 → 0.19.6 历史版本逐版变更详录
+
+> 以下系统整理自 `0.18.0` 之后所有可由 Git 提交、源码、测试文件与归档报告核实的变更，涵盖功能、UI、数据、AI/TTS、原生 JNI、构建与测试。
+
+### 2.1 `0.18.0`（R11-0 / `vc18`，Git 初始化前，依据 `R11交付说明.md` 等归档核实）
+- **AI 模型管理与校验**：统一 `model-catalog.json`（5 款 Qwen2.5：`0.5B`、`1.5B` 默认、`3B`、`7B split`、`7B R10 兼容`），固定 `hf-mirror.com` revision；`ModelDownloadManager` 支持 `.part` 断点续传、磁盘空间预检、多文件原子提交；`ModelVerifier` 在每次加载前强制全量计算 SHA-256，严格区分官方下载与用户导入。
+- **推理生命周期与原生 JNI**：引入 `ModelOperationCoordinator`、`ModelOperationState` 与 `operationId` 防过期覆盖；采样器每次生成重建，支持逐 token 流式输出、`GEN_TIMEOUT` 超时中断、上下文裁剪（`aiPrompt.js`）与性能统计；修改 JNI 签名移除不兼容的 R10 预编译 `.so`；`CMakeLists.txt` 对 Debug 强制 `-O3` 防止首 token 极慢，并提供 `-PqibianciVulkan` 实验构建开关。
+- **UI 与设置**：AI 悬浮球支持拖动吸附边缘与位置/大小/透明度持久化（`fabGeometry.js`），新增模型中心、对话历史、性能统计页面，并在文档纠正“R9 不能直接降级覆盖 R10”的错误说明。
+- **测试**：前端 `28 → 29` 文件 / `241+` 用例。
+
+### 2.2 `0.18.1`（R11.1 / `vc19`，Git 初始化前）
+- **状态标注**：**历史版本待确认**。归档源码 ZIP `qibianci-r11-source.zip` 与 APK `qibianci-r11.apk` 证实存在 `versionName = 0.18.1` / `versionCode = 19` 的构建（其中 `package.json` 仍写 `0.18.0`），测试目录下共 29 个 `.test.js` 文件；但仓库内无独立 R11.1 变更说明文件且无 Git 提交记录，无法确认相对 `0.18.0` 的具体代码级修改内容，故不编造。
+
+### 2.3 `0.19.0`（R11.2 / `vc20`，Git 初始化前，依据 `R11.2交付说明.md` 等核实）
+- **默认 Vulkan 与硬件真探测**：默认构建开启 `GGML_VULKAN=ON`，随源码内置 `third_party/vulkan-headers` 及 NDK 29 `glslc` + Windows Zig 交叉工具链配置（提供 `-PqibianciCpuOnly` 开关）。新增 `nativeBackendInfo()` 通过 `ggml_backend_dev_count()` 与 `dlopen("libvulkan.so")` 真实探测后端设备与 Vulkan API 版本。
+- **四模式与性能页**：新增 `src/platform/llm/backendPolicy.js`（CPU / GPU / 自动 / CPU+GPU 混合决策）与按模型独立参数持久化；在 `aiPerfPage.js` 提供真机性能压测记录并作为自动模式选型依据；补充 `ModelOperationCoordinatorTest.java`（10 个 JVM JUnit 用例），前端单测升至 `30 / 260`。
+
+### 2.4 `0.19.1`（R11.2.1 / `vc21`，Git 初始化前，依据 `R11.2.1修复报告.md` 核实）
+- **紧急稳定性修复**：补齐 `src/ui/aiAssistant.js` 缺失的 `getModelRuntimeSettings` 导入（消除全模式发送 `ReferenceError`）；`backendPolicy.js` 混合模式强制 `gpuLayers <= nLayers - 1`；`modelCenter.js` 增加忙标记与防重复加载；`qibianci_llm.cpp` 全量 JNI 入口包裹 `try/catch`（捕获 `vk::SystemError`）、加载前显存预检与 GPU `ubatch <= 128` 限制；`LocalLlmPlugin.java` 将 `backendInfo` 隔离至 native 单线程缓存读取。前端新增 `r11-2-1-chat.test.js`（`31 / 268`）。
+
+### 2.5 `0.19.2`（R11.2.2 / `vc22`，Git Commit `65a72db` · `2026-12-10`）
+- **CPU 隔离与分块 prefill**：`qibianci_llm.cpp` 修复 `devices == nullptr` 导致的 CPU 模式连带初始化 Vulkan 崩溃问题（显式传 `{g_cpu_device, nullptr}`）；prefill 改为按真实 `g_n_batch` 分块执行。
+- **三端诊断日志与错误码**：`ModelErrorCodes.java` 扩展 19 项细分原生错误码与失败阶段；新增 `src/data/diagnosticLog.js`（JS 1500 条 / 1.5MB）+ Java 300 条 + C++ 500 条环形日志；新增 `src/ui/diagnosticsPage.js`（设置与模型中心直达，支持复制/导出分享/清除/快速测试）。前端新增 `r11-2-2-diagnostics.test.js`（`32 / 277`），Java 新增 `ModelErrorCodesTest.java`（合计 `13` 用例）。
+- **版本库接管审计（Commit `f972d22`）**：完成 Git 初始化并安全合入远程历史，仓库安全净化并输出 9 份接管审计文档；随后于 `1416d0e` 前后由用户将 GitHub 仓库设为 **Private**。
+
+### 2.6 `0.19.3`（R11.2.3 / `vc23`，Git Commit `1416d0e` · `2026-12-10`）
+- **P1 缺陷修复**：
+  - `qibianci_llm.cpp`：`backend_info_json()` 与 `nativeLastErrorDetail` 改用 `std::string` 动态拼接修复缓冲区截断，Native 日志时间戳改用 `system_clock::now()`。
+  - `diagnosticsPage.js`：修复诊断测试未套用 ChatML 模板问题（`buildDiagnosticTestPrompt()`），导出分享改用 `Share.share({ files })` 并在 `finally` 清理临时缓存。
+  - `ModelOperationCoordinator.java` / `ModelOperationState.java` / `ModelStateReader.java` / `LocalLlmPlugin.java`：`READY` 状态下允许管理（下载/导入/校验/删除）非当前已加载模型并在结束后恢复 `READY`。
+- **测试与真机反馈**：前端 `32 / 278`，JUnit 扩至 `17 / 17`；用户于 OnePlus Ace 5 实测常规功能与 CPU/GPU/自动 AI 正常，混合推理模式因设备兼容性报错暂搁置，后续开发重心回归背单词核心体验。
+
+### 2.7 `0.19.4`（R11.2.4 / `vc24`，Git Commits `562e489` & `da99303` · `2026-12-11`）
+- **记忆强度检测模式（`src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/data/db.js`、`src/data/settings.js`、`src/main.js`）**：
+  - 首页新增 `#/memory-check` 入口；支持多单元词库勾选合并并按词形去重，保留每词来源单元标签（`sourceBanks`）。
+  - 支持 **看英想中（`en-cn`）/ 看中想英（`cn-en`）/ 双向混合（`mixed`）/ 听音辨词（`audio`）** 四模式，以及 **1–30 秒（步进 0.5s，默认 3s）** 限时设置与顺序/乱序选择。
+  - 新增跨单元**统一「难词本」**（`banks.isUnifiedHardBank = true`、`kv` `unifiedHardBankId`）：限时超时或手动「不熟」自动汇入统一难词本并自动跳过句库与难词本自身，不污染 IndexedDB `qibianci` v3 结构，也不影响原单元进度。
+  - **测试**：新增 `tests/memory-check.test.js`（前端升至 `33 / 288`）。
+
+### 2.8 `0.19.5`（R11.2.5 / `vc25`，Git Commit `48e352e` · `2026-12-17`）
+- **难词本连对 2 次检测剔除与防误删**：`nextHardEliminationState` / `summarizeHardElimination` 支持在难词本发起专项检测，第 1 次「熟悉」排到队尾，**连续第 2 次「熟悉」才正式从难词本移除**（不熟/超时清零连对但不删原单元词表）；结束汇总页支持一键「防误删放回难词本」。
+- **全学习场景「↩ 上一个」撤回**：学习（`study.js`）、复习（`reviewPage.js`）、速刷（`quickbrush.js`）、自测（`selfTest.js`）、记忆检测（`memoryCheck.js`）统一提供撤回栈与 `restoreProgressEntry()` 单条进度快照精确回滚。
+- **统一触觉反馈（`src/platform/haptics.js`）**：将 `triggerRatingHaptic` 全面接入上述全部 5 个学习/检测场景与交互反馈（90ms 去重，Web `navigator.vibrate` 降级）。
+- **单词/句子独立自动发音与双方向速刷**：`settings.js` 新增 `autoSpeakSentence`、`quickBrushDir`、`animationsEnabled`；词/句学习、复习与速刷统一遵循「英→中出词即读，中→英点开答案后读，点击英文再读一遍」。
+- **多词表/多句表合并（`mergeBanksToNewBank`）**：首页支持勾选多个词表或句表合并去重生成新表（自动补齐缺失音标/释义/例句），原词表保持不变（`已提交，待真机验证`）。
+- **8 套主题与 10 项微交互动效（`src/ui/themes.js`、`src/ui/motion.js`、`src/styles.css`）**：在 `dark` / `light` 基础上新增 `claude-dark`、`claude-light`、`forest`、`paper`、`glass-dark`、`glass-light` 共 8 套主题；新增全局按压回弹、涟漪、粒子烟花、SVG 对勾、液态滑块气泡、数字滚动、3D 翻卡与卡片堆叠（可在设置关闭）。
+- **测试**：新增 `tests/upgrade-0195.test.js`（前端升至 `34 / 294`）。
+
+### 2.9 `0.19.6`（R11.2.6 / `vc26`，Git Commit `68464ec` · `2026-12-17`）
+- **4 项 `0.19.5` 实机 Bug 修复（`src/ui/home.js`、`src/styles.css`）**：
+  - 补全 `openBankSwitcher()` 中缺失的 `bankWord` 变量，修复首页点击切换词库弹窗无反应问题；
+  - `renderHome()` 进度百分比改读 `data.stats.totalPercent`，修复首页总进度长期显示 `0%`；
+  - 修复液态玻璃主题下 `.home-tabs` 同时继承居中偏移导致底部切换栏错位问题；
+  - 审计并清理 `src/styles.css` 中 18 处写死默认紫色，全站按钮/进度条/趋势柱/激活卡片全部跟随 8 套主题配色变量。
+- **自测、速刷、记忆检测视觉与动效升级**：
+  - `src/ui/selfTest.js` / `src/core/selftest.js`：重构为贴合单手大拇指的下半屏 **2×2 方块选项布局**，答对时未选选项淡出、命中项显示绿色对勾并触发双环烟花（`burstFireworks`），答错展示选项对应英文/中文配对反馈；
+  - `src/ui/quickbrush.js` & `src/ui/memoryCheck.js`：升级大牌面 **3D 掀牌翻转 + 透视扫光 + 底部双层卡组堆叠**；
+  - `src/ui/motion.js` / `study.js` / `reviewPage.js`：整体放慢微交互节拍，观感更舒缓。
+- **Apple Liquid Glass 光学质感与透明滑动胶囊底栏**：新增 `src/ui/liquidGlass.js`（Canvas 生成 `128×48` SDF 置换贴图 + SVG `feDisplacementMap` 折射滤镜 + `mountLiquidTabBar`），支持点击平滑滑动与手指拖曳形变切换「单词 ↔ 句子」；同步重做双液态玻璃背景极光与多层边框高光。
+- **测试**：新增 `tests/upgrade-0196.test.js`（前端升至 `35 / 298`），全量项标注为**已提交，待真机实测**。
+
+---
+
+## 三、本机留存 APK 实测档案（11 个 APK 档案，R11–R11.2.6 九个由工具链实测）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
-|---|---|---|---|---|
+|---|---|---:|---|---|
 | **R9** | `0.16.0` / `16`（文档确认） | `5,692,702` | `ffdb8e53447f8a2c82f93dfad0e45fbcc107a8366b545abf9d58dc2a837927b1` | `D:\Downloads\七遍词\R9\qibianci.apk` |
 | **R10** | `0.17.0` / `17`（文档确认） | `11,133,056` | `889d1b029cc227d7d7046f3f377a727ac0110c7bbd737b595d7e920273d026da` | `D:\Downloads\七遍词\R10\qibianci-r10.apk` |
-| **R11-0** | `0.18.0` / `18` | `10,524,581` | `5d79b2c9fdcf70217e6f1af3eaee3e9ead08b2840dff8ddc3895d2b54857c31d` | `D:\Downloads\qibianci-r11.apk` |
+| **R11-0** | `0.18.0` / `18` | `10,524,581` | `5d79b2c9fdcf70217e6f1af3eaee3e9ead08b2840dff8ddc3895d2b54857c31d` | `D:\Downloads\qibianci-r11.apk`（注：`R11交付说明.md` 内记录为 `779cd1f7...`，存在同大小不同构建哈希，原因待确认） |
 | **R11.1** | `0.18.1` / `19` | `8,727,521` | `dc21868b837babb39b7e775de777a81c0766944f663b3875f759391bdb77ea7a` | `qibianci-android-github-artifacts/apk/qibianci-r11.apk` |
 | **R11.2** | `0.19.0` / `20` | `30,400,688` | `8472a245de23886f0967b00b524c43e71dd0e47201626c80cacd7101b943cb7c` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.apk` |
 | **R11.2.1** | `0.19.1` / `21` | `18,331,997` | `2c9c7e801a321b15e5486baacd143684fb98340f8b0261184da56b25db42b414` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.1.apk` |
 | **R11.2.2** | `0.19.2` / `22` | `18,349,733` | `d8e58b9ba6c4908c5457b193e4acb95b972ed6385c8383ea55e4ae7809de452b` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.2.apk` |
 | **R11.2.3** | `0.19.3` / `23` | `18,350,745` | `1c78c1d62dacaee278f5c56c674ed07a3d493fd303be3ac3d27d288ce9de895f` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.3.apk` |
 | **R11.2.4** | `0.19.4` / `24` | `18,360,897` | `dcde4b60cd5cb14b5baee9995875ee45705b957f123e97d5edde0597115acc3d` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.4.apk` |
+| **R11.2.5** | `0.19.5` / `25` | `18,375,253` | `bd707edf9f1f1a65b622e4e9cc6131b8cf7ae96899cef6b269e731adb5fe2d1f` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.5.apk` |
 | **R11.2.6**（当前） | **`0.19.6` / `26`** | **`18,379,149`** | **`07b4388bb0fc2ff7b7143496a72d071fe0d13410e2c88af94ad2adf6ac1a327a`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.6.apk` |
-| R11.2.5 | `0.19.5` / `25` | `18,375,253` | `bd707edf9f1f1a65b622e4e9cc6131b8cf7ae96899cef6b269e731adb5fe2d1f` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.5.apk` |
 
-- **共同签名信息（11 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
-- 注：R9 与 R10 APK 在本次 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.6 九个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
+- **共同签名信息（11 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
+- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.6 九个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
 
 ---
 
-## 三、历史成果保护与升级兼容性铁律
+## 四、历史成果保护与升级兼容性铁律
 
 1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 26`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。

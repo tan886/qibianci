@@ -1,6 +1,8 @@
-# START HERE（Antigravity 首次进入必读）
+# START HERE（Antigravity / AI 工具首次进入必读）
 
-本目录是「七遍词」Android APP 的工程交接资料。当前基线是 **R11.2.2 / 0.19.2 / versionCode 22**，源码就在本仓库根目录，不是示例工程。
+> **快速接手提示**：仓库根目录已新增一站式长期交接文档 **[PROJECT_HANDOVER.md](../../PROJECT_HANDOVER.md)** 与全量审计报告 **[DOCUMENTATION_AUDIT.md](../../DOCUMENTATION_AUDIT.md)**，建议新接手的 AI 工具优先阅读 `PROJECT_HANDOVER.md`。
+
+本目录是「七遍词」Android APP 的分步工程交接资料。当前基线已演进至 **`0.19.6` / `R11.2.6` / `versionCode 26`**，源码就在本仓库根目录，不是示例工程。
 
 ## 一、先读什么（按顺序）
 
@@ -30,10 +32,10 @@
 ## 四、10 分钟快速自检
 
 ```bash
-cd PROJECT
-npm ci
-npm test          # 期望 32 个测试文件、277 个用例通过
-npm run build     # 期望生成 dist/
+cd qibianci-android-github
+npm.cmd ci
+npm.cmd test      # 期望 35 个测试文件、298 个用例通过
+npm.cmd run build # 期望生成 dist/
 ```
 
 Android 构建与真机事项见 `docs/handoff/BUILD_GUIDE.md`。没有 Android SDK/NDK 时不要求也不允许伪造 APK 构建成功。

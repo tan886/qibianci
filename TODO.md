@@ -7,8 +7,9 @@
 - [x] **P0-1 将 GitHub 仓库设为 Private**：用户已在 GitHub 将 `tan886/qibianci` 设为 Private（公开 API 返回 HTTP 404 已核实）。
 - [x] **P0-2 提交并推送接管审计文档**：已将 9 份接管文档提交并推送至 `origin/main`（`f972d22`）。
 - [x] **P0-3 0.19.3 真机常规验收（OnePlus Ace 5）**：用户已在手机完成 `0.19.3 (vc23)` 安装与日常功能测试（仅混合推理模式因设备兼容暂搁置，后续开发重心回归背单词核心功能）。
+- [x] **P0-4 本机零改动复现构建校验**：已补齐本地忽略的 `android/local.properties` 与调试签名并完成 `npm.cmd run build`、`npx.cmd cap sync android` 与 `gradlew.bat assembleDebug`（`0.19.2` `18,349,733` B；随后 `0.19.3`–`0.19.6` 均已完成本机构建与校验，证书指纹 `738c7b68...` 一致）。
+- [x] **P0-4.5 历史文档审计与长期交接体系建设**：已完成 `0.18.0–0.19.6` 全量历史追溯，更新 `README.md`、`VERSION_HISTORY.md` 及全套文档，并新建 `PROJECT_HANDOVER.md` 与 `DOCUMENTATION_AUDIT.md`。
 - [ ] **P0-5 `0.19.6 (vc26)` 真机实测**：安装 `qibianci-r11.2.6.apk` 后，实测首页点击切换词库与合并词库、各主题按钮/进度条/趋势图统一配色、苹果 Liquid Glass 通透玻璃感与底部滑动胶囊拖动手感、下半屏 2×2 大方块自测+烟花，以及速刷/记忆检测整张大牌面 3D 掀牌翻转。
-- [x] **P0-4 本机零改动复现构建校验**：已补齐本地忽略的 `android/local.properties` 与调试签名并完成 `npm.cmd run build`、`npx.cmd cap sync android` 与 `gradlew.bat assembleDebug`（`18,349,565` B，证书指纹 `738c7b68...` 一致）。
 
 ---
 

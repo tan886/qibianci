@@ -1,3 +1,5 @@
+> **重要提示**：本文档记录于 `2026-12-10` 接管审计时刻（`0.19.2 / vc22`）的历史核对实录并保留原貌；`0.19.3–0.19.6` 的最新状态、长期交接说明与全量文档审计见 [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) 与 [DOCUMENTATION_AUDIT.md](DOCUMENTATION_AUDIT.md)。
+
 # Antigravity 接管与资料交叉核对记录
 
 - **接管审计日期**：2026-12-10

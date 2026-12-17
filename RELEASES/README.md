@@ -15,5 +15,8 @@
 
 - 八个 APK 使用同一证书：`CN=Android Debug`，SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
 - 当前测试版为 `qibianci-r11.2.6.apk`（0.19.6 / versionCode 26，修复词库弹窗/掌握度%/底栏错位/18处紫色、重做苹果 Liquid Glass 光学主题与跟手滑动胶囊底栏、重构下半屏 2×2 自测+烟花与大牌面 3D 掀牌翻转）；上一版为 `qibianci-r11.2.5.apk`（0.19.5 / versionCode 25）。
+- **安装与升级规则**：
+  - 所有版本共享 `com.qibianci.app` 与同一调试签名，满足 `versionCode` 单调递增时（如从 `vc23`/`vc25` 升至 `vc26`）可直接覆盖安装，IndexedDB 学习数据、词库与 TTS 缓存保留不丢失。
+  - **严禁直接安装低 `versionCode` 旧包或卸载重装**：Android 拒绝覆盖降级，卸载会永久清空本地 IndexedDB 与 `files/models/`；如需回退请先在 APP 设置页导出 ZIP 备份。
 - 校验：`sha256sum -c SHA256SUMS.txt` 或 PowerShell `Get-FileHash`。
 - 上传 Release 时建议把 `SHA256SUMS.txt` 一并附上。

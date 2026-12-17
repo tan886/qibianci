@@ -1,6 +1,6 @@
 # 七遍词构建指南（基于本机实测工具链）
 
-> 本文档结合源码配置文件与 **2026-12-10** 本机实测环境编写，并纠正了旧交接文档中关于 Capacitor 同步资源是否入库的偏差。
+> 本文档结合源码配置文件与本机实测环境编写（最后核对日期：**2026-12-17** / `0.19.6 / vc26`），并纠正了旧交接文档中关于 Capacitor 同步资源是否入库的偏差。
 
 ## 一、本机实测环境与工具链矩阵
 
@@ -27,7 +27,7 @@
 ```powershell
 cd C:\Users\aikun\Desktop\qibianci-android-github
 npm.cmd ci
-npm.cmd test          # 期望：32 files / 277 tests passed
+npm.cmd test          # 期望：35 files / 298 tests passed
 npm.cmd run sync:android
 ```
 
@@ -37,7 +37,7 @@ npm.cmd run sync:android
    ```properties
    sdk.dir=C\:\\Users\\aikun\\AppData\\Local\\Android\\Sdk
    ```
-2. 恢复调试签名文件以保证与 R9–R11.2.2 覆盖安装兼容（切勿重新生成）：
+2. 恢复调试签名文件以保证与 R9–R11.2.6 覆盖安装兼容（切勿重新生成）：
    将外部备份 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore` 复制到：
    `android/app/qibianci-debug.keystore`
 
@@ -73,7 +73,7 @@ cd android
 
 ### Android JVM 单元测试（绕过 Gradle Worker 异常的直跑方案）
 
-当本机遇到 Gradle `testDebugUnitTest` 的 test worker `ClassNotFoundException` 时，可使用 JDK + Gradle 缓存中的 `junit-4.13.2.jar` 与 `hamcrest-core` 编译运行 `ModelOperationCoordinatorTest` 与 `ModelErrorCodesTest`（本次审计已实测 13 / 13 通过）。
+当本机遇到 Gradle `testDebugUnitTest` 的 test worker `ClassNotFoundException` 时，可使用 JDK + Gradle 缓存中的 `junit-4.13.2.jar` 与 `hamcrest-core` 编译运行 `ModelOperationCoordinatorTest` 与 `ModelErrorCodesTest`（当前共 17 个 `@Test` 用例）。
 
 ---
 
@@ -98,7 +98,8 @@ cd android
 
 ---
 
-## 五、本次审计验证边界声明
+## 五、验证记录与实测边界声明
 
-- 本次审计在只读约束下实测通过了 `npm.cmd ci`、`npm.cmd test`（32/277）、`npm.cmd run build`（Vite 产出 `dist/`）及 JVM JUnit（13/13），并对全部 7 个已有历史 APK 完成 `aapt`/`apksigner`/`SHA-256` 校验。
-- 为不向仓库写入 `android/local.properties` 或复制 `.keystore`，**本轮未重新执行 `gradlew.bat assembleDebug` 生成新 APK**；但本机所需 JDK 21、SDK 36、NDK 29.0.13113456、CMake 3.31.6、Gradle 8.14.3 缓存与 `ziglang` 均已实测存在。
+- 前端基线：已实测通过 `npm.cmd ci`、`npm.cmd test`（**35 文件 / 298 用例**）及 `npm.cmd run build`（Vite 204 模块，产出 `dist/`）。
+- 原生构建基线：本机配备 JDK 21、SDK 36、NDK 29.0.13113456、CMake 3.31.6、Gradle 8.14.3 缓存与 `ziglang`，并已完成 `0.19.2 (vc22)` 至 **`0.19.6 (vc26)`** 连续各版 `gradlew.bat assembleDebug` 构建与 `aapt` / `apksigner` / `SHA-256` 校验。
+- 真机界限：单元测试与 APK 编译通过不代表手机端渲染与交互已全部实测通过；`0.19.6` 新增交互与液态玻璃效果尚待手机安装验证。

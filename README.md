@@ -1,219 +1,147 @@
-# 七遍词 · R11 完整源码工程
+# 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-- 基线：R10（`0.17.0 / versionCode 17`）
-- 当前版本：`0.18.0 / versionCode 18`
-- applicationId：`com.qibianci.app`（未变）
-- 签名：继续使用工程内 `qibianci-debug.keystore`（与 R9/R10 相同，可覆盖安装）
-- 本地数据库：IndexedDB `qibianci` v3（R11-0 不修改结构）
-- 前端：Vite 7 + 原生 ES Modules；测试：Vitest
+> **当前源码基线**：**`0.19.6`**（`R11.2.6` / `versionCode 26`）｜`applicationId`：`com.qibianci.app`
+> **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，仓库可见性：**Private**）
+> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-17** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
-> 本工程是 R11 全阶段源码：R11-0 稳定性修复、R11-1 推理与流式优化、R11-2 多模型管理、R11-3 悬浮球升级。
-> 没有删除任何 R10 原有功能，也没有把未验证项写成“已通过”。真机验收与 Vulkan 实测结果见专项文档。
-
----
-
-## 1. R11 主要变化
-
-### R11-0 稳定性与正确性
-
-- 模型每次加载前重新完整计算 SHA-256（`ModelVerifier`），不再信任历史记录。
-- 区分“官方下载”和“用户导入”：用户导入即使哈希匹配，也只显示“与官方清单哈希一致”，不标记为官方认证。
-- 新增 `ModelOperationCoordinator` + `ModelOperationState`，所有加载/生成/停止/卸载/删除/下载/导入/校验走同一原子状态机，使用 `operationId` 防止旧任务覆盖新状态。
-- 修复模型加载中/使用中删除或覆盖的风险；删除前必须卸载。
-- 修复 AI 面板关闭、页面切后台、切换模型时的加载/生成生命周期；加载可取消，生成可停止，迟到 token 不会写入新会话。
-- 原生层新增稳定错误码 `nativeLastError()`；`llama_decode` 失败会明确上报，不再被当成正常结束。
-- JNI 资源按 sampler → context → model 逆序释放；重复 stop/unload/shutdown 安全；加载失败清理部分初始化。
-- 下载改为事务式：`.part` + 大小/Content-Range/ETag/Last-Modified/Content-Length/实际字节/磁盘空间校验 + SHA-256，最后原子替换；失败不破坏已安装模型。
-- 修复 R10 文档里的错误回退说明：**R9 的 versionCode 低于 R10，不能直接覆盖降级；卸载一定丢学习数据。**
-
-### R11-1 推理性能与流式输出
-
-- 模型级参数：上下文长度、线程数、Batch Size、最大输出、GPU 层数、temperature/top_p/top_k/重复惩罚。
-- 采样器每次生成重建，参数即时生效；支持真正的逐 token 流式输出。
-- UI 使用 `requestAnimationFrame` 合并 token 更新，避免高频重绘；首 token 立即显示，后续持续追加。
-- 首 token 超时 / 长时间无输出会自动停止并返回 `GEN_TIMEOUT`。
-- 上下文预算管理：优先保留系统提示词、当前问题和最近历史；超出时丢弃最旧历史并明确提示“上下文已压缩”。
-- 新增 AI 性能统计：首字延迟、总时长、输出 token、tok/s、prefill token、后端、上下文、GPU 层数、线程、可用内存、设备温度状态（Android 10+）。
-- 普通界面只显示简洁指标，性能页可切换高级信息。
-
-### R11-2 多模型管理
-
-- 统一模型清单 `android/app/src/main/assets/model-catalog.json`，Java 与前端读取同一份文件，不在多个页面硬编码。
-- 首批：Qwen2.5-0.5B / 1.5B / 3B / 7B（官方 Q4_K_M），以及 R10 已下载的 7B 单文件兼容包。
-- 每个模型独立下载、暂停、继续、取消、删除、校验、加载、卸载、设为当前、重命名。
-- 单模型驻留：切换前停止生成并卸载旧模型；不会同时占用两份大内存。
-- 下载中心集成在模型中心：进度、百分比、已下载/总大小、速度、剩余时间、排队、断点续传、失败重试、下载完成自动校验。
-- 用户可通过系统文件选择器导入单文件 GGUF；分两段的官方 7B 会明确提示使用下载，不做假导入。
-- 官方模型固定 revision，避免 main 分支漂移。
-
-### R11-3 AI 悬浮球
-
-- 长按或移动进入拖动，松手自动吸附左/右边缘，纵向位置保留。
-- 小/中/大三档尺寸，透明度 30%–100%，可关闭文字。
-- 位置、大小、透明度、边缘吸附保存到本机，下次打开恢复。
-- 关闭后可从设置重新开启；支持恢复默认位置。
-- AI 面板新增：模型入口、聊天历史、新建对话、停止生成、复制、重新生成、模式切换、纠错快捷入口、上下文压缩提示。
-
----
-
-## 2. 模型清单（R11-0 固定四种规格 + R10 兼容包）
-
-| 模型 | 量化 | 大小 | 文件数 | 建议可用内存 |
-|---|---|---:|---:|---:|
-| Qwen2.5-0.5B-Instruct | Q4_K_M | 491,400,032 B | 1 | 1.2 GB |
-| Qwen2.5-1.5B-Instruct（默认） | Q4_K_M | 1,117,320,736 B | 1 | 2.3 GB |
-| Qwen2.5-3B-Instruct | Q4_K_M | 2,104,932,768 B | 1 | 3.8 GB |
-| Qwen2.5-7B-Instruct | Q4_K_M | 4,683,073,632 B | 2（split） | 7.0 GB |
-| Qwen2.5-7B-Instruct（R10 兼容包） | Q4_K_M | 4,683,074,240 B | 1 | 7.0 GB |
-
-- 真实文件名、SHA-256、固定 revision、下载地址模板全部在 `model-catalog.json`。
-- SHA-256 来自仓库 LFS 元数据（2026-11-29 实测查询），**本轮没有下载 4.4GB 文件做独立复核**；这一点在模型说明和测试报告中明确标注。
-- 官方包走 `https://hf-mirror.com/{repo}/resolve/{revision}/{file}`；不是编造的下载地址。
-
-详见 `R11模型清单与下载说明.md`。
-
----
-
-## 3. 环境与构建
-
-| 软件 | 版本 |
+| 核心指标 | 当前实测基线 |
 |---|---|
-| JDK | 21 |
-| compileSdk / targetSdk | 36 |
-| minSdk | 24 |
-| NDK | 29.0.13113456 |
-| CMake | 3.31.6 |
-| Gradle / AGP | 8.14.3 / 8.13.0 |
-| Node | 20+（本轮 22/24 均可） |
-
-```bash
-npm ci
-npm test
-npm run build
-
-npx cap sync android
-cd android
-./gradlew assembleDebug
-```
-
-APK 输出：`android/app/build/outputs/apk/debug/app-debug.apk`
-
-> **预编译 `.so`：** R11 修改了 JNI 签名，R10 的 `libqibianci_llm.so` 不兼容，已从 `jniLibs` 移除。
-> 本工程默认用 `third_party/llama.cpp` 源码经 CMake 编译；`-PqibianciPrebuiltNative` 只有在放入
-> 由 R11 源码编译的新 `.so` 后才可用，否则 Gradle 会直接报错，避免生成运行时崩溃的 APK。
-
-### Vulkan 实验构建（默认关闭）
-
-```bash
-cd android
-./gradlew assembleDebug -PqibianciVulkan
-```
-
-- 必须显式加参数；默认包永远 CPU。
-- 需要可用的 Vulkan SDK / glslc 与 Adreno 驱动支持。
-- **编译成功不等于 GPU 加速成功**。必须在真机上确认 GPU 实际参与推理，并对比 CPU/Vulkan 的首 token、tok/s、内存、温度、稳定性，才能标记有效。
-- 详见 `R11性能测试报告.md`。
+| 应用版本 | `versionName = 0.19.6` / `versionCode = 26`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java + JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
+| Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
+| 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，R9–R11.2.6 同证书可覆盖升级） |
+| 自动化测试 | 前端 Vitest **35 文件 / 298 用例通过**；Android JVM JUnit **17 用例** |
+| 最新测试包 | `qibianci-r11.2.6.apk`（`18,379,149` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
-## 4. 目录结构（关键部分）
+## 1. 核心功能全景
+
+### 1.1 七遍记忆学习与复习系统（核心业务）
+- **七遍记忆算法**（`src/core/constants.js`、`scheduler.js`、`review.js`）：`stage 0–7`，第 1/2 遍当组内完成，第 3–7 遍按 30 分钟 → 12 小时 → 36 小时 → 84 小时 → 168 小时滚动排期，支持模糊 0.6 系数、自主复习 +12 小时、`stage 2–6` 零值排期自愈。
+- **双模式与双轨学习**：支持**单词库**与**句子库**切换、**顺序轨**与分份内确定性**乱序轨**、断点草稿自动保存（切后台/退出强制落盘）、**多词表/多句表合并去重生成新表**（`mergeBanksToNewBank`，保留原词表与原进度）。
+- **记忆强度检测与统一难词本（`0.19.4`–`0.19.6`）**：
+  - 支持多单元勾选合并检测，提供 **看英想中 / 看中想英 / 双向混合 / 听音辨词** 四模式与 **1–30 秒自定义限时**；超时或手动点「不熟」自动加入跨单元统一「难词本」。
+  - 在难词本内发起记忆检测支持**连续答对 2 次自动剔除**（第 1 次排回队尾，不熟/超时清零连对），并支持**防误删一键放回**，原单元词表及学习进度完全不受影响（`0.19.5` 新增，待真机实测）。
+- **学习、复习与测试场景增强（`0.19.5`–`0.19.6`）**：
+  - **全背词场景「↩ 上一个」撤回**：学习、复习、速刷、自测、记忆检测均支持回到上一题并回滚刚写入的单条进度（待真机实测）。
+  - **自测重构（`0.19.6`）**：下半屏 **2×2 大拇指方块布局**，答对时其余项淡出、命中项亮起绿色对勾并触发**双环烟花庆祝动效（`burstFireworks`）**，答错显示配对词义反馈（待真机实测）。
+  - **双方向速刷与 3D 大牌面掀牌（`0.19.5`–`0.19.6`）**：速刷支持 `英→中` / `中→英` 切换；速刷与记忆检测采用**全屏感 3D 掀牌翻转 + 透视扫光 + 底部双层卡片堆叠**（待真机实测）。
+  - **自动发音独立控制**：设置页拆分 `autoSpeakWord`（单词）与 `autoSpeakSentence`（句子）开关，统一遵循「英→中出词即读，中→英点开答案后读，点击英文再读一遍」。
+  - **统一触觉反馈**：`@capacitor/haptics`（90ms 去重 + Web `navigator.vibrate` 降级）接入学习/复习/速刷/自测/记忆检测与底栏拖动。
+- **8 套视觉主题与微交互动效（`0.19.5`–`0.19.6`）**：
+  - 8 套预设：`曜石夜紫`、`Claude 暖炭`、`森林墨绿`、`液态玻璃 · 暗夜`、`晴空白昼`、`Claude 暖陶`、`暖纸护眼`、`液态玻璃 · 冰透`。
+  - `0.19.6` 清理全站 18 处写死默认紫色，并基于 Apple Liquid Glass 特性重做双液态玻璃（多层折射、边缘高光、动态环境光）与基于 SDF 置换贴图（`feDisplacementMap`）的**透明可拖动滑动透镜底栏（`src/ui/liquidGlass.js`）**（待真机实测）。
+  - 10 项微交互动效（按压回弹、跟手波纹、双环烟花、SVG 对勾、液态滑块气泡、数字滚动、3D 掀牌、卡片堆叠等），可在设置中关闭减少动效。
+- **词典、离线 NLP 与统计**：支持词库/句库/离线词典导入；集成 `wink-nlp@2.4.0` + `wink-eng-lite-web-model@1.8.1` 实现纯离线句子分词、词性、词形还原、浅层句法分析与点击查词；打卡、连续天数与每日学习趋势统计。
+
+### 1.2 三端 TTS 与数据备份
+- **三端 TTS 引擎（`src/platform/tts/`）**：百度智能云 TTS（OAuth + MP3 缓存）、腾讯云 TTS（TC3-HMAC-SHA256 + 140 字分段）、Android 系统 TTS（`SystemTtsPlugin`，列举真实音色并持久化语速）。密钥仅由用户在 APP 内填写并保存在本机，默认导出自动剥离。
+- **缓存与备份**：云端 TTS 音频缓存于 IndexedDB `tts` store（`tts2_*` 键隔离并兼容 R5 旧 `tts_*` 缓存）；支持纯 JSON 备份与含音频的 ZIP 备份（`jszip` + Capacitor Filesystem/Share），每日 20:00 本地提醒（`@capacitor/local-notifications`）。
+
+### 1.3 本地 GGUF AI 助手与三端诊断（R10–R11.2.3）
+- **多模型目录（`MODEL_CATALOG/model-catalog.json`）**：Qwen2.5-0.5B / 1.5B / 3B / 7B（官方 split 2 文件）及 R10 7B 兼容单文件；固定 `hf-mirror.com` revision，支持队列/断点续传下载、本地 GGUF 导入、加载前全量 SHA-256 校验与独立参数配置。
+- **并发状态机与四模式推理**：`ModelOperationCoordinator` 串行控制加载/生成/停止/卸载/管理，支持 CPU / GPU（Vulkan）/ 自动 / 混合四模式（CPU 显式传入 `{CPU, NULL}` 设备列表防止连带初始化 Vulkan）。
+- **AI 悬浮球与三端诊断中心**：可拖动吸附边缘悬浮球、多会话对话历史、按模型实测性能页（`aiPerfPage`）、JS 1500 / Java 300 / C++ 500 三端环形诊断日志、19 细分原生错误码与导出分享。
+- **已知实机验证结论（`0.19.3` 用户手机实测）**：常规学习与 CPU/GPU/自动 AI 模式工作正常；**CPU+GPU 混合模式在当前设备已知存在兼容性报错**，已暂搁置（详见 `KNOWN_ISSUES.md`），后续开发重心回归背单词核心体验。
+
+---
+
+## 2. 最近版本演进摘要（0.18.0 → 0.19.6）
+
+> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.6` 由 Git `main` 逐提交追踪。
+
+| 版本 | `vc` | 核心里程碑 |
+|---|---:|---|
+| `0.18.0`（R11-0） | 18 | 5 款 Qwen2.5 模型目录、队列断点下载、可取消 SHA-256 校验、流式生成/超时/上下文裁剪、AI 悬浮球、新 JNI 签名与 CMake `-O3` |
+| `0.18.1`（R11.1） | 19 | 增量构建版本（具体代码级 diff **历史版本待确认**，见 `VERSION_HISTORY.md`） |
+| `0.19.0`（R11.2） | 20 | 启用默认 Vulkan 后端（`third_party/vulkan-headers` + Zig 主机编译）、`ModelOperationCoordinator` 状态机、四模式策略、性能统计页 |
+| `0.19.1`（R11.2.1） | 21 | 修复 `getModelRuntimeSettings` 缺失导入、混合层数封顶 `nLayers-1`、显存预检、JNI 全量 `try/catch`、`backendInfo` 线程隔离 |
+| `0.19.2`（R11.2.2） | 22 | `65a72db` Git 基线：CPU 显式 `{CPU, NULL}` 隔离 Vulkan、按 `n_batch` 分块 prefill、19 细分错误码、三端诊断日志中心 |
+| `0.19.3`（R11.2.3） | 23 | `1416d0e` P1 修复：C++ 动态 JSON 防截断、`system_clock` 时间戳、ChatML 诊断测试模板、`READY` 状态热管理未加载模型（已真机实测） |
+| `0.19.4`（R11.2.4） | 24 | `562e489` / `da99303` 新增「记忆强度检测模式」（四模式 + 1–30s 限时 + 跨单元统一难词本） |
+| `0.19.5`（R11.2.5） | 25 | `48e352e` 难词本连对 2 次剔除与防误删放回、全场景「↩ 上一个」撤回、统一 Haptics 震动、单词/句子自动发音、多词表合并、8 主题 + 10 项微交互 |
+| `0.19.6`（R11.2.6） | 26 | `68464ec` 修复词库弹窗/0% 进度/玻璃底栏错位/18 处紫色泄漏；重构 2×2 大方块自测+烟花、大牌面 3D 掀牌与 Apple Liquid Glass 透明滑块底栏 |
+
+---
+
+## 3. 工程目录结构
 
 ```text
-src/
-├── core/
-│   ├── aiPrompt.js            # 提示词、模式、上下文裁剪（纯函数）
-│   ├── modelCatalog.js        # 统一模型清单读取与展示
-│   └── ...
-├── data/
-│   ├── modelSettings.js       # 每个模型独立运行参数
-│   ├── modelAliases.js        # 模型显示名称
-│   ├── aiPerf.js              # 本机性能记录
-│   └── ...
-├── platform/
-│   ├── aiHistory.js           # 多会话聊天历史（localStorage）
-│   └── llm/
-│       ├── localLlm.js        # 加载/流式生成/取消/超时
-│       └── modelManager.js    # 多模型下载/导入/删除/校验
-├── ui/
-│   ├── aiAssistant.js         # AI 面板
-│   ├── aiFab.js               # 悬浮球拖动/吸附/记忆
-│   ├── fabGeometry.js         # 悬浮球纯几何逻辑
-│   ├── modelCenter.js         # 模型中心/下载管理/参数
-│   ├── aiHistoryPage.js       # 聊天历史
-│   ├── aiPerfPage.js          # 性能统计
-│   └── settings.js
-android/app/src/main/java/com/qibianci/app/
-├── LocalLlmPlugin.java
-├── ModelManagerPlugin.java
-├── ModelVerifier.java
-├── ModelRegistry.java
-├── ModelStateReader.java
-├── ModelOperationCoordinator.java
-├── ModelOperationState.java
-├── ModelErrorCodes.java
-├── ModelDownloadManager.java
-├── ModelTaskExecutors.java
-└── SystemTtsPlugin.java
-android/app/src/main/cpp/qibianci_llm.cpp
-android/app/src/main/assets/model-catalog.json
+qibianci-android-github/
+├── src/
+│   ├── main.js                       # 15 条 Hash 路由与串行页面渲染调度
+│   ├── styles.css                    # 8 套主题变量、Liquid Glass、3D 掀牌与动效样式
+│   ├── core/                         # 纯算法：scheduler/review/selftest/memoryCheck/stats/trend/aiPrompt/modelCatalog 等
+│   ├── data/                         # IndexedDB qibianci v3 (db.js)、settings.js、ttsCache.js、dict.js、diagnosticLog.js 等
+│   ├── nlp/                          # wink-nlp 本地英语分词、词性、词形还原、浅层句法
+│   ├── platform/                     # 备份、通知、haptics.js、tts/(baidu/tencent/system/engine)、llm/(backendPolicy/localLlm/modelManager)
+│   └── ui/                           # 页面与组件：home、study、reviewPage、quickbrush、selfTest、memoryCheck、themes、motion、liquidGlass、settings、modelCenter、aiAssistant、aiFab、diagnosticsPage 等
+├── android/app/src/main/
+│   ├── java/com/qibianci/app/        # 12 个原生类（MainActivity/LocalLlmPlugin/ModelOperationCoordinator/ModelDownloadManager/SystemTtsPlugin 等）
+│   ├── cpp/                          # qibianci_llm.cpp、CMakeLists.txt、host-toolchain-zig.cmake.in
+│   └── assets/model-catalog.json     # 内置模型清单（与 MODEL_CATALOG/model-catalog.json 一致）
+├── android/app/src/test/java/...     # ModelOperationCoordinatorTest.java + ModelErrorCodesTest.java（17 个 @Test）
+├── third_party/                      # llama.cpp (1.1.0 / ggml 1.1.1) 与 vulkan-headers
+├── tests/                            # Vitest 单元测试（35 个文件 / 298 个用例）
+├── MODEL_CATALOG/                    # 模型清单、校验哈希与下载说明
+├── DIAGNOSTICS/ & RELEASES/          # 诊断文档、APK SHA256SUMS.txt 与发布记录
+├── docs/handoff/ & docs/history/     # 交接指南与 R5–R11.2.2 历史快照
+├── PROJECT_HANDOVER.md               # 新 AI 工具一站式接手交接总文档
+├── DOCUMENTATION_AUDIT.md            # 历史版本追溯与文档全量审计报告
+├── VERSION_HISTORY.md                # 完整版本历史与 APK 档案
+└── AGENTS.md / GEMINI.md / .agents/  # 项目工程保护与开发规则
+```
+
+- 仓外交付目录：`C:\Users\aikun\Desktop\qibianci-android-github-artifacts\`（不入 Git），存放各版测试 APK、调试签名 `signing/qibianci-debug.keystore` 与 `SHA256SUMS.txt`。
+
+---
+
+## 4. 环境与构建方法（Windows PowerShell）
+
+| 组件 | 实测基线 | 说明 |
+|---|---|---|
+| Node.js / npm | Node `24.22.1` / npm `11.19.1` | PowerShell 下须用 `npm.cmd` / `npx.cmd` |
+| JDK / Android SDK | Temurin JDK 21 / `compileSdk 36` / `targetSdk 36` / `minSdk 24` | 需在本机创建 `android/local.properties` 指定 `sdk.dir` |
+| NDK / CMake / Gradle | NDK `29.0.13113456` / CMake `3.31.6` / Gradle `8.14.3` / AGP `8.13.0` | 默认启用 `GGML_VULKAN=ON`，Windows 需 `python` + `ziglang` |
+
+> **全新克隆必读**：`android/.gitignore` 排除了 Capacitor 同步产物，克隆后须先运行 `npm.cmd ci` 与 `npm.cmd run sync:android` 才会生成 `android/app/src/main/assets/public` 等文件，且需将外部调试签名 `qibianci-debug.keystore` 放回 `android/app/`（不可入库）才能沿用同签名覆盖升级。
+
+```powershell
+# 1. 安装依赖与运行全部前端单测（期望 35 文件 / 298 用例通过）
+npm.cmd ci
+npm.cmd test
+
+# 2. 构建前端并同步到 Android 工程
+npm.cmd run sync:android
+
+# 3. 编译 Debug APK（默认含 Vulkan；加 -PqibianciCpuOnly 可构建纯 CPU 排查包）
+Set-Location android
+.\gradlew.bat assembleDebug
 ```
 
 ---
 
-## 5. 数据、备份与升级
+## 5. 测试、发布与诚实验证边界
 
-- 数据库仍为 `qibianci` v3，R11-0 没有升级 schema。
-- R11 的 `versionCode 18`，可覆盖安装 R10（同签名），IndexedDB 与 localStorage 保留。
-- **不能直接覆盖安装 R9**（versionCode 16 更低，Android 拒绝降级）；正确回退流程见 `R10数据兼容说明.md` 第 7 节与 `R11升级与数据兼容说明.md`。
-- 备份包含：词库、句库、学习/复习进度、打卡、设置、词典以外的学习数据，可选发音缓存。
-- 备份不包含：AI 聊天记录、词典库、模型文件、模型校验记录；语音密钥默认不包含。
-- 模型文件位于应用私有目录 `files/models/`，卸载 APP 会删除，需要重新下载。
-
----
-
-## 6. 测试与验证状态
-
-已在本机执行：
-
-- `npm ci` 成功。
-- `npm test`：**28 个测试文件 / 241 个用例全部通过**（含 R11 模型清单、提示词/上下文、悬浮球几何）。
-- `npm run build` 成功。
-- `npx cap sync android` 成功；Gradle `assembleDebug` **BUILD SUCCESSFUL**，产出 arm64-v8a APK。
-- APK 已用 `aapt2` / `apksigner` 校验：`com.qibianci.app`、`18` / `0.18.0`、minSdk 24、targetSdk 36、
-  签名证书与工程 keystore 一致；SHA-256 见外部 `SHA256SUMS-R11.txt`。
-- 模型清单的 SHA-256/大小来自仓库 LFS 元数据实测查询，未下载大文件独立复核。
-
-未在本机执行（缺少真机）：
-
-- 真机安装、覆盖升级、TTS、模型下载/导入、7B 加载与生成、内存/温度/长时间稳定性。
-- Vulkan 构建与 GPU 实际推理对比。
-
-所有未执行项在 `R11测试报告.md`、`R11已知问题与未验证清单.md` 中标注“未验证”，不写成通过。
+- **前端单测**：`0.19.6` 当前源码实测 `35` 个测试文件 / `298` 个用例全部通过；Vite 生产构建 `204` 模块通过。
+- **Android JUnit & Debug APK**：`17` 个 JVM 单测与 `assembleDebug` 在本机工具链均已实测通过；`0.19.6 (vc26)` APK 大小为 `18,379,149` B（`aapt`/`apksigner` 已验）。
+- **真机实测边界（严禁虚报）**：
+  - `0.19.3` 已完成手机常规验收与 CPU/GPU/自动模式确认，混合推理模式因设备兼容性报错暂搁置。
+  - `0.19.4–0.19.6` 新增的**记忆强度检测、难词本 2 次连对剔除、全场景撤回、2×2 自测烟花、大牌面 3D 掀牌与苹果 Liquid Glass 透明滑块底栏**已完成自动化单测与 APK 打包，**尚待手机安装 `qibianci-r11.2.6.apk` 真机实测**。
+  - 遗留未解决项与技术债见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md) 与 [FEATURE_STATUS.md](FEATURE_STATUS.md)。
 
 ---
 
-## 7. 文档索引
+## 6. 核心文档索引
 
-- `R11功能说明.md`
-- `R11模型清单与下载说明.md`
-- `R11升级与数据兼容说明.md`
-- `R11测试报告.md`
-- `R11性能测试报告.md`
-- `R11已知问题与未验证清单.md`
-- `R11交付说明.md`
-- `R11-0实施计划.md`、`R11-0技术风险补充.md`
-- `七遍词项目接手审计报告.md`
-
-R5–R9 的文档属于历史归档，仅用于追溯，不代表 R11 现状。
-
----
-
-## 8. 已知限制（诚实声明）
-
-1. APK 已构建（arm64-v8a，debug 签名，与 R10 同一 keystore），但**没有真机安装验证**；覆盖升级、模型下载/生成、TTS、悬浮球等运行时行为尚未验证。
-2. Vulkan 仅提供可选构建入口；本轮未构建 Vulkan 包，也未在真机确认 GPU 参与推理，因此不声称 GPU 加速有效。
-3. 7B 官方仓库是两段 split GGUF：下载器支持多文件顺序下载与逐文件校验；文件导入只支持单文件模型。
-4. 下载没有前台服务，APP 进程被系统杀死后会停止；`.part` 与 `download.json` 保留，下次进入模型中心可继续。
-5. 下载完成提示目前是应用内提示与页面状态，不含系统通知栏通知。
-6. Flash Attention 未在真机验证，默认不启用。
-7. R10 源码包缺少 `third_party/llama.cpp/src/models/`，R11 已按上游匹配版本补回；没有它原生编译必失败。
+- **长期接手总入口**：[PROJECT_HANDOVER.md](PROJECT_HANDOVER.md)
+- **项目规则红线**：[AGENTS.md](AGENTS.md)
+- **项目总览与当前状态**：[PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md)、[PROJECT_STATUS.md](PROJECT_STATUS.md)
+- **完整版本演进（R5–R11.2.6）**：[VERSION_HISTORY.md](VERSION_HISTORY.md)
+- **功能实现与真机边界**：[FEATURE_STATUS.md](FEATURE_STATUS.md)
+- **系统架构与数据/原生设计**：[ARCHITECTURE.md](ARCHITECTURE.md)
+- **构建、GitHub 工作流与发布**：[BUILD_GUIDE.md](BUILD_GUIDE.md)、[GITHUB_WORKFLOW.md](GITHUB_WORKFLOW.md)、[RELEASES/README.md](RELEASES/README.md)
+- **已知问题、待办与审计报告**：[KNOWN_ISSUES.md](KNOWN_ISSUES.md)、[TODO.md](TODO.md)、[DOCUMENTATION_AUDIT.md](DOCUMENTATION_AUDIT.md)
+- **历史归档（只读追溯）**：[历史文档说明.md](历史文档说明.md)、`docs/history/`

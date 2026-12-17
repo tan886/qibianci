@@ -1,20 +1,26 @@
-# 七遍词已知问题与技术债清单（基于 0.19.2 / R11.2.2 源码审计）
+# 七遍词已知问题与技术债清单（基于 0.19.6 / R11.2.6 源码与实测审计）
 
-> 本清单严格区分：**阻塞级真机未验证项**、**本次源码逐行审计新发现的缺陷/隐患**、**环境/兼容与文档冲突**。
+> 本清单严格区分：**真机实测与待验证边界**、**源码定位的缺陷/技术债**、**环境/兼容与文档口径**。
 
 ---
 
-## 一、阻塞级：真机测试结论全面缺失
+## 一、真机验证进度与未验证项
 
-R11.2.2 针对四模式聊天的修复目前仅通过了**源码核对 + 前端 Vitest（32/277）+ JVM JUnit（13/13）**，本机无连接的 Android 真机（目标设备 OnePlus Ace 5 / Android 15 / Adreno 750）或运行中的模拟器，以下场景全部**未验证**：
+1. **`0.19.3 (vc23)` 真机阶段性反馈（OnePlus Ace 5）**：
+   - 用户已完成 `0.19.3` 安装实测，常规背词学习功能及本地 AI 的 CPU / GPU / 自动模式工作正常；
+   - **已知限制**：**CPU+GPU 混合推理模式在当前设备已知存在兼容性报错**，用户已决定暂搁置混合模式折腾，后续开发重心回归背单词核心功能体验。
+2. **`0.19.5` 实机反馈的 4 项 UI 问题（已于 `0.19.6 / 68464ec` 修复并附单测，待真机复测）**：
+   - 首页点击「我的词库 ▾」无反应（已修复 `openBankSwitcher()` 缺失 `bankWord`）；
+   - 首页总掌握度长期显示 `0%`（已修复 `renderHome()` 改读 `data.stats.totalPercent`）；
+   - 液态玻璃主题底部 `.home-tabs` 居中偏移错位（已修复）；
+   - 18 处写死默认紫色导致切换主题配色割裂（已全量替换，并通过 `tests/upgrade-0196.test.js` CSS 审计）。
+3. **当前版本 `0.19.6 (vc26)` 待真机验证清单**：
+   - 苹果 Liquid Glass 双主题卡片质感、动态环境光及透明可拖动 SDF 透镜底栏（`src/ui/liquidGlass.js`）在 Android 系统 WebView 下的实机帧率与跟手体验；
+   - 记忆强度检测、难词本连对 2 次剔除与防误删放回、全场景「↩ 上一个」撤回、单词/句子自动发音、多词表/句表合并去重；
+   - 自测下半屏 2×2 大拇指方块布局与答对双环烟花、速刷/检测记忆大牌面 3D 掀牌翻转与卡片堆叠；
+   - 每日 20:00 本地通知在 Android 13–15 权限与电池优化下的触发、同签名覆盖升级后的数据连续性、三端 TTS 真机播放。
 
-1. **CPU 模式真实对话**：显式 `{CPU, NULL}` 设备列表后，在真机能否正常首 token 输出并完成多轮对话。
-2. **GPU（Vulkan）模式真实对话**：Adreno 750 真实加载及 warmup 时驱动层的实际表现；若失败，Java/JS 侧记录到的真实 `vk::SystemError` 错误文本仍未知。
-3. **自动模式与混合模式**：自动模式真实选型结果与推理一致性；`1..nLayers-1` 混合卸载在真机是否仍触发 `GGML_ABORT` 或内存不足闪退。
-4. **高频切换与长时稳定性**：连续切换模型/模式 20 次是否发生内存泄漏；7B 模型在 7.0 GiB 安全线以上真机运行 30 分钟的稳定性、发热与降频情况。
-5. **交互与系统能力**：停止生成中断响应、诊断日志系统分享导出、每日 20:00 本地通知在 Android 13–15 权限与电池优化下的触发、同签名覆盖安装后的 IndexedDB 数据连续性、三端 TTS 真机播放。
-
-> **结论边界**：拿到真机导出日志前，禁止宣称“聊天已恢复”或“Vulkan 已可用”。
+> **结论边界**：未经真机安装 `qibianci-r11.2.6.apk` 实测前，新增 UI/交互/液态玻璃变更仅标注为「已提交，待真机验证」。
 
 ---
 
@@ -65,8 +71,8 @@ R11.2.2 针对四模式聊天的修复目前仅通过了**源码核对 + 前端 
 
 1. **Android 7.x（API 24/25）Vulkan 符号兼容边界**：`CMakeLists.txt:66-74` 选用了 NDK 最高 API 目录（API 36）的 `libvulkan.so` 存根以保证 Vulkan 1.1+ 符号在链接期可用；低版本设备若缺少对应符号，`System.loadLibrary("qibianci_llm")` 可能失败（APP 其余学习功能正常，仅本地 AI 不可用；目标机 Android 15 不受影响）。
 2. **NDK 29 `glslc` 扩展限制**：部分高级 shader 扩展（cooperative_matrix、integer_dot_product 等）会告警跳过，属预期行为。
-3. **PowerShell 执行策略与 Gradle 测试**：本机 PowerShell 禁止直接执行 `npm.ps1`（须改用 `npm.cmd` 或 `cmd /c npm`）；`gradle testDebugUnitTest` 历史上在部分环境曾出现 test worker `ClassNotFoundException`，可改用直接 `javac` + `java org.junit.runner.JUnitCore` 运行 JVM 单测（本次已验证 13/13 通过）。
-4. **文档冲突与纠正记录**：
+3. **PowerShell 执行策略与 Gradle 测试**：本机 PowerShell 禁止直接执行 `npm.ps1`（须改用 `npm.cmd` 或 `cmd /c npm`）；`gradle testDebugUnitTest` 历史上在部分环境曾出现 test worker `ClassNotFoundException`，可改用直接 `javac` + `java org.junit.runner.JUnitCore` 运行 JVM 单测（当前共 17 个 `@Test` 用例）。
+4. **文档冲突与纠正记录（已于 2026-12-17 全面同步至 `0.19.6 / vc26`）**：
    - **同步资源入库表述冲突**：`GITHUB_SETUP.md:57` 称保留了 `android/app/src/main/assets/public/` 以保证克隆后直接构建；但实测 `android/.gitignore:93-101` 排除了 `assets/public`、`capacitor.config.json`、`capacitor.plugins.json`、`res/xml/config.xml` 和 `capacitor-cordova-android-plugins`。**事实行为**：新克隆后必须运行 `npm.cmd ci` 和 `npm.cmd run sync:android` 重新生成上述文件，才能运行 Gradle 构建。
-   - **GitHub 仓库名称与可见性差异**：`ANTIGRAVITY_IMPORT.md` 与 `GITHUB_SETUP.md` 均假设仓库名为 `qibianci-android` 且为 **Private**；实际当前托管仓库为 `https://github.com/tan886/qibianci`，且截至审计时刻线上可见性仍为 **Public**。
-   - **旧文档测试数过时**：`R11.2已知问题与未验证清单.md` 写前端 30 文件 / 260 用例，当前实际已增至 **32 文件 / 278 用例**（全部通过）。
+   - **GitHub 仓库名称与可见性差异**：早期 `ANTIGRAVITY_IMPORT.md` 与 `GITHUB_SETUP.md` 均假设仓库名为 `qibianci-android` 且记录过 `public` 风险；实际当前托管仓库为 `https://github.com/tan886/qibianci`，**已由用户确认设为 Private**。
+   - **测试数与版本号同步**：当前前端 Vitest 基线已由 R11.2.2 的 `32 文件 / 277 用例` 增长至 **`35 文件 / 298 用例`**，Java JVM 单测为 **`17 用例`**，当前版本为 **`0.19.6 / versionCode 26`**（详见 `DOCUMENTATION_AUDIT.md`）。

@@ -1,6 +1,6 @@
 # 七遍词（Qibianci）项目总览
 
-> 本文档为 Antigravity 接管审计产物，事实基线以 **2026-12-10** 实测源码与本地构件为准。
+> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-17** 实测源码（`commit 68464ec` / `0.19.6`）与本地构建产物为准。
 
 ## 一、项目身份与基线
 
@@ -52,7 +52,7 @@
 | `src/data/` | 数据持久化层：IndexedDB `qibianci` v3、`ttsCache`、离线词典、`activity`/`counters`、设置、模型配置与诊断日志 |
 | `src/nlp/` | 本地英语 NLP：`wink-nlp` 封装、分词、词性、词形还原、规则句法分析 |
 | `src/platform/` | 平台桥接：JSON/ZIP 备份恢复、通知提醒、触感反馈、三端 TTS 引擎、本地 LLM 与模型管理接口 |
-| `src/ui/` | 前端 15 个 Hash 路由页面、卡片组件、弹窗（词义编辑、句子查词、语法分析）、AI 悬浮球与聊天面板 |
+| `src/ui/` | 前端 15 个 Hash 路由页面、卡片组件、弹窗（词义编辑、句子查词、语法分析）、主题系统（`themes.js`）、微交互动效（`motion.js`）、Apple Liquid Glass 光学底栏（`liquidGlass.js`）、AI 悬浮球与聊天面板 |
 | `android/app/src/main/java/com/qibianci/app/` | Android 原生插件：`MainActivity`、`LocalLlmPlugin`、`ModelManagerPlugin`、`ModelDownloadManager`、`ModelOperationCoordinator`、`ModelRegistry`、`ModelVerifier`、`ModelErrorCodes`、`SystemTtsPlugin` 等 |
 | `android/app/src/main/cpp/` | C++ JNI 推理桥接（`qibianci_llm.cpp`）、`CMakeLists.txt`、`host-toolchain-zig.cmake.in` |
 | `android/app/src/test/java/com/qibianci/app/` | Android JVM 单元测试（`ModelOperationCoordinatorTest`、`ModelErrorCodesTest`） |
@@ -62,6 +62,7 @@
 | `MODEL_CATALOG/` | `model-catalog.json`（与 `android/app/src/main/assets/model-catalog.json` 一致）及下载校验说明 |
 | `DIAGNOSTICS/`、`RELEASES/` | 诊断说明、APK 版本与 SHA-256 记录 |
 | `docs/handoff/`、`docs/history/` | 交接指南与 R5–R11.2.2 历史文档快照 |
+| `PROJECT_HANDOVER.md`、`DOCUMENTATION_AUDIT.md` | 新 AI 工具一站式接手交接总文档、0.18.0–0.19.6 文档全面审计报告 |
 | `AGENTS.md`、`GEMINI.md`、`.agents/` | Antigravity 规则与工作流定义 |
 
 ### 3.2 仓库外交付物目录（`C:\Users\aikun\Desktop\qibianci-android-github-artifacts`，不入 Git）

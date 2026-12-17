@@ -35,6 +35,11 @@ flowchart TD
   - 配置与 AI：`settings`、`models`、`ai-history`、`ai-performance`、`diagnostics`
 - **串行渲染队列**：`scheduleRender()` 将页面切换串行入队，每次渲染前先等待上一页 `app.cleanup()` 完成（负责停止音频播放、清除计时器、卸载悬浮球及保存学习草稿），避免异步竞态与定时器泄漏。
 - **后台落盘钩子**：`installFlushHooks(window)`（`src/data/db.js:226-253`）同时监听浏览器的 `visibilitychange`（hidden）、`pagehide` 以及 Capacitor `App.addListener('appStateChange')`，在切后台或退出前强制触发 `flushAll()`。
+- **全场景撤回与触感反馈**：学习（`study.js`）、复习（`reviewPage.js`）、速刷（`quickbrush.js`）、自测（`selfTest.js`）与记忆检测（`memoryCheck.js`）页面内各自维护单会话 `undoStack`，回退时通过 `restoreProgressEntry()` 精确还原 IndexedDB 单条记录；统一调用 `src/platform/haptics.js` 的 `triggerRatingHaptic()`（90ms 去重，原生端走 `@capacitor/haptics`，Web 端降级 `navigator.vibrate`）。
+- **视觉主题、微交互与 Liquid Glass 引擎（`0.19.5`–`0.19.6`）**：
+  - `src/ui/themes.js`：管理 8 套主题（`dark`、`claude-dark`、`forest`、`glass-dark`、`light`、`claude-light`、`paper`、`glass-light`），通过 `data-theme`、`data-theme-preset` 与 `data-glass` 驱动 `src/styles.css` 全站配色，消除写死默认值。
+  - `src/ui/motion.js`：基于全局事件委托注入按压回弹与点击涟漪，并提供 `burstParticles()` / `burstFireworks()` 双环烟花、`animateNumber()` 数字滚动、`enhanceLiquidSliders()` 悬浮气泡与 `checkSvgHtml()`，受设置项 `animationsEnabled`（`data-motion="reduced"`）统一开关控制。
+  - `src/ui/liquidGlass.js`：`ensureLiquidGlassFilter()` 通过 Canvas 生成 `128×48` 圆角胶囊 SDF 位移贴图并挂载隐藏 SVG `feDisplacementMap` 折射滤镜；`mountLiquidTabBar()` 为首页底部 `单词 ↔ 句子` 提供可点击与手指拖动的玻璃透镜滑块。
 - **AI 悬浮球与面板**：`mountAiFab`（`src/ui/aiFab.js`）维护当前学习词/句上下文（`setWordAiContext`），`openAiAssistant`（`src/ui/aiAssistant.js`）以全屏浮层挂载，关闭时主动调用 `stopLocalGeneration()` / `cancelLocalModelLoad()` 并清理事件监听器。
 
 ---
@@ -55,6 +60,8 @@ flowchart TD
 
 - **升级原则**：`onupgradeneeded` 仅通过 `objectStoreNames.contains()` 按需新增 Store，**绝不清空或删除已有 Store**。
 - **轨道内存缓存与防抖写回**：`trackCache` 保存已读轨道，学习过程中先更新内存，通过 `markTrackDirty()` 延迟 `PROGRESS_FLUSH_DELAY_MS`（300ms）防抖写盘；切轨、备份或切后台时执行 `flushAll()` 立即落盘。
+- **跨单元难词本与多表合并（`0.19.4`–`0.19.5`，未改 DB_VERSION）**：通过 `banks` 中的 `isUnifiedHardBank` 标记及 `kv['unifiedHardBankId']` 维护跨单元统一难词本（`ensureUnifiedHardBank` / `addWordToUnifiedHardBank`）；`mergeBanksToNewBank()` 支持勾选多个词库或句库合并去重并补齐空缺释义字段，生成独立新表而不破坏原表。
+- **设置项扩展（`src/data/settings.js`）**：`kv['settings']` 除主题、每日目标与三端 TTS 参数外，已包含 `autoSpeakWord`、`autoSpeakSentence`、`animationsEnabled`、`quickBrushDir`、`haptics`、`memoryCheckMode`、`memoryCheckSec`、`memoryCheckOrder` 与 `aiFab` 几何状态。
 
 ### 3.2 备份与恢复（`src/platform/backup.js`、`src/data/db.js:839-915`）
 

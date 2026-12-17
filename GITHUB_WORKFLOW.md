@@ -1,14 +1,13 @@
 # 七遍词 GitHub 版本管理与安全工作流
 
-## 一、仓库当前状态（2026-12-10 实测）
+## 一、仓库当前状态（2026-12-17 实测）
 
 | 项目 | 实测值 |
 |---|---|
 | 远程仓库 `origin` | `https://github.com/tan886/qibianci.git` |
-| 当前分支与跟踪 | `main` → `origin/main`（`0 ahead / 0 behind`） |
-| 历史提交拓扑 | `ca9d967`（远程 Initial commit）→ `7458829`（远程 README）与 `65a72db`（导入 R11.2.2 基线 1049 文件）→ `1bb0d12`（合并提交） |
-| 已追踪文件总数 | `1049`（最大文件 `vulkan_structs.hpp` ≈ 8.59 MiB，无 `>50MB` 文件，无需 Git LFS） |
-| 线上仓库可见性 | **当前为 `public`（⚠️ 请立即在 GitHub 网页 Settings 中设为 Private）** |
+| 当前版本与分支 | `0.19.6` / `versionCode 26`｜`main` → `origin/main` |
+| 历史提交演进 | `ca9d967` / `7458829`（初始提交）→ `65a72db`（R11.2.2 基线）→ `1bb0d12`（合并）→ `f972d22`（接管文档）→ `1416d0e`（0.19.3）→ `562e489` / `da99303`（0.19.4）→ `48e352e`（0.19.5）→ `68464ec`（0.19.6） |
+| 线上仓库可见性 | **Private（已由用户确认设置，公开访问返回 404）** |
 
 > **历史安全警示**：本机原始备份 `qibianci-r11.2.2-source.zip` 与原开发目录内曾包含 `android/app/qibianci-debug.keystore` 和 `android/local.properties`，本次入库已剥离；日后严禁直接解压旧 ZIP 覆盖工作区并提交。
 
@@ -36,7 +35,7 @@
 1. **检查状态**：修改前执行 `git status -sb` 与 `git pull --ff-only`，确保工作区干净且与远程一致（禁止强制推送）。
 2. **登记改动范围**：明确需求、影响范围与具体拟修改文件清单，坚持最小必要修改。
 3. **实施代码修改**：同步检查版本约束（若升级版本，同步修改 `package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js`）。
-4. **运行测试**：至少跑相关单测；跨模块或核心修改执行全量 `npm.cmd test`（基线 32 文件 / 277 用例）与 Android JUnit（13 用例）。
+4. **运行测试**：至少跑相关单测；跨模块或核心修改执行全量 `npm.cmd test`（当前基线 35 文件 / 298 用例）与 Android JUnit（17 用例）。
 5. **检查构建**：运行 `npm.cmd run build`（或 `npm.cmd run sync:android`）；涉及原生 Java/C++ 时在具备签名与 `local.properties` 后运行 `gradlew.bat assembleDebug` 并核验 `aapt` / `apksigner` / SHA-256。
 6. **编写修改说明**：整理修改摘要、测试结果、未验证边界（特别是真机项）。
 7. **提交前敏感信息与大文件自检**（每次 `git commit` 前必跑）：
@@ -61,7 +60,7 @@
 ## 四、APK 与大型模型的分发规范
 
 1. **APK 分发（GitHub Releases）**：
-   - 将构建好的 APK（如 `qibianci-r11.2.2.apk`）与 `RELEASES/SHA256SUMS.txt` 作为 Release 附件上传。
+   - 将构建好的 APK（如 `qibianci-r11.2.6.apk`）与 `RELEASES/SHA256SUMS.txt` 作为 Release 附件上传。
    - **严禁把 `qibianci-android-github-artifacts/signing/` 传到 Release 或仓库**。
 2. **GGUF 大模型管理**：
    - 不进 Git；统一由 `MODEL_CATALOG/model-catalog.json` 与 `android/app/src/main/assets/model-catalog.json`（两者需保持一致）维护 `repo`、固定 `revision`、`files[].name`、`files[].size` 与 `files[].sha256`，APP 内通过 `hf-mirror.com` 下载并强校验 SHA-256。

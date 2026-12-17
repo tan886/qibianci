@@ -1,4 +1,6 @@
-# 技术架构（R11.2.2 真实结构）
+# 技术架构（已同步至 `0.19.6` / `R11.2.6` 真实结构）
+
+> 完整架构图与最新细节同步维护于根目录 **[ARCHITECTURE.md](../../ARCHITECTURE.md)** 与 **[PROJECT_HANDOVER.md](../../PROJECT_HANDOVER.md)**。
 
 ## 一、总体分层
 
@@ -31,9 +33,9 @@ C++（android/app/src/main/cpp/qibianci_llm.cpp）
 
 ## 二、前端路由
 
-`src/main.js` 基于 `location.hash`，路由：`home`、`import`、`review-list`、`review-session`、`settings`、`study`、`wordlist`、`quickbrush`、`hard-created`、`self-test`、`models`、`ai-history`、`ai-performance`、`diagnostics`。
+`src/main.js` 基于 `location.hash`，管理 **15 条路由**：`home`、`import`、`review-list`、`review-session`、`settings`、`study`、`wordlist`、`quickbrush`、`hard-created`、`self-test`、`memory-check`、`models`、`ai-history`、`ai-performance`、`diagnostics`。
 
-页面渲染是串行队列，切换路由先执行上一页 `cleanup`，再渲染新页。
+页面渲染是串行队列，切换路由先执行上一页 `cleanup`，再渲染新页；学习/复习/速刷/自测/记忆检测内置单会话撤回栈并统一接入 `src/platform/haptics.js` 触感反馈；`src/ui/themes.js`、`src/ui/motion.js`、`src/ui/liquidGlass.js` 提供 8 套主题、10 项微交互动效与 SDF 透明拖动胶囊底栏。
 
 ## 三、数据层
 

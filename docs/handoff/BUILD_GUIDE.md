@@ -25,8 +25,8 @@
 ## 二、首次准备
 
 ```bash
-cd PROJECT
-npm ci          # 严格按 package-lock.json 安装
+cd qibianci-android-github
+npm.cmd ci      # Windows PowerShell 请用 npm.cmd；严格按 package-lock.json 安装
 ```
 
 Android 工程需要 `android/local.properties` 指向本机 SDK（迁移包未包含，避免携带原机器路径）：
@@ -76,10 +76,10 @@ APK 输出：`android/app/build/outputs/apk/debug/app-debug.apk`。
 
 ## 四、签名
 
-- `android/app/build.gradle` 的 debug 配置使用仓库内 `android/app/qibianci-debug.keystore`（别名 `androiddebugkey`）。
+- `android/app/build.gradle` 的 debug 配置引用本机（不入库）的 `android/app/qibianci-debug.keystore`（别名 `androiddebugkey`，真实备份保存在仓外 `qibianci-android-github-artifacts/signing/`）。
 - 证书 SHA-256：`738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
-- 覆盖安装 R11 系列 APK 必须使用同一证书；更换证书会导致必须卸载重装并丢数据。
-- 签名口令写在 `build.gradle` 的 debug 配置中（历史现状），不得复制到公开文档或外部仓库；正式发布应改用独立 release keystore 并安全保管。
+- 覆盖安装 R9–R11.2.6 系列 APK 必须使用同一证书；更换证书会导致必须卸载重装并丢数据。
+- 签名私钥文件严禁提交进 Git 仓库或复制到公开说明中；正式对外发布应改用独立 release keystore 并安全保管。
 
 ## 五、常见问题
 

@@ -8,8 +8,8 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.4`（**R11.2.4**，新增多模式记忆强度检测与统一难词本） |
-| `versionCode` | `24` |
+| `versionName` | `0.19.5`（**R11.2.5**，难词本连对剔除、全场景撤回与震动、自动发音拉齐、多词表合并、10 项微交互动效与 8 套多主题） |
+| `versionCode` | `25` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |
@@ -25,7 +25,7 @@
 
 1. **七遍记忆学习与复习系统**
    - `stage 0–7` 七遍科学间隔：第 1/2 遍当组内完成，之后按 30 分钟 → 12 小时 → 36 小时 → 84 小时 → 168 小时滚动排期。
-   - 支持**顺序轨**与**乱序轨**（按分份内确定性随机种子洗牌）、**单词库**与**句子库**双模式、自主复习、提前复习、拼写测试、极速自测、**记忆强度检测（四模式回忆 + 1–30 秒自定义限时 + 跨单元统一难词本）**、快速刷词、难词本攻坚、每日打卡与趋势统计。
+   - 支持**顺序轨**与**乱序轨**（按分份内确定性随机种子洗牌）、**单词库**与**句子库**双模式、**多词表/句表合并去重生成新表**、自主复习、提前复习、拼写测试、极速自测、**记忆强度检测（四模式回忆 + 1–30 秒自定义限时 + 跨单元统一难词本 + 连对 2 次剔除）**、**全场景撤回上一个**、双方向速刷、单词/句子独立自动发音与统一原生震动反馈、每日打卡与趋势统计，并提供 8 套视觉主题（含双液态玻璃与 Claude 风格）与 10 项微交互动效。
 2. **离线词典与本地英语 NLP**
    - 支持导入离线词典至 IndexedDB `dict` 表，学习卡片与导入阶段自动补全音标和释义。
    - 集成 `wink-nlp@2.4.0` + `wink-eng-lite-web-model@1.8.1`，完全离线完成句子分词、词性标注、词形还原、浅层句法成分识别与点击查词。
@@ -57,7 +57,7 @@
 | `android/app/src/main/cpp/` | C++ JNI 推理桥接（`qibianci_llm.cpp`）、`CMakeLists.txt`、`host-toolchain-zig.cmake.in` |
 | `android/app/src/test/java/com/qibianci/app/` | Android JVM 单元测试（`ModelOperationCoordinatorTest`、`ModelErrorCodesTest`） |
 | `third_party/` | `llama.cpp`（1.1.0 / `ggml` 1.1.1）与 `vulkan-headers` 源码 |
-| `tests/` | Vitest 前端单元测试（33 个文件，288 个用例） |
+| `tests/` | Vitest 前端单元测试（34 个文件，294 个用例） |
 | `scripts/` | 历史阶段 Playwright 冒烟脚本（15 个 `.mjs` 文件） |
 | `MODEL_CATALOG/` | `model-catalog.json`（与 `android/app/src/main/assets/model-catalog.json` 一致）及下载校验说明 |
 | `DIAGNOSTICS/`、`RELEASES/` | 诊断说明、APK 版本与 SHA-256 记录 |
@@ -66,7 +66,7 @@
 
 ### 3.2 仓库外交付物目录（`C:\Users\aikun\Desktop\qibianci-android-github-artifacts`，不入 Git）
 
-- `apk/`：存放 `qibianci-r11.apk`（0.18.1 / vc19）、`qibianci-r11.2.apk`（0.19.0 / vc20）、`qibianci-r11.2.1.apk`（0.19.1 / vc21）、`qibianci-r11.2.2.apk`（0.19.2 / vc22）、`qibianci-r11.2.3.apk`（0.19.3 / vc23）、`qibianci-r11.2.4.apk`（0.19.4 / vc24）。
+- `apk/`：存放 `qibianci-r11.apk`（0.18.1 / vc19）、`qibianci-r11.2.apk`（0.19.0 / vc20）、`qibianci-r11.2.1.apk`（0.19.1 / vc21）、`qibianci-r11.2.2.apk`（0.19.2 / vc22）、`qibianci-r11.2.3.apk`（0.19.3 / vc23）、`qibianci-r11.2.4.apk`（0.19.4 / vc24）、`qibianci-r11.2.5.apk`（0.19.5 / vc25）。
 - `signing/`：存放固定调试签名私钥 `qibianci-debug.keystore`（证书 SHA-256 `738c7b68...`）。
 - `SHA256SUMS.txt` 与 `README.md`：外部二进制的哈希校验与安全保管说明。
 

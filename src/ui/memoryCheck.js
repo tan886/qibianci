@@ -3,6 +3,7 @@ import {
   getTrack,
   getUnifiedHardBank,
   addWordToUnifiedHardBank,
+  deleteWordFromBank,
   flushAll,
 } from '../data/db.js';
 import { enrichWords } from '../data/dict.js';
@@ -13,6 +14,7 @@ import {
   MEMORY_CHECK_PRESET_SECS,
   MEMORY_CHECK_MIN_SEC,
   MEMORY_CHECK_MAX_SEC,
+  HARD_ELIMINATION_TARGET_PASSES,
   normalizeMemoryCheckMode,
   normalizeMemoryCheckSec,
   memoryCheckSecToMs,
@@ -21,11 +23,14 @@ import {
   buildMemoryCheckQueue,
   prepareDirectionalQueue,
   summarizeMemoryCheck,
+  nextHardEliminationState,
+  summarizeHardElimination,
 } from '../core/memoryCheck.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
+import { animateNumber, burstParticles, checkSvgHtml } from './motion.js';
 
 const CARD_UI_COPY = {
   'en-cn': {
@@ -156,7 +161,7 @@ function buildAnswerCardHtml(cardMode, display) {
   `;
 }
 
-/** 记忆强度检测模式：支持多模式方向 + 自定义限时 + 跨单元统一难词本 */
+/** 记忆强度检测模式：支持普通单元筛查（入难词本）与难词本连对 2 次剔除模式、全流程撤回与 3D 翻卡 */
 export async function renderMemoryCheck(app) {
   let disposed = false;
   let timerId = 0;
@@ -200,27 +205,22 @@ export async function renderMemoryCheck(app) {
   if (disposed) return;
 
   const nonEmptyUnits = unitEntries.filter((u) => u.words.length > 0);
-  if (!nonEmptyUnits.length) {
-    const hardCount = initialHardInfo?.track?.words?.length || 0;
-    const extra = hardCount > 0
-      ? `<button class="ghost-btn" type="button" data-open-hard>去「难词本」查看（${hardCount} 词）</button>`
-      : '<button class="ghost-btn" type="button" data-go-import>去导入词库</button>';
+  const initialHardCount = initialHardInfo?.track?.words?.length || 0;
+
+  if (!nonEmptyUnits.length && initialHardCount === 0) {
     simplePage(
       app,
       '还没有可检测的单词单元',
       '先导入 Lesson 1、Lesson 2 等单词词库，再来检测记忆强度',
-      extra,
+      '<button class="ghost-btn" type="button" data-go-import>去导入词库</button>',
     );
     app.root.querySelector('[data-go-import]')?.addEventListener('click', () => app.navigate('import'));
-    app.root.querySelector('[data-open-hard]')?.addEventListener('click', async () => {
-      await app.setCurrentBankId(initialHardInfo.bank.id);
-      app.navigate('home');
-    });
     return;
   }
 
   const state = {
     view: 'setup',
+    sessionKind: 'units', // 'units' | 'hard-eliminate'
     hardInfo: initialHardInfo,
     selectedIds: new Set(nonEmptyUnits.map((u) => u.bank.id)),
     mode: normalizeMemoryCheckMode(settings.memoryCheckMode),
@@ -230,8 +230,11 @@ export async function renderMemoryCheck(app) {
     enrichedMap: new Map(),
     index: 0,
     records: [],
+    history: [],
+    streakMap: new Map(),
     pendingWrites: [],
     hardAddedCount: 0,
+    eliminatedCount: 0,
     sessionId: 0,
   };
 
@@ -248,35 +251,14 @@ export async function renderMemoryCheck(app) {
     return (item.word.id && state.enrichedMap.get(item.word.id)) || item.word;
   }
 
-  function enqueueHardWord(item, outcome) {
-    const display = displayOf(item) || item.word;
-    const record = {
-      item,
-      display,
-      outcome,
-      addedToHard: false,
-      alreadyInHard: false,
-    };
-    state.records.push(record);
-    const sid = state.sessionId;
-    const write = addWordToUnifiedHardBank(buildHardWordPayload(item, display))
-      .then((res) => {
-        if (disposed || sid !== state.sessionId) return res;
-        record.addedToHard = !!res.added;
-        record.alreadyInHard = !!res.alreadyExists;
-        if (res.added) {
-          state.hardAddedCount += 1;
-          const badge = app.root.querySelector('[data-hard-badge]');
-          if (badge) badge.textContent = `难词本 +${state.hardAddedCount}`;
-        }
-        return res;
-      })
-      .catch((err) => {
-        console.error('写入难词本失败', err);
-        if (!disposed) toast(err?.message || '写入难词本失败');
-      });
-    state.pendingWrites.push(write);
-    return record;
+  function updateHeaderBadge() {
+    const badge = app.root.querySelector('[data-hard-badge]');
+    if (!badge) return;
+    if (state.sessionKind === 'hard-eliminate') {
+      badge.textContent = `已剔除 ${state.eliminatedCount}`;
+    } else {
+      badge.textContent = `难词本 +${state.hardAddedCount}`;
+    }
   }
 
   function syncTimeControlsInDom(updateInput = true) {
@@ -291,6 +273,11 @@ export async function renderMemoryCheck(app) {
       const input = app.root.querySelector('[data-time-input]');
       if (input) input.value = secText;
     }
+  }
+
+  async function refreshHardInfo() {
+    state.hardInfo = await getUnifiedHardBank();
+    return state.hardInfo;
   }
 
   function renderSetup() {
@@ -320,8 +307,14 @@ export async function renderMemoryCheck(app) {
 
         ${hardCount > 0 ? `
           <div class="mc-hard-banner">
-            <span>📕 统一难词本当前共 <b>${hardCount}</b> 词</span>
-            <button class="mini-chip active" type="button" data-action="open-hard">去查看</button>
+            <div class="mc-hard-banner-info">
+              <span>📕 统一难词本当前共 <b>${hardCount}</b> 词</span>
+              <small>连续对上 ${HARD_ELIMINATION_TARGET_PASSES} 次自动剔除（原单元不受影响）</small>
+            </div>
+            <div class="mc-hard-banner-actions">
+              <button class="mini-chip" type="button" data-action="open-hard">查看</button>
+              <button class="mini-chip active" type="button" data-action="start-hard-eliminate">检测并剔除</button>
+            </div>
           </div>
         ` : ''}
 
@@ -371,38 +364,40 @@ export async function renderMemoryCheck(app) {
           <button class="wl-tab ${state.shuffle ? 'active' : ''}" type="button" data-order="rnd">随机打乱</button>
         </div>
 
-        <div class="mc-unit-bar">
-          <span class="mc-unit-summary">已选 ${chosen.length} / ${nonEmptyUnits.length} 个单元</span>
-          <div class="mc-unit-ops">
-            <button class="mini-chip" type="button" data-action="select-all">全选</button>
-            <button class="mini-chip" type="button" data-action="clear-all">清空</button>
+        ${nonEmptyUnits.length > 0 ? `
+          <div class="mc-unit-bar">
+            <span class="mc-unit-summary">已选 ${chosen.length} / ${nonEmptyUnits.length} 个单元</span>
+            <div class="mc-unit-ops">
+              <button class="mini-chip" type="button" data-action="select-all">全选</button>
+              <button class="mini-chip" type="button" data-action="clear-all">清空</button>
+            </div>
           </div>
-        </div>
 
-        <div class="mc-unit-list">
-          ${unitEntries.map(({ bank, words }) => {
-            const count = words.length;
-            const checked = count > 0 && state.selectedIds.has(bank.id);
-            return `
-              <button
-                class="mc-unit-item ${checked ? 'selected' : ''} ${count === 0 ? 'empty' : ''}"
-                type="button"
-                data-unit-id="${esc(bank.id)}"
-                ${count === 0 ? 'disabled' : ''}
-              >
-                <span class="mc-unit-check">${checked ? '✓' : ''}</span>
-                <span class="mc-unit-name">${esc(bank.name)}</span>
-                <span class="mc-unit-count">${count} 词</span>
-              </button>
-            `;
-          }).join('')}
-        </div>
+          <div class="mc-unit-list">
+            ${unitEntries.map(({ bank, words }) => {
+              const count = words.length;
+              const checked = count > 0 && state.selectedIds.has(bank.id);
+              return `
+                <button
+                  class="mc-unit-item ${checked ? 'selected' : ''} ${count === 0 ? 'empty' : ''}"
+                  type="button"
+                  data-unit-id="${esc(bank.id)}"
+                  ${count === 0 ? 'disabled' : ''}
+                >
+                  <span class="mc-unit-check">${checked ? checkSvgHtml() : ''}</span>
+                  <span class="mc-unit-name">${esc(bank.name)}</span>
+                  <span class="mc-unit-count">${count} 词</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
 
-        <div class="mc-setup-foot">
-          <button class="primary-btn wide" type="button" data-action="start" ${previewQueue.length === 0 ? 'disabled' : ''}>
-            开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）
-          </button>
-        </div>
+          <div class="mc-setup-foot">
+            <button class="primary-btn wide" type="button" data-action="start" ${previewQueue.length === 0 ? 'disabled' : ''}>
+              开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）
+            </button>
+          </div>
+        ` : '<div class="muted" style="text-align:center;margin-top:8px">目前只有难词本，可直接点击上方「检测并剔除」</div>'}
       </div>
     `;
 
@@ -447,9 +442,7 @@ export async function renderMemoryCheck(app) {
     const timeInput = app.root.querySelector('[data-time-input]');
     timeInput?.addEventListener('input', () => {
       const val = Number(timeInput.value);
-      if (Number.isFinite(val) && val > 0) {
-        applyTimeoutSec(val, false);
-      }
+      if (Number.isFinite(val) && val > 0) applyTimeoutSec(val, false);
     });
     timeInput?.addEventListener('change', () => applyTimeoutSec(timeInput.value, true));
 
@@ -483,16 +476,16 @@ export async function renderMemoryCheck(app) {
       });
     });
 
-    app.root.querySelector('[data-action="start"]')?.addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
-      const entries = getSelectedEntries();
+    async function launchSession(kind, entries, btn) {
       const rawQueue = buildMemoryCheckQueue(entries, { shuffle: state.shuffle, dedupe: true });
       if (!rawQueue.length) {
-        toast('请至少选择一个包含单词的单元');
+        toast(kind === 'hard-eliminate' ? '难词本还是空的' : '请至少选择一个包含单词的单元');
         return;
       }
-      btn.disabled = true;
-      btn.textContent = '准备词库中…';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '准备词库中…';
+      }
       try {
         const enrichedMap = await enrichWords(rawQueue.map((q) => q.word));
         if (disposed) return;
@@ -509,19 +502,179 @@ export async function renderMemoryCheck(app) {
         if (skippedNoMeaning > 0) {
           toast(`已跳过 ${skippedNoMeaning} 个无中文释义的词`);
         }
+        state.sessionKind = kind;
         state.queue = readyQueue;
         state.enrichedMap = enrichedMap;
         state.index = 0;
         state.records = [];
+        state.history = [];
+        state.streakMap = new Map();
         state.pendingWrites = [];
         state.hardAddedCount = 0;
+        state.eliminatedCount = 0;
         state.sessionId += 1;
         renderCard();
       } catch (err) {
         toast(err?.message || '启动检测失败');
         renderSetup();
       }
+    }
+
+    app.root.querySelector('[data-action="start"]')?.addEventListener('click', (e) => {
+      launchSession('units', getSelectedEntries(), e.currentTarget);
     });
+
+    app.root.querySelector('[data-action="start-hard-eliminate"]')?.addEventListener('click', async (e) => {
+      const hard = await refreshHardInfo();
+      if (!hard?.track?.words?.length) {
+        toast('难词本还没有词');
+        renderSetup();
+        return;
+      }
+      const entries = [{
+        bank: hard.bank,
+        words: hard.track.words,
+      }];
+      launchSession('hard-eliminate', entries, e.currentTarget);
+    });
+  }
+
+  function recordOutcomeForUnits(item, display, outcome, historyEntry) {
+    if (outcome === 'familiar') {
+      state.records.push({
+        item,
+        display,
+        outcome: 'familiar',
+        addedToHard: false,
+        alreadyInHard: false,
+      });
+      return;
+    }
+
+    const record = {
+      item,
+      display,
+      outcome,
+      addedToHard: false,
+      alreadyInHard: false,
+    };
+    state.records.push(record);
+    const sid = state.sessionId;
+    const write = addWordToUnifiedHardBank(buildHardWordPayload(item, display))
+      .then((res) => {
+        if (disposed || sid !== state.sessionId) return res;
+        record.addedToHard = !!res.added;
+        record.alreadyInHard = !!res.alreadyExists;
+        historyEntry.bankId = res.bankId;
+        if (res.added) {
+          historyEntry.dbAction = 'added-to-hard';
+          historyEntry.addedWordId = res.word?.id || '';
+          state.hardAddedCount += 1;
+          updateHeaderBadge();
+        }
+        return res;
+      })
+      .catch((err) => {
+        console.error('写入难词本失败', err);
+        if (!disposed) toast(err?.message || '写入难词本失败');
+      });
+    state.pendingWrites.push(write);
+  }
+
+  function recordOutcomeForHardElimination(item, display, outcome, historyEntry, burstAnchorEl) {
+    const step = nextHardEliminationState({
+      queue: state.queue,
+      index: state.index,
+      streakMap: state.streakMap,
+      outcome,
+    });
+    state.streakMap.set(item.key, step.nextStreak);
+
+    const record = {
+      item,
+      display,
+      outcome,
+      eliminated: step.action === 'remove',
+      passCount: step.nextStreak,
+    };
+    state.records.push(record);
+
+    if (step.action === 'requeue' && step.requeuedItem) {
+      state.queue.push(step.requeuedItem);
+      toast(`已对上 1/${HARD_ELIMINATION_TARGET_PASSES}，排到队尾稍后再测一次`);
+      return;
+    }
+
+    if (step.action === 'remove') {
+      const hardBankId = state.hardInfo?.bank?.id;
+      const wordId = item.word.id;
+      const sid = state.sessionId;
+      state.eliminatedCount += 1;
+      updateHeaderBadge();
+      if (burstAnchorEl) burstParticles(burstAnchorEl, { color: 'var(--green)', count: 12 });
+      toast(`连对 ${HARD_ELIMINATION_TARGET_PASSES} 次，已移出难词本！`);
+
+      if (hardBankId && wordId) {
+        historyEntry.dbAction = 'removed-from-hard';
+        historyEntry.bankId = hardBankId;
+        historyEntry.wordPayload = buildHardWordPayload(item, display);
+        const write = deleteWordFromBank(hardBankId, wordId).catch((err) => {
+          console.error('移出难词本失败', err);
+          if (!disposed && sid === state.sessionId) toast(err?.message || '移出难词本失败');
+        });
+        state.pendingWrites.push(write);
+      }
+    }
+  }
+
+  async function undoPrevious() {
+    if (!state.history.length || disposed) return;
+    stopTimer();
+    clearVisibilityHandler();
+    stopPlaying();
+    triggerRatingHaptic('unfamiliar').catch(() => {});
+
+    const pending = state.pendingWrites.splice(0, state.pendingWrites.length);
+    if (pending.length) {
+      await Promise.all(pending);
+      if (disposed) return;
+    }
+
+    const last = state.history.pop();
+    if (!last) return;
+
+    state.records.pop();
+    state.queue.length = last.prevQueueLength;
+
+    if (last.hadPrevStreak) state.streakMap.set(last.item.key, last.prevStreak);
+    else state.streakMap.delete(last.item.key);
+
+    if (last.dbAction === 'added-to-hard' && last.bankId && last.addedWordId) {
+      try {
+        await deleteWordFromBank(last.bankId, last.addedWordId);
+        state.hardAddedCount = Math.max(0, state.hardAddedCount - 1);
+      } catch (err) {
+        console.warn('撤回难词写入失败', err);
+      }
+    } else if (last.dbAction === 'removed-from-hard' && last.wordPayload) {
+      try {
+        const res = await addWordToUnifiedHardBank(last.wordPayload);
+        const restoredId = res?.word?.id;
+        if (restoredId) {
+          last.item.word.id = restoredId;
+          state.queue.forEach((q) => {
+            if (q.key === last.item.key) q.word.id = restoredId;
+          });
+        }
+        state.eliminatedCount = Math.max(0, state.eliminatedCount - 1);
+      } catch (err) {
+        console.warn('撤回难词剔除失败', err);
+      }
+    }
+
+    state.index = last.prevIndex;
+    toast('已返回上一词');
+    renderCard();
   }
 
   function renderCard() {
@@ -534,13 +687,16 @@ export async function renderMemoryCheck(app) {
     }
 
     state.view = 'testing';
+    const hardElim = state.sessionKind === 'hard-eliminate';
     const item = state.queue[state.index];
     const display = displayOf(item);
     const cardMode = item.cardMode || 'en-cn';
     const copy = CARD_UI_COPY[cardMode] || CARD_UI_COPY['en-cn'];
+    const streak = hardElim ? (state.streakMap.get(item.key) || 0) : 0;
     const timeoutMs = memoryCheckSecToMs(state.timeoutSec);
     const secText = formatSecLabel(state.timeoutSec);
     const warnMs = Math.min(1200, Math.round(timeoutMs * 0.4));
+    const remainingAhead = state.queue.length - 1 - state.index;
     const sid = state.sessionId;
     const currentIndex = state.index;
 
@@ -549,19 +705,26 @@ export async function renderMemoryCheck(app) {
     let remainingMs = timeoutMs;
     let lastTickAt = performance.now();
 
+    const unitPillText = hardElim
+      ? (item.word.sourceBankName || item.sourceBanks.join(' · ') || '难词本')
+      : item.sourceBanks.join(' · ');
+
     app.root.innerHTML = `
       <div class="page quick-page mc-check-page">
         <header class="topbar">
           <button class="icon-btn" type="button" data-action="quit" aria-label="退出检测">‹</button>
-          <div class="topbar-title">记忆检测 ${currentIndex + 1} / ${state.queue.length}</div>
-          <span class="mc-hard-pill" data-hard-badge>难词本 +${state.hardAddedCount}</span>
+          <div class="topbar-title">${hardElim ? '难词剔除' : '记忆检测'} ${currentIndex + 1} / ${state.queue.length}</div>
+          <span class="mc-hard-pill" data-hard-badge>
+            ${hardElim ? `已剔除 ${state.eliminatedCount}` : `难词本 +${state.hardAddedCount}`}
+          </span>
         </header>
 
         <div class="mc-timer-card">
           <div class="mc-timer-head">
             <div class="mc-timer-meta">
-              <span class="mc-unit-pill">${esc(item.sourceBanks.join(' · '))}</span>
+              <span class="mc-unit-pill">${esc(unitPillText)}</span>
               <span class="mc-dir-pill">${esc(copy.badge)}</span>
+              ${hardElim ? `<span class="mc-pass-pill ${streak > 0 ? 'second' : ''}">${streak > 0 ? `二次确认 ${streak}/${HARD_ELIMINATION_TARGET_PASSES}` : '首次验证'}</span>` : ''}
             </div>
             <span class="mc-timer-secs" data-timer-label>${formatSeconds(remainingMs)}s</span>
           </div>
@@ -573,7 +736,22 @@ export async function renderMemoryCheck(app) {
         <div class="qb-main mc-check-main">
           ${buildStemHtml(cardMode, display)}
           <div class="mc-status-slot" data-status-slot></div>
-          <div class="qb-meaning-zone mc-meaning-zone" data-zone></div>
+          <div class="mc-deck-stage">
+            ${remainingAhead >= 2 ? '<div class="mc-deck-peek mc-deck-peek-2"></div>' : ''}
+            ${remainingAhead >= 1 ? '<div class="mc-deck-peek mc-deck-peek-1"></div>' : ''}
+            <div class="mc-flip-scene">
+              <div class="mc-flip-card" data-flip-card>
+                <div class="mc-flip-face mc-flip-front">
+                  <button class="cz-reveal mc-reveal-btn" type="button" data-action="reveal">
+                    ${esc(copy.revealBtn)}
+                  </button>
+                </div>
+                <div class="mc-flip-face mc-flip-back" data-zone-back>
+                  ${buildAnswerCardHtml(cardMode, display)}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="qb-actions mc-check-actions" data-actions></div>
@@ -583,7 +761,7 @@ export async function renderMemoryCheck(app) {
     const timerLabelEl = app.root.querySelector('[data-timer-label]');
     const timerFillEl = app.root.querySelector('[data-timer-fill]');
     const statusSlotEl = app.root.querySelector('[data-status-slot]');
-    const zoneEl = app.root.querySelector('[data-zone]');
+    const flipCardEl = app.root.querySelector('[data-flip-card]');
     const actionsEl = app.root.querySelector('[data-actions]');
 
     const speakCurrent = () => speak(display.word);
@@ -608,19 +786,24 @@ export async function renderMemoryCheck(app) {
       }
     }
 
+    function undoBtnHtml() {
+      return `<button class="cz-btn undo mc-btn-undo" type="button" data-action="undo" ${state.history.length ? '' : 'disabled'}>↩ 上一个</button>`;
+    }
+
     function renderPhase() {
       if (cardPhase === 'recalling') {
+        flipCardEl?.classList.remove('flipped');
         statusSlotEl.innerHTML = '';
-        zoneEl.innerHTML = `
-          <button class="cz-reveal mc-reveal-btn" type="button" data-action="reveal">
-            ${esc(copy.revealBtn)}
-          </button>
-        `;
         actionsEl.innerHTML = `
-          <button class="ghost-btn wide" type="button" data-action="giveup">没想起 · 直接进难词本</button>
+          ${undoBtnHtml()}
+          <button class="ghost-btn mc-giveup-btn" type="button" data-action="giveup">
+            ${hardElim ? '没想起 · 留难词本' : '没想起 · 进难词本'}
+          </button>
         `;
         return;
       }
+
+      flipCardEl?.classList.add('flipped');
 
       if (cardPhase === 'revealed') {
         if (timerLabelEl) {
@@ -628,10 +811,17 @@ export async function renderMemoryCheck(app) {
           timerLabelEl.classList.remove('warn', 'danger');
         }
         statusSlotEl.innerHTML = `<div class="mc-check-prompt">${esc(copy.prompt)}</div>`;
-        zoneEl.innerHTML = buildAnswerCardHtml(cardMode, display);
+        const familiarLabel = hardElim
+          ? (streak + 1 >= HARD_ELIMINATION_TARGET_PASSES
+            ? `连对 ${HARD_ELIMINATION_TARGET_PASSES} 次 · 移出难词本 ✓`
+            : '对上了 · 排到队尾 →')
+          : '对上了 · 下一个 →';
         actionsEl.innerHTML = `
-          <button class="cz-btn no mc-btn-unfamiliar" type="button" data-action="unfamiliar">不熟悉 · 进难词本</button>
-          <button class="cz-btn yes mc-btn-familiar" type="button" data-action="familiar">对上了 · 下一个 →</button>
+          ${undoBtnHtml()}
+          <button class="cz-btn no mc-btn-unfamiliar" type="button" data-action="unfamiliar">
+            ${hardElim ? '不熟悉 · 留下' : '不熟悉 · 进难词本'}
+          </button>
+          <button class="cz-btn yes mc-btn-familiar" type="button" data-action="familiar">${familiarLabel}</button>
         `;
         return;
       }
@@ -642,17 +832,35 @@ export async function renderMemoryCheck(app) {
         timerFillEl.classList.add('danger');
       }
       if (timerLabelEl) {
-        timerLabelEl.textContent = '0.0s · 已加入难词本';
+        timerLabelEl.textContent = hardElim ? '0.0s · 连对已归零' : '0.0s · 已加入难词本';
         timerLabelEl.classList.remove('warn');
         timerLabelEl.classList.add('danger');
       }
       statusSlotEl.innerHTML = `
-        <div class="mc-timeout-banner">⏱ 超过 ${esc(secText)} 秒未想起 · 已自动加入「难词本」</div>
+        <div class="mc-timeout-banner">
+          ${hardElim
+            ? `⏱ 超过 ${esc(secText)} 秒未想起 · 连对归零，继续留在「难词本」`
+            : `⏱ 超过 ${esc(secText)} 秒未想起 · 已自动加入「难词本」`}
+        </div>
       `;
-      zoneEl.innerHTML = buildAnswerCardHtml(cardMode, display);
       actionsEl.innerHTML = `
-        <button class="primary-btn wide" type="button" data-action="next-timeout">下一个 →</button>
+        ${undoBtnHtml()}
+        <button class="primary-btn mc-next-timeout-btn" type="button" data-action="next-timeout">下一个 →</button>
       `;
+    }
+
+    function snapshotForUndo() {
+      return {
+        prevIndex: state.index,
+        prevQueueLength: state.queue.length,
+        item,
+        hadPrevStreak: state.streakMap.has(item.key),
+        prevStreak: state.streakMap.get(item.key) || 0,
+        dbAction: '',
+        bankId: '',
+        addedWordId: '',
+        wordPayload: null,
+      };
     }
 
     function triggerTimeout(manualGiveup = false) {
@@ -661,13 +869,24 @@ export async function renderMemoryCheck(app) {
       clearVisibilityHandler();
       remainingMs = 0;
       cardPhase = 'timeout';
-      triggerRatingHaptic('unfamiliar');
-      enqueueHardWord(item, 'timeout');
+      triggerRatingHaptic('unfamiliar').catch(() => {});
+
+      const historyEntry = snapshotForUndo();
+      state.history.push(historyEntry);
+
+      if (hardElim) {
+        recordOutcomeForHardElimination(item, display, 'timeout', historyEntry, null);
+      } else {
+        recordOutcomeForUnits(item, display, 'timeout', historyEntry);
+      }
+
       renderPhase();
       if (cardMode === 'cn-en' && settings.autoSpeakWord) speakCurrent();
       if (manualGiveup && statusSlotEl) {
         statusSlotEl.innerHTML = `
-          <div class="mc-timeout-banner">📕 已加入统一「难词本」，请先核对并记住</div>
+          <div class="mc-timeout-banner">
+            ${hardElim ? '📕 保留在「难词本」，请先核对记住' : '📕 已加入统一「难词本」，请先核对并记住'}
+          </div>
         `;
       }
     }
@@ -676,30 +895,28 @@ export async function renderMemoryCheck(app) {
       if (disposed || sid !== state.sessionId || cardPhase !== 'recalling') return;
       stopTimer();
       clearVisibilityHandler();
+      triggerRatingHaptic('unfamiliar').catch(() => {});
       cardPhase = 'revealed';
       renderPhase();
       if (cardMode === 'cn-en' && settings.autoSpeakWord) speakCurrent();
     }
 
-    function advanceWith(outcome) {
+    function advanceWith(outcome, triggerEl = null) {
       if (disposed || sid !== state.sessionId || cardHandled) return;
       cardHandled = true;
       stopTimer();
       clearVisibilityHandler();
       stopPlaying();
 
-      if (outcome === 'familiar') {
-        triggerRatingHaptic('remember');
-        state.records.push({
-          item,
-          display,
-          outcome: 'familiar',
-          addedToHard: false,
-          alreadyInHard: false,
-        });
-      } else if (outcome === 'unfamiliar') {
-        triggerRatingHaptic('unfamiliar');
-        enqueueHardWord(item, 'unfamiliar');
+      if (outcome === 'familiar' || outcome === 'unfamiliar') {
+        triggerRatingHaptic(outcome === 'familiar' ? 'remember' : 'unfamiliar').catch(() => {});
+        const historyEntry = snapshotForUndo();
+        state.history.push(historyEntry);
+        if (hardElim) {
+          recordOutcomeForHardElimination(item, display, outcome, historyEntry, triggerEl);
+        } else {
+          recordOutcomeForUnits(item, display, outcome, historyEntry);
+        }
       }
 
       state.index += 1;
@@ -739,7 +956,7 @@ export async function renderMemoryCheck(app) {
       }
     }, 50);
 
-    zoneEl.addEventListener('click', (e) => {
+    flipCardEl?.addEventListener('click', (e) => {
       if (e.target.closest('[data-action="reveal"]')) {
         revealAnswer();
       } else if (e.target.closest('[data-speak-ans], [data-speak-ans2]')) {
@@ -748,14 +965,19 @@ export async function renderMemoryCheck(app) {
     });
 
     actionsEl.addEventListener('click', (e) => {
-      if (e.target.closest('[data-action="giveup"]')) {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const act = btn.dataset.action;
+      if (act === 'undo') {
+        undoPrevious();
+      } else if (act === 'giveup') {
         triggerTimeout(true);
-      } else if (e.target.closest('[data-action="familiar"]')) {
-        advanceWith('familiar');
-      } else if (e.target.closest('[data-action="unfamiliar"]')) {
-        advanceWith('unfamiliar');
-      } else if (e.target.closest('[data-action="next-timeout"]')) {
-        advanceWith('next-timeout');
+      } else if (act === 'familiar') {
+        advanceWith('familiar', btn);
+      } else if (act === 'unfamiliar') {
+        advanceWith('unfamiliar', btn);
+      } else if (act === 'next-timeout') {
+        advanceWith('next-timeout', btn);
       }
     });
 
@@ -789,14 +1011,119 @@ export async function renderMemoryCheck(app) {
     await flushAll();
     if (disposed) return;
 
-    state.hardInfo = await getUnifiedHardBank();
+    await refreshHardInfo();
     if (disposed) return;
 
-    const summary = summarizeMemoryCheck(state.records);
     const totalHardBankWords = state.hardInfo?.track?.words?.length || 0;
     const hardBankId = state.hardInfo?.bank?.id || '';
     const secText = formatSecLabel(state.timeoutSec);
     const modeLabel = MEMORY_CHECK_MODE_META[state.mode].label;
+    const hardElim = state.sessionKind === 'hard-eliminate';
+
+    if (hardElim) {
+      const elimSummary = summarizeHardElimination(state.records);
+      app.root.innerHTML = `
+        <div class="page mc-check-page">
+          <header class="topbar">
+            <button class="icon-btn" type="button" data-action="home" aria-label="返回首页">‹</button>
+            <div class="topbar-title">难词本检测完成</div>
+            <div class="topbar-spacer"></div>
+          </header>
+
+          <div class="card mc-summary-hero">
+            <div class="mc-summary-pct" data-roll-pct>0%</div>
+            <div class="mc-summary-sub">${esc(modeLabel)} · 限时 ${esc(secText)} 秒 · 难词本巩固 ${elimSummary.uniqueTotal} 词</div>
+            <div class="mc-summary-pills">
+              <span class="mc-stat-pill green">连对2次已移出 ${elimSummary.removedCount}</span>
+              <span class="mc-stat-pill amber">仍留在难词本 ${elimSummary.keptCount}</span>
+            </div>
+            <div class="mc-summary-note">
+              原单元词表与七遍进度均不受影响。如刚才手滑误删，可点击下方「放回难词本」立即恢复。难词本现剩 ${totalHardBankWords} 词。
+            </div>
+          </div>
+
+          ${elimSummary.removedRecords.length > 0 ? `
+            <div class="section-title">本次已移出「难词本」（${elimSummary.removedRecords.length} · 防误删可放回）</div>
+            <div class="card mc-hard-list">
+              ${elimSummary.removedRecords.map((rec, idx) => `
+                <div class="mc-hard-row">
+                  <div class="mc-hard-left">
+                    <div class="mc-hard-word">${esc(rec.item.word.word)}</div>
+                    <div class="mc-hard-source">${esc(rec.item.word.sourceBankName || rec.item.sourceBanks.join(' / '))}</div>
+                  </div>
+                  <div class="mc-hard-meaning">${esc(rec.display?.meaning || '（暂无释义）')}</div>
+                  <button class="mini-chip active" type="button" data-restore-removed="${idx}">放回</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${elimSummary.keptRecords.length > 0 ? `
+            <div class="section-title">仍留在「难词本」（${elimSummary.keptRecords.length}）</div>
+            <div class="card mc-hard-list">
+              ${elimSummary.keptRecords.map((rec) => `
+                <div class="mc-hard-row">
+                  <div class="mc-hard-left">
+                    <div class="mc-hard-word">${esc(rec.item.word.word)}</div>
+                    <div class="mc-hard-source">${esc(rec.item.word.sourceBankName || rec.item.sourceBanks.join(' / '))}</div>
+                  </div>
+                  <div class="mc-hard-meaning">${esc(rec.display?.meaning || '（暂无释义）')}</div>
+                  <span class="mc-outcome-tag unfamiliar">待巩固</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div class="mc-done-actions">
+            ${hardBankId && totalHardBankWords > 0 ? `
+              <button class="primary-btn wide" type="button" data-action="go-hard-bank">
+                去「难词本」学习（剩 ${totalHardBankWords} 词）
+              </button>
+            ` : ''}
+            <button class="ghost-btn wide" type="button" data-action="retest">继续检测 / 返回单元选择</button>
+            <button class="ghost-btn wide" type="button" data-action="home">返回首页</button>
+          </div>
+        </div>
+      `;
+
+      const pctEl = app.root.querySelector('[data-roll-pct]');
+      animateNumber(pctEl, elimSummary.strengthPercent, { suffix: '%' });
+      if (elimSummary.removedCount > 0) {
+        burstParticles(app.root.querySelector('.mc-summary-hero'), { color: 'var(--green)', count: 14 });
+      }
+
+      app.root.querySelectorAll('[data-restore-removed]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const rec = elimSummary.removedRecords[Number(btn.dataset.restoreRemoved)];
+          if (!rec || btn.disabled) return;
+          btn.disabled = true;
+          try {
+            await addWordToUnifiedHardBank(buildHardWordPayload(rec.item, rec.display || rec.item.word));
+            triggerRatingHaptic('fuzzy').catch(() => {});
+            btn.textContent = '已放回';
+            toast(`已将 ${rec.item.word.word} 放回难词本`);
+          } catch (err) {
+            btn.disabled = false;
+            toast(err?.message || '放回失败');
+          }
+        });
+      });
+
+      app.root.querySelector('[data-action="go-hard-bank"]')?.addEventListener('click', async () => {
+        await app.setCurrentBankId(hardBankId);
+        app.navigate('home');
+      });
+      app.root.querySelector('[data-action="retest"]')?.addEventListener('click', async () => {
+        await refreshHardInfo();
+        renderSetup();
+      });
+      app.root.querySelectorAll('[data-action="home"]').forEach((el) => {
+        el.addEventListener('click', () => app.navigate('home'));
+      });
+      return;
+    }
+
+    const summary = summarizeMemoryCheck(state.records);
 
     app.root.innerHTML = `
       <div class="page mc-check-page">
@@ -807,7 +1134,7 @@ export async function renderMemoryCheck(app) {
         </header>
 
         <div class="card mc-summary-hero">
-          <div class="mc-summary-pct">${summary.strengthPercent}%</div>
+          <div class="mc-summary-pct" data-roll-pct>0%</div>
           <div class="mc-summary-sub">${esc(modeLabel)} · 限时 ${esc(secText)} 秒 · 共检测 ${summary.total} 词</div>
           <div class="mc-summary-pills">
             <span class="mc-stat-pill green">熟悉对上 ${summary.familiarCount}</span>
@@ -844,6 +1171,9 @@ export async function renderMemoryCheck(app) {
             <button class="primary-btn wide" type="button" data-action="go-hard-bank">
               去「难词本」学习（共 ${totalHardBankWords} 词）
             </button>
+            <button class="ghost-btn wide" type="button" data-action="eliminate-hard">
+              立即对「难词本」检测并剔除
+            </button>
             <button class="ghost-btn wide" type="button" data-action="quickbrush-hard">
               直接速刷「难词本」
             </button>
@@ -854,15 +1184,53 @@ export async function renderMemoryCheck(app) {
       </div>
     `;
 
+    animateNumber(app.root.querySelector('[data-roll-pct]'), summary.strengthPercent, { suffix: '%' });
+    if (summary.strengthPercent >= 80) {
+      burstParticles(app.root.querySelector('.mc-summary-hero'), { color: 'var(--green)', count: 12 });
+    }
+
     app.root.querySelector('[data-action="go-hard-bank"]')?.addEventListener('click', async () => {
       await app.setCurrentBankId(hardBankId);
       app.navigate('home');
+    });
+    app.root.querySelector('[data-action="eliminate-hard"]')?.addEventListener('click', async () => {
+      const hard = await refreshHardInfo();
+      if (!hard?.track?.words?.length) return;
+      state.sessionKind = 'hard-eliminate';
+      const rawQueue = buildMemoryCheckQueue([{ bank: hard.bank, words: hard.track.words }], {
+        shuffle: state.shuffle,
+        dedupe: true,
+      });
+      const enrichedMap = await enrichWords(rawQueue.map((q) => q.word));
+      const { items: readyQueue } = prepareDirectionalQueue(
+        rawQueue,
+        (it) => (it.word.id && enrichedMap.get(it.word.id)) || it.word,
+        { mode: state.mode },
+      );
+      if (!readyQueue.length) {
+        toast('难词本缺少可用释义');
+        return;
+      }
+      state.queue = readyQueue;
+      state.enrichedMap = enrichedMap;
+      state.index = 0;
+      state.records = [];
+      state.history = [];
+      state.streakMap = new Map();
+      state.pendingWrites = [];
+      state.hardAddedCount = 0;
+      state.eliminatedCount = 0;
+      state.sessionId += 1;
+      renderCard();
     });
     app.root.querySelector('[data-action="quickbrush-hard"]')?.addEventListener('click', async () => {
       await app.setCurrentBankId(hardBankId);
       app.navigate('quickbrush');
     });
-    app.root.querySelector('[data-action="retest"]')?.addEventListener('click', () => renderSetup());
+    app.root.querySelector('[data-action="retest"]')?.addEventListener('click', async () => {
+      await refreshHardInfo();
+      renderSetup();
+    });
     app.root.querySelectorAll('[data-action="home"]').forEach((el) => {
       el.addEventListener('click', () => app.navigate('home'));
     });

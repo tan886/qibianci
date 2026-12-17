@@ -67,6 +67,7 @@ export function createCard(options = {}) {
     infoShown: false,
     exampleOpen: false,
     peek: false,
+    canUndo: !!options.canUndo,
     info: { title: '', meta: '', countdown: '', percent: 0 },
     spellEnabled: !!options.spell,
     spellOk: 0,
@@ -107,7 +108,9 @@ export function createCard(options = {}) {
 
     el.innerHTML = `
       <div class="cz-top">
-        <button class="cz-icon cz-prev" type="button" data-act="peek" ${isPeek || options.onPeek ? '' : 'hidden'} aria-label="回看更早的词">‹</button>
+        ${options.onUndo
+          ? `<button class="cz-icon cz-prev cz-undo-btn" type="button" data-act="undo" ${state.canUndo ? '' : 'disabled'} aria-label="返回上一个">↩</button>`
+          : `<button class="cz-icon cz-prev" type="button" data-act="peek" ${isPeek || options.onPeek ? '' : 'hidden'} aria-label="回看更早的词">‹</button>`}
         <div class="cz-tools">
           ${isPeek ? `<div class="cz-notches">${notches}</div>` : `
             ${canKnown ? '<button class="cz-icon st-known" type="button" data-act="known" aria-label="已认识">✓</button>' : ''}
@@ -226,6 +229,7 @@ export function createCard(options = {}) {
   }
 
   function bind() {
+    el.querySelector('[data-act="undo"]')?.addEventListener('click', () => options.onUndo?.());
     el.querySelector('[data-act="peek"]')?.addEventListener('click', () => {
       if (state.peek) {
         if (options.onPeekPrev) options.onPeekPrev();
@@ -265,6 +269,7 @@ export function createCard(options = {}) {
     el.querySelector('[data-act="expand"]')?.addEventListener('click', () => {
       state.expanded = true;
       render();
+      options.onExpand?.(state.word);
     });
     el.querySelector('[data-act="collapse"]')?.addEventListener('click', (e) => {
       if (e.target.closest('[data-act="edit"]') || e.target.closest('[data-act="speak"]') || e.target.closest('[data-act="speak-sentence"]') || e.target.closest('[data-act="grammar"]') || e.target.closest('[data-token]')) return;
@@ -386,11 +391,18 @@ export function createCard(options = {}) {
     render();
   }
 
+  function setCanUndo(enabled) {
+    state.canUndo = !!enabled;
+    const btn = el.querySelector('[data-act="undo"]');
+    if (btn) btn.disabled = !state.canUndo;
+  }
+
   return {
     el,
     setWord,
     setProgress,
     setPeek,
+    setCanUndo,
     backToCurrent,
     enterSpell,
     exitSpell,

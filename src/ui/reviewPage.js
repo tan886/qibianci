@@ -3,6 +3,7 @@ import {
   getCurrentTrackId,
   getTrack,
   saveProgressEntry,
+  restoreProgressEntry,
   toggleMark,
   updateWordMeaning,
   appendMarkedReviewLog,
@@ -21,6 +22,7 @@ import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
 import { prefetchTts, speakText, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
+import { burstParticles } from './motion.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
@@ -141,6 +143,7 @@ function completionPage(app, { title, todayNew, hardCount, streakText, sentence 
   app.root.querySelector('[data-hard]')?.addEventListener('click', () => {
     app.navigate('review-session?marked=1&sort=markedAt');
   });
+  burstParticles(app.root.querySelector('.done-icon'), { color: 'var(--green)', count: 14 });
   app.setCleanup(null);
 }
 
@@ -182,6 +185,12 @@ function runSession({
     sentence,
     onAnswer: (rating) => handleAnswer(rating),
     onKnown: () => handleKnown(),
+    onUndo: () => handleUndo(),
+    onExpand: (word) => {
+      if (sentence && settings.autoSpeakSentence !== false && word?.word) {
+        speakText(word.word).catch(() => {});
+      }
+    },
     onMark: (word) => handleMark(word),
     onEdit: (word) => handleEdit(word),
     onSpeak: (word) => {
@@ -210,6 +219,11 @@ function runSession({
 
   let advancing = false;
   let peekIndex = -1;
+  const undoStack = [];
+
+  function syncUndoBtn() {
+    card.setCanUndo(undoStack.length > 0);
+  }
 
   function progressOf(word) {
     return word ? track.progress[word.id] : null;
@@ -345,6 +359,16 @@ function runSession({
     setTimeout(() => { advancing = false; }, 250);
     triggerRatingHaptic(rating).catch(() => {});
 
+    undoStack.push({
+      prevIndex: session.index,
+      prevQueueLen: session.queue.length,
+      wordId: word.id,
+      prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+      hadSmart: session.smartCounts.has(word.id),
+      prevSmart: session.smartCounts.get(word.id) || 0,
+    });
+    syncUndoBtn();
+
     const ts = now();
     const dwell = ts - session.cardShownAt;
     maybeRepeat(word, rating, dwell);
@@ -359,6 +383,17 @@ function runSession({
     if (!word) return;
     advancing = true;
     setTimeout(() => { advancing = false; }, 250);
+    triggerRatingHaptic('remember').catch(() => {});
+
+    undoStack.push({
+      prevIndex: session.index,
+      prevQueueLen: session.queue.length,
+      wordId: word.id,
+      prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+      hadSmart: session.smartCounts.has(word.id),
+      prevSmart: session.smartCounts.get(word.id) || 0,
+    });
+    syncUndoBtn();
 
     app.root.querySelector('.st-known')?.classList.add('done');
     await onKnown(word, { ts: now(), session });
@@ -373,7 +408,8 @@ function runSession({
       const p = await toggleMark(track.trackId, word.id, session.part);
       track.progress[word.id] = p;
       card.setProgress(p);
-      if (navigator.vibrate) navigator.vibrate(20);
+      triggerRatingHaptic('fuzzy').catch(() => {});
+      if (p.marked) burstParticles(card.el.querySelector('[data-act="mark"]'), { color: 'var(--amber)', count: 8 });
       toast(p.marked ? '已加入难词本' : '已移出难词本');
     } catch (err) {
       toast(err.message || '标记失败');
@@ -386,16 +422,26 @@ function runSession({
     if (!word) return;
     advancing = true;
     setTimeout(() => { advancing = false; }, 300);
+    const snap = {
+      prevIndex: session.index,
+      prevQueueLen: session.queue.length,
+      wordId: word.id,
+      prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+      hadSmart: session.smartCounts.has(word.id),
+      prevSmart: session.smartCounts.get(word.id) || 0,
+    };
     const res = await onSpellSubmit(word, value, { ts: now() });
     if (res?.correct) {
+      undoStack.push(snap);
+      syncUndoBtn();
       card.showSpellResult(true, word.word);
-      if (navigator.vibrate) navigator.vibrate(10);
+      triggerRatingHaptic('remember').catch(() => {});
       await new Promise((resolve) => setTimeout(resolve, 450));
       rememberSeen(word);
       await advance();
     } else {
       card.showSpellResult(false, word.word);
-      if (navigator.vibrate) navigator.vibrate(30);
+      triggerRatingHaptic('unfamiliar').catch(() => {});
       advancing = false;
     }
   }
@@ -406,10 +452,40 @@ function runSession({
     if (!word) return;
     advancing = true;
     setTimeout(() => { advancing = false; }, 300);
+    triggerRatingHaptic('unfamiliar').catch(() => {});
+    undoStack.push({
+      prevIndex: session.index,
+      prevQueueLen: session.queue.length,
+      wordId: word.id,
+      prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+      hadSmart: session.smartCounts.has(word.id),
+      prevSmart: session.smartCounts.get(word.id) || 0,
+    });
+    syncUndoBtn();
     await onSpellGiveUp(word, { ts: now() });
     card.exitSpell();
     rememberSeen(word);
     await advance();
+  }
+
+  async function handleUndo() {
+    if (advancing || !undoStack.length) return;
+    const snap = undoStack.pop();
+    if (!snap) return;
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 200);
+    stopPlaying();
+    triggerRatingHaptic('unfamiliar').catch(() => {});
+
+    session.queue.length = snap.prevQueueLen;
+    if (snap.hadSmart) session.smartCounts.set(snap.wordId, snap.prevSmart);
+    else session.smartCounts.delete(snap.wordId);
+
+    await restoreProgressEntry(track.trackId, snap.wordId, snap.prevProgress);
+    session.index = snap.prevIndex;
+    syncUndoBtn();
+    toast('已撤回上一词');
+    showCard();
   }
 
   function handleEdit(word) {

@@ -59,12 +59,16 @@ export function openSheet({ title, subtitle = '', body, footer = '', onClose } =
   document.body.appendChild(overlay);
   requestAnimationFrame(() => overlay.classList.add('open'));
 
+  const sheetEl = overlay.querySelector('.sheet');
+  const dragHandle = overlay.querySelector('.sheet-head');
+  const gripEl = overlay.querySelector('.sheet-grip');
+
   let closed = false;
   const close = () => {
     if (closed) return;
     closed = true;
     overlay.classList.remove('open');
-    setTimeout(() => overlay.remove(), 200);
+    setTimeout(() => overlay.remove(), 220);
     onClose?.();
   };
 
@@ -72,6 +76,56 @@ export function openSheet({ title, subtitle = '', body, footer = '', onClose } =
     if (e.target === overlay) close();
   });
   overlay.querySelector('.sheet-close').addEventListener('click', close);
+
+  // #12 底部抽屉手势：支持下拉跟手关闭、上拉半屏/全屏两档切换
+  let dragging = false;
+  let startY = 0;
+  let deltaY = 0;
+  const startDrag = (e) => {
+    if (e.target.closest('.sheet-close')) return;
+    dragging = true;
+    startY = e.clientY;
+    deltaY = 0;
+    sheetEl.classList.add('dragging');
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const moveDrag = (e) => {
+    if (!dragging) return;
+    deltaY = e.clientY - startY;
+    if (deltaY > 0) {
+      sheetEl.style.transform = `translateY(${deltaY}px)`;
+    } else {
+      sheetEl.style.transform = `translateY(${Math.max(-24, deltaY * 0.25)}px)`;
+    }
+  };
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    sheetEl.classList.remove('dragging');
+    const threshold = Math.min(120, Math.max(72, sheetEl.offsetHeight * 0.28));
+    if (deltaY < -44) {
+      sheetEl.style.transform = '';
+      sheetEl.classList.add('sheet-expanded');
+    } else if (deltaY > threshold) {
+      if (sheetEl.classList.contains('sheet-expanded')) {
+        sheetEl.style.transform = '';
+        sheetEl.classList.remove('sheet-expanded');
+      } else {
+        sheetEl.style.transform = '';
+        close();
+      }
+    } else {
+      sheetEl.style.transform = '';
+    }
+  };
+
+  [gripEl, dragHandle].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', startDrag);
+    el.addEventListener('pointermove', moveDrag);
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+  });
 
   return {
     overlay,

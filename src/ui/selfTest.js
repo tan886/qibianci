@@ -1,7 +1,12 @@
 import { getBank, getCurrentTrackId, getTrack, toggleMark } from '../data/db.js';
+import { getSettings } from '../data/settings.js';
 import { now } from '../core/clock.js';
 import { buildQuestions, scopeWords, SELFTEST_MS } from '../core/selftest.js';
 import { esc, toast } from './dom.js';
+import { speak } from '../platform/speech.js';
+import { stopPlaying } from '../platform/tts/engine.js';
+import { triggerRatingHaptic } from '../platform/haptics.js';
+import { animateNumber, burstParticles } from './motion.js';
 
 const SCOPE_LABEL = { all: '全部词', today: '今日词', hard: '难词' };
 const SCOPE_NEXT = { all: 'today', today: 'hard', hard: 'all' };
@@ -33,7 +38,7 @@ export async function renderSelfTest(app) {
     simplePage(app, '句子暂不支持自测', '句子库可以在句表里速刷和复习');
     return;
   }
-  const trackId = await getCurrentTrackId(bankId);
+  const [trackId, settings] = await Promise.all([getCurrentTrackId(bankId), getSettings()]);
   const track = await getTrack(trackId);
   if (!track || !track.words.length) {
     simplePage(app, '词表还是空的', '先导入单词再来自测');
@@ -53,16 +58,30 @@ export async function renderSelfTest(app) {
     finished: false,
   };
   let timer = 0;
+  let nextTimer = 0;
+
+  function stopNextTimer() {
+    if (nextTimer) {
+      clearTimeout(nextTimer);
+      nextTimer = 0;
+    }
+  }
 
   function stopTimer() {
+    stopNextTimer();
     if (timer) {
       clearInterval(timer);
       timer = 0;
     }
   }
 
-  function startRound() {
+  function cleanup() {
     stopTimer();
+    stopPlaying();
+  }
+
+  function startRound() {
+    cleanup();
     const poolSize = new Set(
       track.words.filter((w) => w.word && w.meaning).map((w) => w.word.toLowerCase()),
     ).size;
@@ -113,6 +132,7 @@ export async function renderSelfTest(app) {
   function topRowHtml() {
     return `
       <div class="st-top">
+        <button class="st-pill st-undo" type="button" data-undo-q ${state.index === 0 && !state.answered ? 'disabled' : ''}>↩ 上一题</button>
         <div class="st-progress"><div class="st-progress-fill" id="st-fill" style="width:${(elapsed() / SELFTEST_MS) * 100}%"></div></div>
         <span class="st-count">${Math.min(state.index + 1, state.questions.length)}/${state.questions.length}</span>
         <button class="st-pill" type="button" data-dir>${DIR_LABEL[state.direction]}</button>
@@ -122,30 +142,42 @@ export async function renderSelfTest(app) {
   }
 
   function wireTop() {
+    app.root.querySelector('[data-undo-q]')?.addEventListener('click', handleUndoQuestion);
     app.root.querySelector('[data-dir]')?.addEventListener('click', () => {
       state.direction = state.direction === 'cn-en' ? 'en-cn' : 'cn-en';
+      triggerRatingHaptic('fuzzy').catch(() => {});
       startRound();
     });
     app.root.querySelector('[data-scope]')?.addEventListener('click', () => {
       state.scope = SCOPE_NEXT[state.scope];
+      triggerRatingHaptic('fuzzy').catch(() => {});
       startRound();
     });
   }
 
-  function renderQuestion() {
+  function speakWord(wordText) {
+    if (wordText && !speak(wordText)) toast('系统 TTS 不可用');
+  }
+
+  function renderQuestion({ skipAutoSpeak = false } = {}) {
+    stopNextTimer();
     const q = state.questions[state.index];
     if (!q) {
       finishRound();
       return;
     }
     state.answered = false;
+    const isEnCn = q.direction === 'en-cn';
+
     app.root.innerHTML = `
       <div class="page selftest-page">
         ${topRowHtml()}
         <div class="st-body">
           <div class="st-stem-row">
-            <div class="st-stem">${esc(q.stem)}</div>
-            <span class="st-hint">${esc(q.hint)}</span>
+            ${isEnCn
+              ? `<button class="st-stem st-stem-speak" type="button" data-speak-stem>${esc(q.stem)} <span class="st-stem-spk">🔊</span></button>`
+              : `<div class="st-stem">${esc(q.stem)}</div>`}
+            <span class="st-hint">${esc(q.hint)}${isEnCn ? ' · 点击英文可再听发音' : ''}</span>
           </div>
           <div class="st-options">
             ${q.options.map((opt, i) => `
@@ -155,20 +187,48 @@ export async function renderSelfTest(app) {
               </button>
             `).join('')}
           </div>
-          <div class="st-tip">点击选项，查看对错</div>
+          <div class="st-tip" data-st-tip>点击选项，查看对错</div>
         </div>
       </div>
     `;
+
     wireTop();
+    app.root.querySelector('[data-speak-stem]')?.addEventListener('click', () => speakWord(q.word.word));
     app.root.querySelectorAll('[data-opt]').forEach((btn) => {
       btn.addEventListener('click', () => choose(Number(btn.dataset.opt)));
     });
-    app.setCleanup(() => stopTimer());
+    app.setCleanup(cleanup);
+
+    if (!skipAutoSpeak && isEnCn && settings.autoSpeakWord !== false) {
+      speakWord(q.word.word);
+    }
+  }
+
+  function handleUndoQuestion() {
+    if (state.finished) return;
+    stopNextTimer();
+    stopPlaying();
+    if (state.answered) {
+      state.answers.pop();
+      state.answered = false;
+      triggerRatingHaptic('unfamiliar').catch(() => {});
+      renderQuestion({ skipAutoSpeak: true });
+      return;
+    }
+    if (state.index > 0) {
+      state.index -= 1;
+      state.answers.pop();
+      triggerRatingHaptic('unfamiliar').catch(() => {});
+      renderQuestion({ skipAutoSpeak: true });
+    }
   }
 
   function choose(index) {
     if (state.answered || state.finished) return;
     state.answered = true;
+    const undoBtn = app.root.querySelector('[data-undo-q]');
+    if (undoBtn) undoBtn.disabled = false;
+
     const q = state.questions[state.index];
     const chosen = q.options[index];
     state.answers.push({
@@ -176,14 +236,28 @@ export async function renderSelfTest(app) {
       chosen: chosen?.text || '',
       correct: !!chosen?.correct,
     });
+
     app.root.querySelectorAll('[data-opt]').forEach((btn, i) => {
       btn.disabled = true;
       const opt = q.options[i];
       if (opt.correct) btn.classList.add('correct');
       else if (i === index) btn.classList.add('wrong');
     });
-    if (navigator.vibrate) navigator.vibrate(chosen?.correct ? 10 : [20, 40, 20]);
-    setTimeout(() => {
+
+    triggerRatingHaptic(chosen?.correct ? 'remember' : 'unfamiliar').catch(() => {});
+
+    // 看中想英：选完后再自动读正确英文单词；提供直接点击重听
+    if (q.direction === 'cn-en' && settings.autoSpeakWord !== false) {
+      speakWord(q.word.word);
+    }
+    const tipEl = app.root.querySelector('[data-st-tip]');
+    if (tipEl) {
+      tipEl.innerHTML = `<button class="mini-chip" type="button" data-replay-ans>🔊 ${esc(q.word.word)} · 再听一遍</button>`;
+      tipEl.querySelector('[data-replay-ans]')?.addEventListener('click', () => speakWord(q.word.word));
+    }
+
+    stopNextTimer();
+    nextTimer = setTimeout(() => {
       if (state.finished) return;
       if (state.index + 1 >= state.questions.length) {
         finishRound();
@@ -191,23 +265,25 @@ export async function renderSelfTest(app) {
       }
       state.index += 1;
       renderQuestion();
-    }, 1000);
+    }, 1050);
   }
 
   function finishRound() {
     if (state.finished) return;
     state.finished = true;
-    stopTimer();
+    cleanup();
     const total = state.questions.length;
     const correct = state.answers.filter((a) => a.correct).length;
+    const pct = total ? Math.round((correct / total) * 100) : 0;
     const used = Math.max(1, Math.round(elapsed() / 1000));
     const wrong = state.answers.filter((a) => !a.correct);
+
     app.root.innerHTML = `
       <div class="page selftest-page">
         <div class="st-result">
           <div class="st-result-label">本轮结束</div>
-          <div class="st-score">${correct} <span>/ ${total}</span></div>
-          <div class="st-meta">用时 ${used} 秒 · 正确率 ${total ? Math.round((correct / total) * 100) : 0}%</div>
+          <div class="st-score"><b data-st-score>0</b> <span>/ ${total}</span></div>
+          <div class="st-meta">用时 ${used} 秒 · 正确率 <span data-st-pct>0%</span></div>
           ${wrong.length ? `
             <div class="st-wrong-title">错题 ${wrong.length} 个</div>
             <div class="st-wrong-list">
@@ -229,6 +305,13 @@ export async function renderSelfTest(app) {
         </div>
       </div>
     `;
+
+    animateNumber(app.root.querySelector('[data-st-score]'), correct, { duration: 480 });
+    animateNumber(app.root.querySelector('[data-st-pct]'), pct, { suffix: '%', duration: 540 });
+    if (correct === total && total > 0) {
+      burstParticles(app.root.querySelector('.st-result'), { color: 'var(--green)', count: 12 });
+    }
+
     app.root.querySelector('[data-again]').addEventListener('click', () => startRound());
     app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
     app.root.querySelectorAll('[data-mark]').forEach((btn) => {
@@ -240,17 +323,18 @@ export async function renderSelfTest(app) {
           track.progress[word.id] = p;
           btn.textContent = p.marked ? '已加入难词本' : '已移出难词本';
           btn.disabled = true;
-          if (navigator.vibrate) navigator.vibrate(10);
+          triggerRatingHaptic('fuzzy').catch(() => {});
+          if (p.marked) burstParticles(btn, { color: 'var(--amber)', count: 8 });
         } catch (err) {
           toast(err.message || '标记失败');
         }
       });
     });
-    app.setCleanup(() => stopTimer());
+    app.setCleanup(cleanup);
   }
 
   function renderEmpty() {
-    stopTimer();
+    cleanup();
     const label = SCOPE_LABEL[state.scope];
     app.root.innerHTML = `
       <div class="page selftest-page">
@@ -268,7 +352,7 @@ export async function renderSelfTest(app) {
     `;
     wireTop();
     app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
-    app.setCleanup(() => stopTimer());
+    app.setCleanup(cleanup);
   }
 
   startRound();

@@ -6,7 +6,9 @@ import { renderHome } from './ui/home.js';
 import { renderImport } from './ui/importPage.js';
 import { renderReviewList } from './ui/reviewList.js';
 import { renderReviewPage } from './ui/reviewPage.js';
-import { renderSettings, applyTheme } from './ui/settings.js';
+import { renderSettings } from './ui/settings.js';
+import { applyTheme, applyMotionPreference } from './ui/themes.js';
+import { installGlobalMotion } from './ui/motion.js';
 import { renderStudy } from './ui/study.js';
 import { renderWordList } from './ui/wordlist.js';
 import { renderQuickBrush } from './ui/quickbrush.js';
@@ -117,6 +119,8 @@ async function boot() {
   const settings = await getSettings();
   setTimeOffset(settings.timeOffsetMs || 0);
   applyTheme(settings.theme);
+  applyMotionPreference(settings.animationsEnabled);
+  installGlobalMotion(document);
   if (settings.reminder) syncReminder(true).catch(() => {});
 
   window.addEventListener('hashchange', () => scheduleRender());

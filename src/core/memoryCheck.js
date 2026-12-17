@@ -3,6 +3,7 @@ export const MEMORY_CHECK_MIN_SEC = 1;
 export const MEMORY_CHECK_MAX_SEC = 30;
 export const MEMORY_CHECK_PRESET_SECS = [2, 3, 5, 8];
 export const MEMORY_CHECK_MODES = ['en-cn', 'cn-en', 'mixed', 'audio'];
+export const HARD_ELIMINATION_TARGET_PASSES = 2;
 
 export const MEMORY_CHECK_MODE_META = {
   'en-cn': {
@@ -209,5 +210,68 @@ export function summarizeMemoryCheck(records = []) {
     alreadyInHardCount,
     strengthPercent,
     hardRecords,
+  };
+}
+
+/**
+ * 难词本记忆检测状态转移：
+ * - 限时内对上：连对 +1；满 2 次则移出难词本，仅 1 次则排到当前队列末尾等待二轮复核
+ * - 超时或点不熟悉：连对清零，保留在难词本（本轮不再无限循环）
+ */
+export function nextHardEliminationState({
+  queue = [],
+  index = 0,
+  streakMap = new Map(),
+  outcome = 'familiar',
+} = {}) {
+  const item = queue[index];
+  if (!item) {
+    return { action: 'keep', nextStreak: 0, requeuedItem: null };
+  }
+  const prevStreak = streakMap.get(item.key) || 0;
+  if (outcome === 'familiar') {
+    const nextStreak = prevStreak + 1;
+    if (nextStreak >= HARD_ELIMINATION_TARGET_PASSES) {
+      return { action: 'remove', nextStreak, requeuedItem: null };
+    }
+    return {
+      action: 'requeue',
+      nextStreak,
+      requeuedItem: { ...item, passCount: nextStreak },
+    };
+  }
+  return { action: 'keep', nextStreak: 0, requeuedItem: null };
+}
+
+/** 汇总难词本检测与二次剔除结果（按词条去重，已剔除优先于历史过关记录） */
+export function summarizeHardElimination(records = []) {
+  const list = Array.isArray(records) ? records : [];
+  const removedByKey = new Map();
+  const keptByKey = new Map();
+
+  for (const rec of list) {
+    if (!rec?.item?.key) continue;
+    const key = rec.item.key;
+    if (rec.eliminated) {
+      keptByKey.delete(key);
+      removedByKey.set(key, rec);
+    } else if (!removedByKey.has(key)) {
+      keptByKey.set(key, rec);
+    }
+  }
+
+  const removedRecords = Array.from(removedByKey.values());
+  const keptRecords = Array.from(keptByKey.values());
+  const uniqueTotal = removedRecords.length + keptRecords.length;
+  const strengthPercent = uniqueTotal > 0 ? Math.round((removedRecords.length / uniqueTotal) * 100) : 0;
+
+  return {
+    totalAttempts: list.length,
+    uniqueTotal,
+    removedCount: removedRecords.length,
+    keptCount: keptRecords.length,
+    removedRecords,
+    keptRecords,
+    strengthPercent,
   };
 }

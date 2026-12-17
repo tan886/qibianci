@@ -513,6 +513,20 @@ export async function saveProgressEntry(trackId, wordId, patch, part) {
   return next;
 }
 
+/** 撤回上一个评分时精确还原或清除单条进度 */
+export async function restoreProgressEntry(trackId, wordId, snapshot) {
+  const track = await getTrack(trackId);
+  if (!track) throw new Error('轨道不存在');
+  if (!track.progress) track.progress = {};
+  if (snapshot) {
+    track.progress[wordId] = { ...snapshot };
+  } else {
+    delete track.progress[wordId];
+  }
+  markTrackDirty(trackId);
+  return track.progress[wordId] || null;
+}
+
 export async function replaceProgressMap(trackId, progress) {
   const track = await getTrack(trackId);
   if (!track) throw new Error('轨道不存在');
@@ -691,6 +705,7 @@ export async function deleteWordFromBank(bankId, wordId) {
   if (index < 0) throw new Error('词条不存在');
   seq.words.splice(index, 1);
   if (seq.progress) delete seq.progress[wordId];
+  if (seq.plan) seq.plan.totalWords = seq.words.length;
   await persistTrackNow(seq);
 
   const rnd = await getTrack(shuffleTrackId(baseId));
@@ -699,6 +714,7 @@ export async function deleteWordFromBank(bankId, wordId) {
     if (idx >= 0) {
       rnd.words.splice(idx, 1);
       if (rnd.progress) delete rnd.progress[wordId];
+      if (rnd.plan) rnd.plan.totalWords = rnd.words.length;
       await persistTrackNow(rnd);
     }
   }
@@ -900,6 +916,70 @@ export function addWordToUnifiedHardBank(entry = {}) {
   const run = hardBankQueue.then(() => addWordToUnifiedHardBankInner(entry));
   hardBankQueue = run.catch(() => {});
   return run;
+}
+
+/**
+ * 合并多个同类型词表/句表生成全新独立词表：
+ * 原词表与原进度完全保留；合并后按小写去重并非破坏补全缺失字段。
+ */
+export async function mergeBanksToNewBank(sourceBankIds = [], newName = '') {
+  const uniqueIds = [...new Set((sourceBankIds || []).map((id) => stripTrackId(id)).filter(Boolean))];
+  if (uniqueIds.length < 2) {
+    throw new Error('请至少选择 2 个词库进行合并');
+  }
+  const cleanName = String(newName || '').replace(/\s+/g, ' ').trim();
+  if (!cleanName) {
+    throw new Error('请输入新词库名称');
+  }
+
+  const banks = [];
+  for (const id of uniqueIds) {
+    const bank = await getBank(id);
+    if (!bank) throw new Error('所选词库中有条目不存在');
+    banks.push(bank);
+  }
+
+  const firstKind = banks[0].kind === 'sentence' ? 'sentence' : 'word';
+  if (banks.some((b) => (b.kind === 'sentence' ? 'sentence' : 'word') !== firstKind)) {
+    throw new Error('词库与句库类型不同，不能混在一起合并');
+  }
+
+  const mergedItems = [];
+  const seen = new Map();
+  let duplicateCount = 0;
+
+  for (const bank of banks) {
+    const track = await getTrack(bank.id);
+    for (const raw of track?.words || []) {
+      const cleanWord = String(raw?.word || '').replace(/\s+/g, ' ').trim();
+      if (!cleanWord) continue;
+      const key = cleanWord.toLowerCase();
+      if (seen.has(key)) {
+        duplicateCount += 1;
+        backfillWordFields(seen.get(key), raw);
+        continue;
+      }
+      const clone = { ...raw, word: cleanWord };
+      delete clone.id;
+      delete clone.part;
+      if (!clone.sourceBankName) clone.sourceBankName = bank.name;
+      mergedItems.push(clone);
+      seen.set(key, clone);
+    }
+  }
+
+  if (!mergedItems.length) {
+    throw new Error('所选词库里没有有效词条');
+  }
+
+  const { bank, track } = await createBankFromItems(cleanName, mergedItems, { kind: firstKind });
+  return {
+    bank,
+    track,
+    totalWords: track.words.length,
+    duplicateCount,
+    sourceCount: banks.length,
+  };
 }
 
 /** 按 id 批量补全单词表字段（词典补全用） */

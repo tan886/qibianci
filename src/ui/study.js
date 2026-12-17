@@ -10,6 +10,7 @@ import {
   updateWordMeaning,
   updatePlan,
   saveProgressEntry,
+  restoreProgressEntry,
   setKnown,
 } from '../data/db.js';
 import { getSettings, saveSettings } from '../data/settings.js';
@@ -24,6 +25,7 @@ import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
 import { prefetchTts, speakText, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
+import { burstParticles } from './motion.js';
 import { syncReminder } from '../platform/notifications.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
@@ -151,6 +153,12 @@ export async function renderStudy(app) {
       openSentenceGrammarSheet(sentence);
     },
     onKnown: () => handleKnown(),
+    onUndo: () => handleUndo(),
+    onExpand: (word) => {
+      if (sentence && session.settings.autoSpeakSentence !== false && word?.word) {
+        speakText(word.word).catch(() => {});
+      }
+    },
     onPeek: () => handlePeek(),
     onPeekPrev: () => handlePeekPrev(),
   });
@@ -162,6 +170,11 @@ export async function renderStudy(app) {
   let timer = 0;
   let advancing = false;
   let peekIndex = -1;
+  const undoStack = [];
+
+  function syncUndoBtn() {
+    card.setCanUndo(undoStack.length > 0);
+  }
 
   function groupIndexNo() {
     return session.groupNo;
@@ -344,6 +357,21 @@ export async function renderStudy(app) {
 
     if (session.phase === 'study') {
       const word = currentWord();
+      if (!word) return;
+      const snap = {
+        phase: 'study',
+        wordId: word.id,
+        prevCursor: session.cursor,
+        prevReviewIndex: session.reviewIndex,
+        prevQueueLen: session.queue.length,
+        wasStudied: session.studiedIds.has(word.id),
+        prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+        hadRepeated: session.repeated.has(word.id),
+        prevRepeated: session.repeated.get(word.id) || 0,
+      };
+      undoStack.push(snap);
+      syncUndoBtn();
+
       await applyRating(word, rating, false);
       session.studiedIds.add(word.id);
       rememberSeen(word);
@@ -371,6 +399,20 @@ export async function renderStudy(app) {
 
     if (session.phase === 'review') {
       const word = track.words.find((w) => w.id === session.reviewIds[session.reviewIndex]);
+      if (!word) return;
+      undoStack.push({
+        phase: 'review',
+        wordId: word.id,
+        prevCursor: session.cursor,
+        prevReviewIndex: session.reviewIndex,
+        prevQueueLen: session.queue.length,
+        wasStudied: session.studiedIds.has(word.id),
+        prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+        hadRepeated: false,
+        prevRepeated: 0,
+      });
+      syncUndoBtn();
+
       await applyRating(word, rating, true);
       await bumpDailyCounter(session.trackId, 'review', 1);
       rememberSeen(word);
@@ -391,6 +433,8 @@ export async function renderStudy(app) {
       updateStudyInfo();
       return;
     }
+    undoStack.length = 0;
+    syncUndoBtn();
     session.phase = 'review';
     session.reviewGroupNo = session.groupNo;
     await commitNewWords();
@@ -418,6 +462,8 @@ export async function renderStudy(app) {
       return;
     }
     session.phase = 'study';
+    undoStack.length = 0;
+    syncUndoBtn();
     session.groupNo += 1;
     session.groupStart = session.cursor;
     session.groupStartAt = now();
@@ -484,6 +530,7 @@ export async function renderStudy(app) {
       e.currentTarget.textContent = '复习提醒已开启（每天 20:00）';
     });
     app.root.querySelector('[data-home]').addEventListener('click', () => app.navigate('home'));
+    burstParticles(app.root.querySelector('.finish-badge'), { color: 'var(--green)', count: 14 });
     app.setCleanup(null);
   }
 
@@ -493,6 +540,20 @@ export async function renderStudy(app) {
     if (!word) return;
     advancing = true;
     setTimeout(() => { advancing = false; }, 250);
+    triggerRatingHaptic('remember').catch(() => {});
+
+    undoStack.push({
+      phase: session.phase,
+      wordId: word.id,
+      prevCursor: session.cursor,
+      prevReviewIndex: session.reviewIndex,
+      prevQueueLen: session.queue.length,
+      wasStudied: session.studiedIds.has(word.id),
+      prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+      hadRepeated: session.repeated.has(word.id),
+      prevRepeated: session.repeated.get(word.id) || 0,
+    });
+    syncUndoBtn();
 
     await setKnown(session.trackId, word.id, session.part);
     app.root.querySelector('.st-known')?.classList.add('done');
@@ -516,13 +577,42 @@ export async function renderStudy(app) {
     }
   }
 
+  async function handleUndo() {
+    if (advancing || !undoStack.length) return;
+    const snap = undoStack.pop();
+    if (!snap || snap.phase !== session.phase) {
+      syncUndoBtn();
+      return;
+    }
+    advancing = true;
+    setTimeout(() => { advancing = false; }, 200);
+    stopPlaying();
+    triggerRatingHaptic('unfamiliar').catch(() => {});
+
+    session.queue.length = snap.prevQueueLen;
+    if (!snap.wasStudied) session.studiedIds.delete(snap.wordId);
+    if (snap.hadRepeated) session.repeated.set(snap.wordId, snap.prevRepeated);
+    else session.repeated.delete(snap.wordId);
+
+    await restoreProgressEntry(session.trackId, snap.wordId, snap.prevProgress);
+    session.cursor = snap.prevCursor;
+    session.reviewIndex = snap.prevReviewIndex;
+    await saveDraft();
+    syncUndoBtn();
+    toast('已撤回上一个操作');
+
+    if (session.phase === 'study') showCurrentStudyWord();
+    else showReviewCard();
+  }
+
   async function handleMark(word) {
     if (!word) return;
     try {
       const p = await toggleMark(session.trackId, word.id, session.part);
       track.progress[word.id] = p;
       card.setProgress(p);
-      if (navigator.vibrate) navigator.vibrate(20);
+      triggerRatingHaptic('fuzzy').catch(() => {});
+      if (p.marked) burstParticles(card.el.querySelector('[data-act="mark"]'), { color: 'var(--amber)', count: 8 });
       toast(p.marked ? '已加入难词本' : '已移出难词本');
     } catch (err) {
       toast(err.message || '标记失败');

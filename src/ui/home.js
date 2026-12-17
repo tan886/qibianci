@@ -8,9 +8,11 @@ import {
   deleteBank,
   removeShuffleTrack,
   isUnifiedHardBank,
+  mergeBanksToNewBank,
   kvGet,
   kvSet,
 } from '../data/db.js';
+import { animateNumber, checkSvgHtml } from './motion.js';
 import { isBankCompleted, bankCompleteHint } from '../core/stats.js';
 import { calcUpcomingReviews, totalDueCount } from '../core/scheduler.js';
 import { averagePartSize } from '../core/split.js';
@@ -343,6 +345,10 @@ export async function renderHome(app) {
   }
 
   app.root.innerHTML = homeHtml(data);
+  const pctTarget = data.stats.totalWords
+    ? Math.round((data.stats.mastered / data.stats.totalWords) * 100)
+    : 0;
+  animateNumber(app.root.querySelector('.mc-percent'), pctTarget, { suffix: '%', duration: 480 });
   wireHome(data);
 }
 
@@ -545,9 +551,11 @@ async function openBankSwitcher(data) {
   `).join('');
 
   const sheet = openSheet({
-    title: sentence ? '切换句库' : '切换词库',
+    title: sentence ? '切换句库' : '切换句库'.replace('句库', bankWord),
     body,
-    footer: '<button class="ghost-btn wide" type="button" data-cancel>取消</button>',
+    footer: data.banks.length >= 2
+      ? `<button class="btn-primary" type="button" data-merge>合并${bankWord}</button><button class="btn-ghost" type="button" data-cancel>取消</button>`
+      : '<button class="ghost-btn wide" type="button" data-cancel>取消</button>',
   });
 
   body.addEventListener('click', async (e) => {
@@ -558,6 +566,102 @@ async function openBankSwitcher(data) {
     await app.refresh();
   });
   sheet.footer.querySelector('[data-cancel]').addEventListener('click', () => sheet.close());
+  sheet.footer.querySelector('[data-merge]')?.addEventListener('click', () => {
+    sheet.close();
+    openMergeBanksSheet(data);
+  });
+}
+
+async function openMergeBanksSheet(data) {
+  const app = appRef;
+  const sentence = (data.kind || 'word') === 'sentence';
+  const bankWord = sentence ? '句库' : '词库';
+  const unit = sentence ? '句' : '词';
+
+  const bankInfos = await Promise.all(data.banks.map(async (bank) => {
+    const track = await getCurrentTrack(bank.id);
+    return { bank, count: track?.words?.length || 0 };
+  }));
+
+  const selected = new Set(data.banks.slice(0, 2).map((b) => b.id));
+  const body = document.createElement('div');
+  body.className = 'merge-sheet-body';
+
+  const defaultName = () => {
+    const picked = bankInfos.filter((x) => selected.has(x.bank.id)).map((x) => x.bank.name);
+    if (picked.length === 2) return `${picked[0]} + ${picked[1]}`;
+    return `合并${bankWord}（${picked.length}合1）`;
+  };
+
+  let nameTouched = false;
+  body.innerHTML = `
+    <label class="field-label">新${bankWord}名称</label>
+    <input class="text-input merge-name-input" type="text" value="${esc(defaultName())}" placeholder="输入合并后的新${bankWord}名称" />
+    <div class="merge-sub-tip">原${bankWord}与原学习进度会完整保留，可后续自行删除或保留。</div>
+    <div class="mc-unit-list merge-bank-list">
+      ${bankInfos.map(({ bank, count }) => {
+        const checked = selected.has(bank.id);
+        return `
+          <button class="mc-unit-item ${checked ? 'selected' : ''}" type="button" data-merge-bank="${esc(bank.id)}">
+            <span class="mc-unit-check">${checked ? checkSvgHtml() : ''}</span>
+            <span class="mc-unit-name">${esc(bank.name)}${isUnifiedHardBank(bank) ? '（难词本）' : ''}</span>
+            <span class="mc-unit-count">${count} ${unit}</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  const sheet = openSheet({
+    title: `合并多个${bankWord}`,
+    subtitle: '选择至少 2 个，自动去重生成全新词表',
+    body,
+    footer: `
+      <button class="btn-ghost" type="button" data-cancel>取消</button>
+      <button class="btn-primary" type="button" data-confirm-merge>生成新${bankWord}</button>
+    `,
+  });
+
+  const nameInput = body.querySelector('.merge-name-input');
+  nameInput?.addEventListener('input', () => { nameTouched = true; });
+
+  body.querySelectorAll('[data-merge-bank]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.mergeBank;
+      if (selected.has(id)) selected.delete(id);
+      else selected.add(id);
+      const on = selected.has(id);
+      btn.classList.toggle('selected', on);
+      btn.querySelector('.mc-unit-check').innerHTML = on ? checkSvgHtml() : '';
+      if (!nameTouched && nameInput) nameInput.value = defaultName();
+    });
+  });
+
+  sheet.footer.querySelector('[data-cancel]')?.addEventListener('click', () => sheet.close());
+  sheet.footer.querySelector('[data-confirm-merge]')?.addEventListener('click', async (e) => {
+    const ids = [...selected];
+    const targetName = String(nameInput?.value || '').trim();
+    const confirmBtn = e.currentTarget;
+    if (ids.length < 2) {
+      toast(`请至少选择 2 个${bankWord}`);
+      return;
+    }
+    if (!targetName) {
+      toast(`请输入新${bankWord}名称`);
+      return;
+    }
+    confirmBtn.disabled = true;
+    try {
+      const res = await mergeBanksToNewBank(ids, targetName);
+      await app.setCurrentBankId(res.bank.id);
+      sheet.close();
+      toast(`已生成「${res.bank.name}」（${res.totalWords} ${unit}${res.duplicateCount ? `，去重 ${res.duplicateCount}` : ''}）`);
+      await app.refresh();
+    } catch (err) {
+      confirmBtn.disabled = false;
+      toast(err?.message || '合并失败');
+    }
+  });
 }
 
 async function openPlanSheet(data) {

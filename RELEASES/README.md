@@ -4,6 +4,7 @@
 
 | 文件 | versionName | versionCode | 大小（字节） | SHA-256 |
 |---|---|---:|---:|---|
+| `qibianci-r11.2.5.apk` | 0.19.5 | 25 | 18,375,253 | `bd707edf9f1f1a65b622e4e9cc6131b8cf7ae96899cef6b269e731adb5fe2d1f` |
 | `qibianci-r11.2.4.apk` | 0.19.4 | 24 | 18,360,897 | `dcde4b60cd5cb14b5baee9995875ee45705b957f123e97d5edde0597115acc3d` |
 | `qibianci-r11.2.3.apk` | 0.19.3 | 23 | 18,350,745 | `1c78c1d62dacaee278f5c56c674ed07a3d493fd303be3ac3d27d288ce9de895f` |
 | `qibianci-r11.2.2.apk` | 0.19.2 | 22 | 18,349,733 | `d8e58b9ba6c4908c5457b193e4acb95b972ed6385c8383ea55e4ae7809de452b` |
@@ -11,7 +12,7 @@
 | `qibianci-r11.2.apk` | 0.19.0 | 20 | 30,400,688 | `8472a245de23886f0967b00b524c43e71dd0e47201626c80cacd7101b943cb7c` |
 | `qibianci-r11.apk` | 0.18.1 | 19 | 8,727,521 | `dc21868b837babb39b7e775de777a81c0766944f663b3875f759391bdb77ea7a` |
 
-- 六个 APK 使用同一证书：`CN=Android Debug`，SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
-- 当前测试版为 `qibianci-r11.2.4.apk`（0.19.4 / versionCode 24，新增多模式记忆强度检测、自定义限时与跨单元统一「难词本」）；上一版为 `qibianci-r11.2.3.apk`（0.19.3 / versionCode 23，包含 P1 诊断与协调器修复）。
+- 七个 APK 使用同一证书：`CN=Android Debug`，SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
+- 当前测试版为 `qibianci-r11.2.5.apk`（0.19.5 / versionCode 25，新增难词本连对2次剔除、全场景撤回与原生震动、单词/句子自动发音与速刷双方向、多词表合并、10项微交互动效与8套主题含液态玻璃及Claude风格）；上一版为 `qibianci-r11.2.4.apk`（0.19.4 / versionCode 24）。
 - 校验：`sha256sum -c SHA256SUMS.txt` 或 PowerShell `Get-FileHash`。
 - 上传 Release 时建议把 `SHA256SUMS.txt` 一并附上。

@@ -1,4 +1,4 @@
-# 七遍词功能实现状态审计表（基于 0.19.4 / R11.2.4 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.5 / R11.2.5 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **未验证**。
 
@@ -8,10 +8,11 @@
 |---|---|---|---|---|---|
 | **核心学习与复习** | 七遍记忆排期（stage 0–7、滚动/固定排期、0.6 模糊系数、零值修复） | 已实现 | 已通过（`scheduler.test.js` 28、`review.test.js` 9） | **未验证** | `src/core/constants.js`、`scheduler.js`、`review.js` |
 | | 顺序轨与分份内确定性乱序轨 | 已实现 | 已通过（`shuffle.test.js` 9、`split.test.js` 9、`db.test.js` 27） | **未验证** | `src/core/shuffle.js`、`split.js`、`src/data/db.js` |
-| | 单词学习会话（5 分钟组计时、30 分钟提醒、草稿断点恢复） | 已实现 | 部分覆盖（无 UI 会话真机/E2E 覆盖） | **未验证** | `src/ui/study.js`、`src/ui/card.js` |
-| | 复习会话（到期复习、提前复习、自主复习、拼写模式、极速自测） | 已实现 | 已通过纯逻辑（`spelling.test.js` 8、`selftest.test.js` 5） | **未验证** | `src/ui/reviewPage.js`、`reviewList.js`、`selfTest.js` |
-| | 错词/难词攻坚、快速刷词、硬造词、词表编辑 | 已实现 | 已通过纯逻辑（`word-editing.test.js` 6） | **未验证** | `src/ui/quickbrush.js`、`hardCreated.js`、`wordlist.js` |
-| | 记忆强度检测与跨单元统一难词本（看英想中/看中想英/双向混合/听音辨词、1–30 秒自定义限时、跨单元超时/不熟自动汇总入统一难词本） | 已实现 | 已通过（`memory-check.test.js` 10） | **未验证** | `src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/data/db.js` |
+| | 单词学习会话（5 分钟组计时、30 分钟提醒、草稿断点恢复、↩ 撤回上一个、句子展开自动发音） | 已实现 | 已通过纯逻辑与进度撤回测试（`upgrade-0195.test.js`；无真机 E2E） | **未验证** | `src/ui/study.js`、`src/ui/card.js` |
+| | 复习会话（到期/提前/自主复习、拼写模式、极速自测英中双向与自动发音、全流程 ↩ 撤回） | 已实现 | 已通过纯逻辑（`spelling.test.js` 8、`selftest.test.js` 5、`upgrade-0195.test.js`） | **未验证** | `src/ui/reviewPage.js`、`reviewList.js`、`selfTest.js` |
+| | 错词/难词攻坚、双方向速刷（含 3D 翻面/堆叠与自动发音）、硬造词、词表编辑、多词表/句表合并 | 已实现 | 已通过纯逻辑与合并测试（`word-editing.test.js` 6、`upgrade-0195.test.js`） | **未验证** | `src/ui/quickbrush.js`、`hardCreated.js`、`wordlist.js`、`src/ui/home.js`、`src/data/db.js` |
+| | 记忆强度检测、跨单元统一难词本、连对 2 次剔除与防误删放回 | 已实现 | 已通过（`memory-check.test.js` 10、`upgrade-0195.test.js` 6） | **未验证** | `src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/data/db.js` |
+| | 8 套视觉主题（含双液态玻璃与 Claude 暖陶/暖炭）及 10 项微交互动效系统 | 已实现 | 已通过主题目录与设置测试（`upgrade-0195.test.js`） | **未验证** | `src/ui/themes.js`、`src/ui/motion.js`、`src/ui/dom.js`、`src/ui/settings.js`、`src/styles.css` |
 | | 打卡、连续天数、每日计数与趋势统计（词/句独立，兼容历史未知键） | 已实现 | 已通过（`checkin.test.js` 6、`activity.test.js` 3、`stats.test.js` 4、`trend.test.js` 4、`counters.test.js` 2） | **未验证** | `src/data/activity.js`、`counters.js`、`src/core/stats.js`、`trend.js` |
 | **词库与词典** | 多格式词库/句库导入与去重 | 已实现 | 已通过（`importer.test.js` 31） | **未验证** | `src/core/importer.js`、`sentenceParser.js`、`src/ui/importPage.js` |
 | | 离线词典导入、查询与词条自动补全（音标/释义/词性） | 已实现 | 已通过（`dict.test.js` 11） | **未验证** | `src/data/dict.js`、`src/core/dictParser.js`、`src/ui/dictSettings.js` |
@@ -19,7 +20,7 @@
 | **数据安全与备份** | IndexedDB `qibianci` v3 兼容升级与防抖/切后台强制落盘 | 已实现 | 已通过（`db-migration.test.js` 1、`db.test.js` 27） | **未验证** | `src/data/db.js` |
 | | JSON 与 ZIP（含 TTS 音频）导出备份与恢复、密钥保护 | 已实现 | 已通过（`backup.test.js` 3） | **未验证** | `src/platform/backup.js`、`src/ui/settings.js` |
 | **通知与触感** | 每日 20:00 本地复习提醒（`@capacitor/local-notifications`） | 已实现 | 未覆盖（原生插件依赖环境） | **未验证** | `src/platform/notifications.js` |
-| | 评价三档触感反馈与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **未验证** | `src/platform/haptics.js` |
+| | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **未验证** | `src/platform/haptics.js` |
 | **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |
 | | 腾讯云语音（TC3-HMAC-SHA256 签名 + 140 字符分段） | 已实现 | 已通过签名与分段测试（`tts-provider.test.js`） | **未验证** | `src/platform/tts/tencent.js` |
 | | Android 系统 TTS（音色枚举、语速持久化修复） | 已实现（缺播完回调） | 已通过 JS 语速映射测试（`r11-tts-speed.test.js` 4） | **未验证** | `src/platform/tts/system.js`、`SystemTtsPlugin.java` |

@@ -11,13 +11,13 @@ import { getModelSpec } from '../core/modelCatalog.js';
 import { wireDictImport } from './dictSettings.js';
 import { openDictHelp } from './dictHelp.js';
 import { countDict } from '../data/dict.js';
+import { THEMES, normalizeTheme, applyTheme, applyMotionPreference } from './themes.js';
+import { checkSvgHtml, enhanceLiquidSliders } from './motion.js';
+
+export { applyTheme, applyMotionPreference };
 
 function formatMb(bytes) {
   return (Number(bytes || 0) / 1024 / 1024).toFixed(1);
-}
-
-export function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
 }
 
 function switchRow(key, title, sub, checked) {
@@ -50,6 +50,8 @@ export async function renderSettings(app) {
       `).join('')
     : '<div class="muted">还没有乱序轨</div>';
 
+  const activeTheme = normalizeTheme(settings.theme);
+
   app.root.innerHTML = `
     <div class="page settings-page">
       <header class="topbar">
@@ -59,9 +61,27 @@ export async function renderSettings(app) {
       </header>
 
       <div class="settings-group">
-        <div class="settings-title">外观</div>
-        <div class="card settings-card">
-          ${switchRow('theme', '夜间模式', '关闭后使用日间配色', settings.theme !== 'light')}
+        <div class="settings-title">外观与主题</div>
+        <div class="card settings-card theme-settings-card">
+          <div class="theme-grid">
+            ${THEMES.map((t) => {
+              const active = t.id === activeTheme;
+              return `
+                <button class="theme-card ${active ? 'active' : ''}" type="button" data-theme-pick="${t.id}">
+                  <div class="theme-card-top">
+                    <span class="theme-swatches">
+                      <i style="background:${t.swatches[0]}"></i>
+                      <i style="background:${t.swatches[1]}"></i>
+                    </span>
+                    <span class="theme-check">${active ? checkSvgHtml() : ''}</span>
+                  </div>
+                  <div class="theme-card-name">${esc(t.name)}</div>
+                  <div class="theme-card-desc">${esc(t.desc)}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          ${switchRow('animationsEnabled', '界面流畅动效', '按钮按压回弹、跟手波纹、3D 翻卡、液态滑块与数字滚动', settings.animationsEnabled !== false)}
         </div>
       </div>
 
@@ -69,9 +89,10 @@ export async function renderSettings(app) {
         <div class="settings-title">学习</div>
         <div class="card settings-card">
           ${switchRow('smartRepeat', '智能加练', '卡壳的词自动加练，每词最多 3 次', settings.smartRepeat)}
-          ${switchRow('autoSpeakWord', '单词自动发音', '仅单词卡在进入新卡片时自动朗读一次；句子学习不会自动朗读英文', settings.autoSpeakWord)}
+          ${switchRow('autoSpeakWord', '单词自动发音', '学习/复习/速刷英→中/自测时自动读，中→英展开后再读', settings.autoSpeakWord)}
+          ${switchRow('autoSpeakSentence', '句子自动发音', '句子学习/复习与中→英速刷在点开英文答案后自动读，英→中速刷出句即读', settings.autoSpeakSentence !== false)}
           ${switchRow('studyTimer', '学习计时', '每组 5 分钟学习，整份 30 分钟上限', settings.studyTimer)}
-          ${switchRow('haptics', '按键震动反馈', '点击不熟 / 模糊 / 记住了时轻触反馈', settings.haptics)}
+          ${switchRow('haptics', '按键震动反馈', '学习、复习、速刷、自测、记忆检测按键轻触反馈', settings.haptics)}
           <div class="setting-row">
             <div class="setting-text"><b>每日目标</b><small>当天新学词数达到目标即打卡</small></div>
             <input class="goal-input" type="number" inputmode="numeric" min="1" max="999" data-setting="dailyGoal" value="${settings.dailyGoal}" />
@@ -173,6 +194,7 @@ export async function renderSettings(app) {
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
   await wireTtsSettings(app);
   wireAiSettings(app);
+  enhanceLiquidSliders(app.root);
   wireDictImport(app);
   app.root.querySelector('[data-dict-help]')?.addEventListener('click', () => openDictHelp());
 
@@ -188,10 +210,25 @@ export async function renderSettings(app) {
     });
   });
 
-  app.root.querySelector('[data-setting="theme"]').addEventListener('change', async (e) => {
-    const theme = e.target.checked ? 'dark' : 'light';
-    await saveSettings({ theme });
-    applyTheme(theme);
+  app.root.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nextTheme = normalizeTheme(btn.dataset.themePick);
+      const meta = applyTheme(nextTheme);
+      await saveSettings({ theme: nextTheme });
+      app.root.querySelectorAll('[data-theme-pick]').forEach((cardBtn) => {
+        const on = cardBtn.dataset.themePick === nextTheme;
+        cardBtn.classList.toggle('active', on);
+        cardBtn.querySelector('.theme-check').innerHTML = on ? checkSvgHtml() : '';
+      });
+      toast(`已切换「${meta.name}」主题`);
+    });
+  });
+
+  app.root.querySelector('[data-setting="animationsEnabled"]')?.addEventListener('change', async (e) => {
+    const enabled = e.target.checked;
+    applyMotionPreference(enabled);
+    await saveSettings({ animationsEnabled: enabled });
+    toast(enabled ? '已开启流畅动效' : '已切换简洁无动效模式');
   });
 
   app.root.querySelector('[data-setting="smartRepeat"]').addEventListener('change', async (e) => {
@@ -201,6 +238,11 @@ export async function renderSettings(app) {
   app.root.querySelector('[data-setting="autoSpeakWord"]').addEventListener('change', async (e) => {
     await saveSettings({ autoSpeakWord: e.target.checked });
     toast(e.target.checked ? '已开启单词自动发音' : '已关闭单词自动发音');
+  });
+
+  app.root.querySelector('[data-setting="autoSpeakSentence"]')?.addEventListener('change', async (e) => {
+    await saveSettings({ autoSpeakSentence: e.target.checked });
+    toast(e.target.checked ? '已开启句子自动发音' : '已关闭句子自动发音');
   });
 
   app.root.querySelector('[data-setting="studyTimer"]').addEventListener('change', async (e) => {
@@ -266,6 +308,7 @@ export async function renderSettings(app) {
       const next = await getSettings();
       setTimeOffset(next.timeOffsetMs || 0);
       applyTheme(next.theme);
+      applyMotionPreference(next.animationsEnabled);
       if (next.reminder) syncReminder(true).catch(() => {});
       if (res.kind === 'zip') {
         toast(`备份已导入 · 音频新增 ${res.audio.imported} / 跳过 ${res.audio.skipped}`);

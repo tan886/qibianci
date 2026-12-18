@@ -1,11 +1,11 @@
 # 七遍词版本历史与历史成果档案
 
-> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `68464ec`）及 11 个本机留存 APK 的实测元信息。
-> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.6）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
+> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.7`）及 12 个本机留存 APK 的实测元信息。
+> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.7）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
 
 ---
 
-## 一、迭代版本演进总表（R5 → R11.2.6）
+## 一、迭代版本演进总表（R5 → R11.2.7）
 
 > 早期重构阶段记录见 `docs/history/00-项目总览/进度日志.md`（包含阶段 2 `versionCode 1`、阶段 3 `0.3.0 / versionCode 3` 等）。以下为 R5 起完整可核实序列：
 
@@ -25,11 +25,12 @@
 | **R11.2.3** | `0.19.3` | `23` | v3 | 32 / 278 | 17 | `1416d0e` | P1 修复：C++ 动态拼接 JSON 防截断、Native 日志改用 `system_clock`、ChatML 诊断模板、`READY` 时允许管理未加载模型（已获手机真机确认） |
 | **R11.2.4** | `0.19.4` | `24` | v3 | 33 / 288 | 17 | `562e489` / `da99303` | 新增「记忆强度检测模式」（多单元勾选、看英想中/看中想英/双向混合/听音辨词、1–30 秒自定义限时、跨单元统一难词本） |
 | **R11.2.5** | `0.19.5` | `25` | v3 | 34 / 294 | 17 | `48e352e` | 难词本连对 2 次剔除与防误删放回、全背词场景「↩ 上一个」撤回、统一 Capacitor Haptics、单词/句子自动发音、双方向速刷、多词表合并、8 主题 + 10 项微交互 |
-| **R11.2.6**（当前） | **`0.19.6`** | **`26`** | **v3** | **35 / 298** | **17** | `68464ec` | 修复词库弹窗/0% 进度/玻璃底栏错位/18 处紫色泄漏；重构 2×2 下半屏大方块自测+烟花、大牌面 3D 掀牌、Apple Liquid Glass 与透明滑动胶囊底栏 |
+| **R11.2.6** | `0.19.6` | `26` | v3 | 35 / 298 | 17 | `68464ec` | 修复词库弹窗/0% 进度/玻璃底栏错位/18 处紫色泄漏；重构 2×2 下半屏大方块自测+烟花、大牌面 3D 掀牌、Apple Liquid Glass 与透明滑动胶囊底栏 |
+| **R11.2.7**（当前） | **`0.19.7`** | **`27`** | **v3** | **36 / 302** | **17** | 本次提交 | 复刻酷安满帧 GPU 透视放大玻璃底栏（常驻不重建）、学习/复习/速刷/记忆检测完整大小卡片堆叠+翻牌后左右滑卡（未翻牌防误划）+按钮划走、1:1 复刻视频自测对勾微光爆闪与错项继续排查、4 套离线可试听答对/答错音效 |
 
 ---
 
-## 二、0.18.0 → 0.19.6 历史版本逐版变更详录
+## 二、0.18.0 → 0.19.7 历史版本逐版变更详录
 
 > 以下系统整理自 `0.18.0` 之后所有可由 Git 提交、源码、测试文件与归档报告核实的变更，涵盖功能、UI、数据、AI/TTS、原生 JNI、构建与测试。
 
@@ -90,9 +91,23 @@
 - **Apple Liquid Glass 光学质感与透明滑动胶囊底栏**：新增 `src/ui/liquidGlass.js`（Canvas 生成 `128×48` SDF 置换贴图 + SVG `feDisplacementMap` 折射滤镜 + `mountLiquidTabBar`），支持点击平滑滑动与手指拖曳形变切换「单词 ↔ 句子」；同步重做双液态玻璃背景极光与多层边框高光。
 - **测试**：新增 `tests/upgrade-0196.test.js`（前端升至 `35 / 298`），全量项标注为**已提交，待真机实测**。
 
+### 2.10 `0.19.7`（R11.2.7 / `vc27` · `2026-12-19`）
+- **酷安同款满帧 GPU 透视放大玻璃底栏（`src/ui/liquidGlass.js`、`src/ui/home.js`、`src/styles.css`）**：
+  - 将首页拆分为 `[data-home-shell]` 常驻壳层与 `[data-home-body]` 内容区，切换「单词 ↔ 句子」时只局部刷新内容区，底栏全程常驻不销毁重建；
+  - 移除拖动时掉帧的实时 SVG `backdrop-filter: url(#qibianci-lg-lens)`，改用 `stepSpring()` 弹簧阻尼驱动纯 GPU `translate3d + scale` 膨胀水滴与内部凸透镜放大镜像层。
+- **全学习场景完整大小卡片堆叠 + 划走补位 + 翻牌后左右滑卡（新增 `src/ui/deckCard.js`，改造 `card.js`、`study.js`、`reviewPage.js`、`quickbrush.js`、`memoryCheck.js`）**：
+  - `.mc-deck-peek` 由 26px 细条升级为与顶卡 100% 同宽同高的完整尺寸卡片背板（文字隐藏防剧透），顶卡 3D 翻牌时背后完整可见；
+  - **首页继续学习（`study.js`）与复习（`reviewPage.js`）** 全面升级大牌面原地 3D 掀牌翻转（不破坏句子查词 token 与例句折叠）+ 堆叠划走与撤回反向飞入；
+  - **学习、复习与记忆检测**：未翻牌时锁死防误划走（阻尼回弹 + 轻提示先翻牌），翻牌后支持左滑/右滑与底部全部原有按钮双轨操作；速刷随时可左右滑与点按钮。
+- **1:1 复刻参考视频自测微光对勾爆闪与答错继续辨析（`src/ui/motion.js`、`src/ui/selfTest.js`）**：
+  - 新增 `burstCheckSparkle()`：答对时未选方块淡出、正确块变薄荷绿，紧贴右上角圆形对勾绽放 8 射线细微光（取代满屏大彩球）；答错项变柔粉红并亮出干扰词，支持继续点击排查直到选对（保持首次错题统计准确）。
+- **离线多套反馈音效（新增 `src/platform/soundEffects.js`，接入 `settings.js` & 4 大学习模块）**：
+  - Web Audio API 离线合成 4 套音效（`vocab-classic` 视频同款 / `crystal` 水晶清铃 / `marimba` 温润木琴 / `arcade-soft` 轻快气泡），设置页支持开关、切换与试听。
+- **测试与验证**：新增 `tests/upgrade-0197.test.js`，Vitest **36 文件 / 302 用例全过**；Vite 206 模块构建与 `gradlew.bat assembleDebug` 通过（**已提交，待真机实测**）。
+
 ---
 
-## 三、本机留存 APK 实测档案（11 个 APK 档案，R11–R11.2.6 九个由工具链实测）
+## 三、本机留存 APK 实测档案（12 个 APK 档案，R11–R11.2.7 十个由工具链实测）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -106,16 +121,17 @@
 | **R11.2.3** | `0.19.3` / `23` | `18,350,745` | `1c78c1d62dacaee278f5c56c674ed07a3d493fd303be3ac3d27d288ce9de895f` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.3.apk` |
 | **R11.2.4** | `0.19.4` / `24` | `18,360,897` | `dcde4b60cd5cb14b5baee9995875ee45705b957f123e97d5edde0597115acc3d` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.4.apk` |
 | **R11.2.5** | `0.19.5` / `25` | `18,375,253` | `bd707edf9f1f1a65b622e4e9cc6131b8cf7ae96899cef6b269e731adb5fe2d1f` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.5.apk` |
-| **R11.2.6**（当前） | **`0.19.6` / `26`** | **`18,379,149`** | **`07b4388bb0fc2ff7b7143496a72d071fe0d13410e2c88af94ad2adf6ac1a327a`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.6.apk` |
+| **R11.2.6** | `0.19.6` / `26` | `18,379,149` | `07b4388bb0fc2ff7b7143496a72d071fe0d13410e2c88af94ad2adf6ac1a327a` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.6.apk` |
+| **R11.2.7**（当前） | **`0.19.7` / `27`** | **`18,387,005`** | **`733c6e9a961c839d4a281fe92d432689601579ff932b8d6fe0125bdeebbf101c`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.7.apk` |
 
-- **共同签名信息（11 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
-- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.6 九个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
+- **共同签名信息（12 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
+- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.7 十个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
 
 ---
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 26`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 27`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

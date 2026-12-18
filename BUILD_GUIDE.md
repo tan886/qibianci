@@ -1,6 +1,6 @@
 # 七遍词构建指南（基于本机实测工具链）
 
-> 本文档结合源码配置文件与本机实测环境编写（最后核对日期：**2026-12-17** / `0.19.6 / vc26`），并纠正了旧交接文档中关于 Capacitor 同步资源是否入库的偏差。
+> 本文档结合源码配置文件与本机实测环境编写（最后核对日期：**2026-12-19** / `0.19.7 / vc27`），并纠正了旧交接文档中关于 Capacitor 同步资源是否入库的偏差。
 
 ## 一、本机实测环境与工具链矩阵
 
@@ -27,7 +27,7 @@
 ```powershell
 cd C:\Users\aikun\Desktop\qibianci-android-github
 npm.cmd ci
-npm.cmd test          # 期望：35 files / 298 tests passed
+npm.cmd test          # 期望：36 files / 302 tests passed
 npm.cmd run sync:android
 ```
 
@@ -37,7 +37,7 @@ npm.cmd run sync:android
    ```properties
    sdk.dir=C\:\\Users\\aikun\\AppData\\Local\\Android\\Sdk
    ```
-2. 恢复调试签名文件以保证与 R9–R11.2.6 覆盖安装兼容（切勿重新生成）：
+2. 恢复调试签名文件以保证与 R9–R11.2.7 覆盖安装兼容（切勿重新生成）：
    将外部备份 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore` 复制到：
    `android/app/qibianci-debug.keystore`
 
@@ -100,6 +100,6 @@ cd android
 
 ## 五、验证记录与实测边界声明
 
-- 前端基线：已实测通过 `npm.cmd ci`、`npm.cmd test`（**35 文件 / 298 用例**）及 `npm.cmd run build`（Vite 204 模块，产出 `dist/`）。
-- 原生构建基线：本机配备 JDK 21、SDK 36、NDK 29.0.13113456、CMake 3.31.6、Gradle 8.14.3 缓存与 `ziglang`，并已完成 `0.19.2 (vc22)` 至 **`0.19.6 (vc26)`** 连续各版 `gradlew.bat assembleDebug` 构建与 `aapt` / `apksigner` / `SHA-256` 校验。
-- 真机界限：单元测试与 APK 编译通过不代表手机端渲染与交互已全部实测通过；`0.19.6` 新增交互与液态玻璃效果尚待手机安装验证。
+- 前端基线：已实测通过 `npm.cmd ci`、`npm.cmd test`（**36 文件 / 302 用例**）及 `npm.cmd run build`（Vite 206 模块，产出 `dist/`）。
+- 原生构建基线：本机配备 JDK 21、SDK 36、NDK 29.0.13113456、CMake 3.31.6、Gradle 8.14.3 缓存与 `ziglang`，并已完成 `0.19.2 (vc22)` 至 **`0.19.7 (vc27)`** 连续各版 `gradlew.bat assembleDebug` 构建与 `aapt` / `apksigner` / `SHA-256` 校验。
+- 真机界限：单元测试与 APK 编译通过不代表手机端渲染与交互已全部实测通过；`0.19.7` 新增手势卡组、酷安风底栏、自测微光与音效尚待手机安装验证。

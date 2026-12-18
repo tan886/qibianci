@@ -1,5 +1,7 @@
-import { esc } from './dom.js';
+import { esc, toast } from './dom.js';
 import { tokenizeSentence } from '../nlp/tokenizer.js';
+import { triggerRatingHaptic } from '../platform/haptics.js';
+import { attachDeckController } from './deckCard.js';
 
 const SPEAKER = `
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -67,6 +69,8 @@ export function createCard(options = {}) {
     infoShown: false,
     exampleOpen: false,
     peek: false,
+    deckCount: 1,
+    enterFrom: '',
     canUndo: !!options.canUndo,
     info: { title: '', meta: '', countdown: '', percent: 0 },
     spellEnabled: !!options.spell,
@@ -75,12 +79,36 @@ export function createCard(options = {}) {
     spellResult: null,
   };
   let saved = null;
+  let deckCtrl = null;
 
   function hasExamples(word) {
     return !!(word.example || word.exampleZh || word.confusables || word.phrases || word.synDiff);
   }
 
+  function flipTo(nextExpanded) {
+    const word = state.word;
+    if (!word || state.spellMode) return;
+    const sentence = !!options.sentence;
+    const hasMeaning = !!String(word.meaning || '').trim();
+    if (sentence && nextExpanded && !hasMeaning) return;
+
+    state.expanded = !!nextExpanded;
+    const flipEl = el.querySelector('[data-flip-card]');
+    const mainEl = el.querySelector('.cz-main');
+    flipEl?.classList.toggle('flipped', state.expanded);
+    mainEl?.classList.toggle('expanded', state.expanded);
+    mainEl?.classList.toggle('collapsed', !state.expanded);
+
+    if (state.expanded) {
+      triggerRatingHaptic('unfamiliar').catch(() => {});
+      options.onExpand?.(state.word);
+    }
+  }
+
   function render() {
+    deckCtrl?.destroy?.();
+    deckCtrl = null;
+
     const word = state.word;
     if (!word) {
       el.innerHTML = '<div class="cz-empty">本组没有单词</div>';
@@ -105,6 +133,7 @@ export function createCard(options = {}) {
     const notches = Array.from({ length: 7 }, (_, i) => (
       `<span class="cz-notch ${i < stage ? 'passed' : ''}"></span>`
     )).join('');
+    const ahead = Math.max(0, (Number(state.deckCount) || 1) - 1);
 
     el.innerHTML = `
       <div class="cz-top">
@@ -147,67 +176,91 @@ export function createCard(options = {}) {
             </div>
           </div>
         ` : `
-          <div class="cz-word-block">
-            ${sentence ? `
-              <div class="cz-sentence-prompt-row">
-                <div class="cz-sentence prompt">${esc(meaningText) || '<span class="cz-missing">该句缺少中文翻译，请先补充译文。</span>'}</div>
-                ${sentenceHasMeaning && options.onEdit ? '<button class="cz-edit cz-edit-prompt-icon" type="button" data-act="edit" aria-label="修改译文">✎</button>' : ''}
-              </div>
-              <div class="cz-sentence-hint">${sentenceHasMeaning ? '根据中文回忆英文句子' : '补充译文后才能查看英文答案'}</div>
-              ${!sentenceHasMeaning && options.onEdit ? '<button class="cz-edit cz-edit-prompt" type="button" data-act="edit">补充译文</button>' : ''}
-              <div class="cz-slot">
-                ${expanded && sentenceHasMeaning ? `
-                  <div class="cz-sentence-answer" data-act="collapse">
-                    <div class="cz-sentence answer ${sentenceSize}">${sentenceWordsHtml(word.word)}</div>
-                    <div class="cz-sentence-tools">
-                      ${options.onSpeakSentence ? `<button class="cz-grammar-btn cz-sentence-speak" type="button" data-act="speak-sentence" aria-label="朗读英文">${SPEAKER}<span data-speak-label>朗读英文</span></button>` : ''}
-                      ${options.onSentenceGrammar ? '<button class="cz-grammar-btn" type="button" data-act="grammar">整句分析</button>' : ''}
-                    </div>
-                  </div>
-                  <div class="cz-divider"></div>
-                  <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
-                    ${TAG} <span>难词本</span>
-                  </button>
-                ` : (sentenceHasMeaning ? '<button class="cz-reveal" type="button" data-act="expand">查看英文答案</button>' : '')}
-              </div>
-            ` : `
-              <div class="cz-word-row">
-                <span class="cz-word ${wordSize}">${esc(word.word)}</span>
-                <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
-              </div>
-              ${(word.phonetic || word.syllables) ? `
-                <div class="cz-sub">
-                  ${word.phonetic ? `<span class="cz-phonetic">${esc(word.phonetic)}</span>` : ''}
-                  ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
-                </div>
-              ` : ''}
-
-              <div class="cz-slot">
-                ${expanded ? `
-                  <div class="cz-meaning-wrap">
-                    <div class="cz-meaning-card" data-act="collapse">
-                      <div class="cz-meaning-row">
-                        <div class="cz-meaning">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
-                        ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
+          <div class="mc-deck-stage cz-deck-stage" data-deck-stage>
+            <div class="mc-deck-peek mc-deck-peek-2" data-peek2 ${ahead >= 2 ? '' : 'hidden'}></div>
+            <div class="mc-deck-peek mc-deck-peek-1" data-peek1 ${ahead >= 1 ? '' : 'hidden'}></div>
+            <div class="deck-swipe-wrap" data-swipe-wrap>
+              <div class="mc-flip-scene">
+                <div class="mc-flip-card big-flip-card cz-flip-card ${expanded ? 'flipped' : ''}" data-flip-card>
+                  <div class="mc-flip-face mc-flip-front big-card-face cz-card-face">
+                    ${sentence ? `
+                      <div class="big-card-head">
+                        <span class="mc-dir-pill">句子回忆</span>
+                        ${sentenceHasMeaning && options.onEdit ? '<button class="cz-edit cz-edit-prompt-icon" type="button" data-act="edit" aria-label="修改译文">✎</button>' : ''}
                       </div>
-                      ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
-                    </div>
-                    <div class="cz-divider"></div>
-                    ${hasExamples(word) ? `
-                      <button class="cz-ex-toggle" type="button" data-act="example">
-                        例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
-                      </button>
-                      ${showExamples ? `<div class="cz-example">${exampleHtml(word)}</div>` : ''}
-                    ` : ''}
-                    <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
-                      ${TAG} <span>难词本</span>
-                    </button>
+                      <div class="big-card-center">
+                        <div class="cz-sentence prompt">${esc(meaningText) || '<span class="cz-missing">该句缺少中文翻译，请先补充译文。</span>'}</div>
+                        <div class="cz-sentence-hint">${sentenceHasMeaning ? '根据中文回忆英文句子' : '补充译文后才能查看英文答案'}</div>
+                        ${!sentenceHasMeaning && options.onEdit ? '<button class="cz-edit cz-edit-prompt" type="button" data-act="edit">补充译文</button>' : ''}
+                      </div>
+                      <div class="big-card-foot mc-flip-cue">${sentenceHasMeaning ? '轻点卡片掀牌查看英文答案' : ''}</div>
+                    ` : `
+                      <div class="big-card-head">
+                        <span class="mc-dir-pill">${stage > 0 ? `第 ${stage} 遍` : '新词学习'}</span>
+                        <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+                      </div>
+                      <div class="big-card-center">
+                        <div class="cz-word ${wordSize}">${esc(word.word)}</div>
+                        ${(word.phonetic || word.syllables) ? `
+                          <div class="cz-sub">
+                            ${word.phonetic ? `<span class="cz-phonetic">${esc(word.phonetic)}</span>` : ''}
+                            ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
+                          </div>
+                        ` : ''}
+                      </div>
+                      <div class="big-card-foot mc-flip-cue">轻点卡片掀牌查看释义</div>
+                    `}
                   </div>
-                ` : `
-                  <button class="cz-reveal" type="button" data-act="expand">轻点查看释义</button>
-                `}
+
+                  <div class="mc-flip-face mc-flip-back big-card-face cz-card-face cz-back-face">
+                    ${sentence ? `
+                      <div class="big-card-head">
+                        <span class="big-card-reminder">${esc(meaningText || '英文原句')}</span>
+                        <div class="cz-back-head-tools">
+                          ${options.onSpeakSentence ? `<button class="cz-grammar-btn cz-sentence-speak" type="button" data-act="speak-sentence" aria-label="朗读英文">${SPEAKER}<span data-speak-label>朗读英文</span></button>` : ''}
+                          ${options.onSentenceGrammar ? '<button class="cz-grammar-btn" type="button" data-act="grammar">整句分析</button>' : ''}
+                        </div>
+                      </div>
+                      <div class="cz-divider"></div>
+                      <div class="big-card-center cz-back-scroll">
+                        <div class="cz-sentence answer ${sentenceSize}">${sentenceWordsHtml(word.word)}</div>
+                      </div>
+                      <div class="cz-back-foot">
+                        <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
+                          ${TAG} <span>难词本</span>
+                        </button>
+                        <span class="big-card-foot-tip">左滑不熟 · 右滑记住了</span>
+                      </div>
+                    ` : `
+                      <div class="big-card-head">
+                        <span class="big-card-reminder">${esc(word.word)}</span>
+                        <div class="cz-back-head-tools">
+                          <button class="cz-speaker" type="button" data-act="speak" aria-label="发音">${SPEAKER}</button>
+                          ${options.onEdit ? '<button class="cz-edit" type="button" data-act="edit" aria-label="改释义">✎</button>' : ''}
+                        </div>
+                      </div>
+                      <div class="cz-divider"></div>
+                      <div class="big-card-center cz-back-scroll">
+                        <div class="cz-meaning big-card-meaning">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
+                        ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
+                        ${hasExamples(word) ? `
+                          <button class="cz-ex-toggle" type="button" data-act="example">
+                            例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
+                          </button>
+                          <div class="cz-example" data-example-box ${showExamples ? '' : 'hidden'}>${exampleHtml(word)}</div>
+                        ` : ''}
+                      </div>
+                      <div class="cz-back-foot">
+                        <button class="cz-mark ${marked ? 'marked' : ''}" type="button" data-act="mark">
+                          ${TAG} <span>难词本</span>
+                        </button>
+                        <span class="big-card-foot-tip">左滑不熟 · 右滑记住了</span>
+                      </div>
+                    `}
+                  </div>
+                </div>
               </div>
-            `}
+            </div>
           </div>
         `}
       </div>
@@ -260,22 +313,15 @@ export function createCard(options = {}) {
       el.querySelector('.cz-info').hidden = !state.infoShown;
       updateInfo(state.info);
     });
-    el.querySelector('[data-act="speak"]')?.addEventListener('click', () => options.onSpeak?.(state.word));
-    // 句子朗读只能由用户主动点击触发，不参与任何自动播放流程。
+    el.querySelectorAll('[data-act="speak"]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        options.onSpeak?.(state.word);
+      });
+    });
     el.querySelector('[data-act="speak-sentence"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       options.onSpeakSentence?.(state.word);
-    });
-    el.querySelector('[data-act="expand"]')?.addEventListener('click', () => {
-      state.expanded = true;
-      render();
-      options.onExpand?.(state.word);
-    });
-    el.querySelector('[data-act="collapse"]')?.addEventListener('click', (e) => {
-      if (e.target.closest('[data-act="edit"]') || e.target.closest('[data-act="speak"]') || e.target.closest('[data-act="speak-sentence"]') || e.target.closest('[data-act="grammar"]') || e.target.closest('[data-token]')) return;
-      state.expanded = false;
-      state.exampleOpen = false;
-      render();
     });
     el.querySelector('[data-act="grammar"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -287,19 +333,54 @@ export function createCard(options = {}) {
         options.onTokenClick?.(btn.dataset.token, Number(btn.dataset.tokenIndex), state.word);
       });
     });
-    el.querySelector('[data-act="edit"]')?.addEventListener('click', (e) => {
+    el.querySelectorAll('[data-act="edit"]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        options.onEdit?.(state.word);
+      });
+    });
+    el.querySelector('[data-act="example"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      options.onEdit?.(state.word);
-    });
-    el.querySelector('[data-act="example"]')?.addEventListener('click', () => {
       state.exampleOpen = !state.exampleOpen;
-      render();
+      const box = el.querySelector('[data-example-box]');
+      const tri = el.querySelector('.cz-tri');
+      const mainEl = el.querySelector('.cz-main');
+      if (box) box.hidden = !state.exampleOpen;
+      if (tri) tri.classList.toggle('open', state.exampleOpen);
+      mainEl?.classList.toggle('examples-open', state.exampleOpen);
     });
-    el.querySelector('[data-act="mark"]')?.addEventListener('click', () => options.onMark?.(state.word));
+    el.querySelector('[data-act="mark"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      options.onMark?.(state.word);
+    });
     el.querySelector('[data-act="back"]')?.addEventListener('click', () => backToCurrent());
     el.querySelectorAll('[data-rating]').forEach((btn) => {
-      btn.addEventListener('click', () => options.onAnswer?.(btn.dataset.rating, state.word));
+      btn.addEventListener('click', () => options.onAnswer?.(btn.dataset.rating, state.word, { fromSwipe: false }));
     });
+
+    const swipeWrapEl = el.querySelector('[data-swipe-wrap]');
+    if (swipeWrapEl && !state.spellMode) {
+      deckCtrl = attachDeckController({
+        swipeWrapEl,
+        peek1El: el.querySelector('[data-peek1]'),
+        peek2El: el.querySelector('[data-peek2]'),
+        leftLabel: '不熟',
+        rightLabel: '记住了 ✓',
+        canSwipe: () => !state.spellMode && !state.peek && state.expanded,
+        onTapFlip: () => flipTo(!state.expanded),
+        onBlockedSwipe: () => {
+          triggerRatingHaptic('fuzzy').catch(() => {});
+          toast('先轻点卡片翻牌查看释义再划走');
+        },
+        onSwipeLeft: () => options.onAnswer?.('unfamiliar', state.word, { fromSwipe: true }),
+        onSwipeRight: () => options.onAnswer?.('remember', state.word, { fromSwipe: true }),
+      });
+      if (state.enterFrom) {
+        const dir = state.enterFrom;
+        state.enterFrom = '';
+        deckCtrl?.flyInFrom(dir);
+      }
+    }
   }
 
   function updateInfo(info) {
@@ -319,11 +400,13 @@ export function createCard(options = {}) {
     if (dot) dot.style.left = `${pct}%`;
   }
 
-  function setWord(word, progress, { expanded = false } = {}) {
+  function setWord(word, progress, { expanded = false, deckCount = 1, enterFrom = '' } = {}) {
     saved = null;
     state.word = word;
     state.progress = progress || null;
     state.expanded = !!expanded;
+    state.deckCount = Math.max(1, Number(deckCount) || 1);
+    state.enterFrom = enterFrom || '';
     state.exampleOpen = false;
     state.infoShown = false;
     state.peek = false;
@@ -336,7 +419,12 @@ export function createCard(options = {}) {
   function setProgress(progress) {
     state.progress = progress || null;
     state.spellOk = Number(progress?.spellOk) || 0;
-    render();
+    const markBtn = el.querySelector('[data-act="mark"]');
+    if (markBtn) {
+      markBtn.classList.toggle('marked', !!progress?.marked);
+    } else {
+      render();
+    }
   }
 
   function setPeek(word, progress) {
@@ -397,12 +485,24 @@ export function createCard(options = {}) {
     if (btn) btn.disabled = !state.canUndo;
   }
 
+  async function flyOut(dir = 'right') {
+    if (!deckCtrl || state.spellMode) return false;
+    return deckCtrl.flyOut(dir);
+  }
+
+  function destroy() {
+    deckCtrl?.destroy?.();
+    deckCtrl = null;
+  }
+
   return {
     el,
     setWord,
     setProgress,
     setPeek,
     setCanUndo,
+    flyOut,
+    destroy,
     backToCurrent,
     enterSpell,
     exitSpell,

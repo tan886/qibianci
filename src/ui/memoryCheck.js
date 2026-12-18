@@ -30,6 +30,8 @@ import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
+import { playFeedbackSound } from '../platform/soundEffects.js';
+import { attachDeckController } from './deckCard.js';
 import { animateNumber, burstFireworks, checkSvgHtml } from './motion.js';
 
 const CARD_UI_COPY = {
@@ -207,6 +209,8 @@ export async function renderMemoryCheck(app) {
 
   app.setCleanup(() => {
     disposed = true;
+    activeDeckCtrl?.destroy?.();
+    activeDeckCtrl = null;
     stopTimer();
     clearVisibilityHandler();
     stopPlaying();
@@ -694,10 +698,14 @@ export async function renderMemoryCheck(app) {
 
     state.index = last.prevIndex;
     toast('已返回上一词');
-    renderCard();
+    renderCard({ enterFrom: 'left' });
   }
 
-  function renderCard() {
+  let activeDeckCtrl = null;
+
+  function renderCard({ enterFrom = '' } = {}) {
+    activeDeckCtrl?.destroy?.();
+    activeDeckCtrl = null;
     stopTimer();
     clearVisibilityHandler();
 
@@ -755,15 +763,17 @@ export async function renderMemoryCheck(app) {
 
         <div class="qb-main qb-big-stage mc-check-main">
           <div class="mc-deck-stage">
-            ${remainingAhead >= 2 ? '<div class="mc-deck-peek mc-deck-peek-2"></div>' : ''}
-            ${remainingAhead >= 1 ? '<div class="mc-deck-peek mc-deck-peek-1"></div>' : ''}
-            <div class="mc-flip-scene">
-              <div class="mc-flip-card big-flip-card" data-flip-card>
-                <div class="mc-flip-face mc-flip-front big-card-face">
-                  ${buildBigFrontHtml(cardMode, display, copy)}
-                </div>
-                <div class="mc-flip-face mc-flip-back big-card-face">
-                  ${buildBigBackHtml(cardMode, display)}
+            ${remainingAhead >= 2 ? '<div class="mc-deck-peek mc-deck-peek-2" data-peek2></div>' : ''}
+            ${remainingAhead >= 1 ? '<div class="mc-deck-peek mc-deck-peek-1" data-peek1></div>' : ''}
+            <div class="deck-swipe-wrap" data-swipe-wrap>
+              <div class="mc-flip-scene">
+                <div class="mc-flip-card big-flip-card" data-flip-card>
+                  <div class="mc-flip-face mc-flip-front big-card-face">
+                    ${buildBigFrontHtml(cardMode, display, copy)}
+                  </div>
+                  <div class="mc-flip-face mc-flip-back big-card-face">
+                    ${buildBigBackHtml(cardMode, display)}
+                  </div>
                 </div>
               </div>
             </div>
@@ -778,6 +788,9 @@ export async function renderMemoryCheck(app) {
     const timerLabelEl = app.root.querySelector('[data-timer-label]');
     const timerFillEl = app.root.querySelector('[data-timer-fill]');
     const statusSlotEl = app.root.querySelector('[data-status-slot]');
+    const swipeWrapEl = app.root.querySelector('[data-swipe-wrap]');
+    const peek1El = app.root.querySelector('[data-peek1]');
+    const peek2El = app.root.querySelector('[data-peek2]');
     const flipCardEl = app.root.querySelector('[data-flip-card]');
     const actionsEl = app.root.querySelector('[data-actions]');
 
@@ -789,6 +802,9 @@ export async function renderMemoryCheck(app) {
 
     function updateTimerUi() {
       const pct = Math.max(0, Math.min(100, (remainingMs / timeoutMs) * 100));
+      if (cardPhase === 'timeout') {
+        activeDeckCtrl?.setLabels('下一张 →', '下一张 →');
+      }
       if (timerFillEl) {
         timerFillEl.style.width = `${pct.toFixed(1)}%`;
         timerFillEl.classList.toggle('warn', remainingMs > 0 && remainingMs <= warnMs);
@@ -820,8 +836,12 @@ export async function renderMemoryCheck(app) {
       flipCardEl?.classList.add('flipped');
 
       if (cardPhase === 'revealed') {
+        activeDeckCtrl?.setLabels(
+          hardElim ? '不熟悉 · 留下' : '不熟悉 · 进难词本',
+          hardElim ? '对上了 →' : '对上了 · 下一个 →',
+        );
         if (timerLabelEl) {
-          timerLabelEl.textContent = '已暂停 · 请核对答案';
+          timerLabelEl.textContent = '已暂停 · 请核对答案（可左右划卡或点下方按钮）';
           timerLabelEl.classList.remove('warn', 'danger');
         }
         statusSlotEl.innerHTML = `<div class="mc-check-prompt">${esc(copy.prompt)}</div>`;
@@ -840,6 +860,9 @@ export async function renderMemoryCheck(app) {
         return;
       }
 
+      if (cardPhase === 'timeout') {
+        activeDeckCtrl?.setLabels('下一张 →', '下一张 →');
+      }
       if (timerFillEl) {
         timerFillEl.style.width = '0%';
         timerFillEl.classList.remove('warn');
@@ -884,6 +907,7 @@ export async function renderMemoryCheck(app) {
       remainingMs = 0;
       cardPhase = 'timeout';
       triggerRatingHaptic('unfamiliar').catch(() => {});
+      playFeedbackSound('wrong').catch(() => {});
 
       const historyEntry = snapshotForUndo();
       state.history.push(historyEntry);
@@ -915,15 +939,26 @@ export async function renderMemoryCheck(app) {
       if (cardMode === 'cn-en' && settings.autoSpeakWord) speakCurrent();
     }
 
-    function advanceWith(outcome, triggerEl = null) {
+    async function advanceWith(outcome, triggerEl = null, { fromSwipe = false, swipeDir = '' } = {}) {
       if (disposed || sid !== state.sessionId || cardHandled) return;
       cardHandled = true;
       stopTimer();
       clearVisibilityHandler();
       stopPlaying();
 
+      const soundKind = outcome === 'familiar' ? 'correct' : 'wrong';
       if (outcome === 'familiar' || outcome === 'unfamiliar') {
         triggerRatingHaptic(outcome === 'familiar' ? 'remember' : 'unfamiliar').catch(() => {});
+        playFeedbackSound(soundKind).catch(() => {});
+      }
+
+      if (!fromSwipe && activeDeckCtrl) {
+        const dir = swipeDir || (outcome === 'familiar' ? 'right' : 'left');
+        await activeDeckCtrl.flyOut(dir);
+        if (disposed || sid !== state.sessionId) return;
+      }
+
+      if (outcome === 'familiar' || outcome === 'unfamiliar') {
         const historyEntry = snapshotForUndo();
         state.history.push(historyEntry);
         if (hardElim) {
@@ -939,6 +974,30 @@ export async function renderMemoryCheck(app) {
 
     renderPhase();
     updateTimerUi();
+    activeDeckCtrl = attachDeckController({
+      swipeWrapEl,
+      peek1El,
+      peek2El,
+      leftLabel: hardElim ? '不熟悉 · 留下' : '不熟悉 · 进难词本',
+      rightLabel: hardElim ? '对上了 →' : '对上了 · 下一个 →',
+      canSwipe: () => !disposed && !cardHandled && cardPhase !== 'recalling',
+      onTapFlip: () => {
+        if (cardPhase === 'recalling') revealAnswer();
+      },
+      onBlockedSwipe: () => {
+        triggerRatingHaptic('fuzzy').catch(() => {});
+        toast('先轻点卡片翻牌查看释义再划走');
+      },
+      onSwipeLeft: () => {
+        const outcome = cardPhase === 'timeout' ? 'next-timeout' : 'unfamiliar';
+        advanceWith(outcome, null, { fromSwipe: true });
+      },
+      onSwipeRight: () => {
+        const outcome = cardPhase === 'timeout' ? 'next-timeout' : 'familiar';
+        advanceWith(outcome, null, { fromSwipe: true });
+      },
+    });
+    if (enterFrom) activeDeckCtrl?.flyInFrom(enterFrom);
 
     visibilityHandler = () => {
       if (cardPhase !== 'recalling') return;
@@ -970,14 +1029,10 @@ export async function renderMemoryCheck(app) {
       }
     }, 50);
 
-    flipCardEl?.addEventListener('click', (e) => {
+    swipeWrapEl?.addEventListener('click', (e) => {
       if (e.target.closest('[data-speak], [data-speak-audio], [data-speak-ans]')) {
         e.stopPropagation();
         speakCurrent();
-        return;
-      }
-      if (cardPhase === 'recalling') {
-        revealAnswer();
       }
     });
 
@@ -990,11 +1045,11 @@ export async function renderMemoryCheck(app) {
       } else if (act === 'giveup') {
         triggerTimeout(true);
       } else if (act === 'familiar') {
-        advanceWith('familiar', btn);
+        advanceWith('familiar', btn, { swipeDir: 'right' });
       } else if (act === 'unfamiliar') {
-        advanceWith('unfamiliar', btn);
+        advanceWith('unfamiliar', btn, { swipeDir: 'left' });
       } else if (act === 'next-timeout') {
-        advanceWith('next-timeout', btn);
+        advanceWith('next-timeout', btn, { swipeDir: 'right' });
       }
     });
 

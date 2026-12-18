@@ -31,6 +31,8 @@ export const DEFAULT_SETTINGS = {
   tencentSampleRate: 16000,
   tencentCodec: 'mp3',
   haptics: true,
+  soundEffectsEnabled: true,
+  soundEffectPack: 'vocab-classic',
   // 记忆强度检测
   memoryCheckMode: 'en-cn',
   memoryCheckSec: 3,

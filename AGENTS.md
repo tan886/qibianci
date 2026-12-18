@@ -6,7 +6,7 @@
 
 - 项目：七遍词（自用离线英语学习 Android APP）
 - 包名：`com.qibianci.app`
-- 当前版本：`0.19.6` / versionCode `26`（`R11.2.6`，三处同步：`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js`）
+- 当前版本：`0.19.7` / versionCode `27`（`R11.2.7`，三处同步：`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js`）
 - 技术栈：Capacitor 8 + 原生 ES Module 前端 + Android Java 插件 + JNI/llama.cpp（Vulkan 可选）
 - 当前基线源码：本仓库根目录，**不是**示例工程，也不是 R9/R10 旧版；交接总入口见 `PROJECT_HANDOVER.md`
 
@@ -54,7 +54,7 @@
 2. 区分三类结果：单元测试、构建测试、真机测试。
 3. 未执行的测试必须标记“未验证”，禁止编造通过记录。
 4. 新增功能/修复应补测试，测试文件放在 `tests/`，命名 `*.test.js`。
-5. 前端测试基线（`0.19.6`）：35 文件 / 298 用例（另含 Android JVM JUnit 17 用例）。
+5. 前端测试基线（`0.19.7`）：36 文件 / 302 用例（另含 Android JVM JUnit 17 用例）。
 
 ## 6. 交付
 

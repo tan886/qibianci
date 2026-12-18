@@ -1,24 +1,24 @@
 # 七遍词（Qibianci）长期项目交接与新 AI 工具接手总指南
 
 > **文档定位**：任何新接手的 AI 编码助手或人类维护者，**只需结合 GitHub 仓库与本文档**，即可完整掌握「七遍词」当前版本基线、架构边界、数据库规则、构建签名与开发提交流程，无需重新上传历史压缩包或冗长聊天记录。
-> **当前核准基线**：`2026-12-17`（基于仓库 `HEAD = 68464ec` 与当日源码/构建实测）。
+> **当前核准基线**：`2026-12-19`（基于 `0.19.7 / R11.2.7 / vc27` 源码与构建实测）。
 
 ---
 
 ## 1. 当前稳定版本与构建标识
 
-> **核对提示**：本仓库中 `0.19.5 (versionCode 25)` 为上一归档版本；**当前仓库最新源码与已构建验证包为 `0.19.6 (versionCode 26)`**。
+> **核对提示**：本仓库中 `0.19.6 (versionCode 26)` 为上一归档版本；**当前仓库最新源码与已构建验证包为 `0.19.7 (versionCode 27)`**。
 
 | 属性 | 当前实测值 | 事实来源 |
 |---|---|---|
 | 应用名称 | 七遍词（Qibianci） | `package.json` |
 | `applicationId` / `namespace` | `com.qibianci.app` | `android/app/build.gradle` |
-| 当前版本（`versionName`） | **`0.19.6`**（`R11.2.6`） | `package.json` / `build.gradle` / `src/ui/diagnosticsPage.js` |
-| 当前构建号（`versionCode`） | **`26`** | `android/app/build.gradle` |
+| 当前版本（`versionName`） | **`0.19.7`**（`R11.2.7`） | `package.json` / `build.gradle` / `src/ui/diagnosticsPage.js` |
+| 当前构建号（`versionCode`） | **`27`** | `android/app/build.gradle` |
 | SDK 与目标 ABI | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdk = 36` / **`arm64-v8a`** | `android/variables.gradle` / `build.gradle` |
 | 数据库版本 | IndexedDB `qibianci` **v3** | `src/data/db.js` |
-| 自动化测试基线 | 前端 Vitest **35 文件 / 298 用例通过**；Android JVM JUnit **17 用例** | `npm.cmd test` / `android/app/src/test/` |
-| 最新可安装 Debug APK | `qibianci-r11.2.6.apk`（`18,379,149` B，SHA-256 `07b4388b...`） | 仓外 `qibianci-android-github-artifacts/apk/` |
+| 自动化测试基线 | 前端 Vitest **36 文件 / 302 用例通过**；Android JVM JUnit **17 用例** | `npm.cmd test` / `android/app/src/test/` |
+| 最新可安装 Debug APK | `qibianci-r11.2.7.apk`（`18,387,005` B，SHA-256 `733c6e9a...`） | 仓外 `qibianci-android-github-artifacts/apk/` |
 
 - **版本同步铁律**：每次发版必须同步修改以下 **3 处**，不可遗漏：
   1. `package.json` → `"version"`
@@ -78,13 +78,14 @@ qibianci-android-github/
 │   ├── platform/                       # 平台适配
 │   │   ├── backup.js                   # JSON / ZIP (含 TTS 音频) 导出恢复
 │   │   ├── haptics.js                  # @capacitor/haptics (90ms 去重 + navigator.vibrate 降级)
+│   │   ├── soundEffects.js             # Web Audio API 4 套离线答对/答错提示音效
 │   │   ├── notifications.js            # 每日 20:00 本地通知
 │   │   ├── speech.js / ttsBulk.js
 │   │   ├── tts/                        # engine.js / baidu.js / tencent.js / system.js
 │   │   └── llm/                        # backendPolicy.js / localLlm.js / modelManager.js
 │   └── ui/                             # 15 个路由页面与组件
 │       ├── home.js / study.js / reviewList.js / reviewPage.js
-│       ├── quickbrush.js / selfTest.js / memoryCheck.js / wordlist.js / hardCreated.js
+│       ├── quickbrush.js / selfTest.js / memoryCheck.js / deckCard.js / wordlist.js / hardCreated.js
 │       ├── importPage.js / wordEditor.js / splitDialog.js / sentenceLookup.js / sentenceGrammar.js
 │       ├── card.js / dom.js / themes.js / motion.js / liquidGlass.js
 │       ├── settings.js / ttsSettings.js / dictSettings.js / dictHelp.js
@@ -93,14 +94,14 @@ qibianci-android-github/
 │   ├── variables.gradle                # SDK 24 / 36 与 AndroidX 版本常量
 │   ├── gradle.properties               # 含 android.overridePathCheck=true（中文路径必需）
 │   └── app/
-│       ├── build.gradle                # vc26 / 0.19.6 / arm64-v8a / CMake 与 Vulkan 开关
+│       ├── build.gradle                # vc27 / 0.19.7 / arm64-v8a / CMake 与 Vulkan 开关
 │       └── src/
 │           ├── main/assets/model-catalog.json
 │           ├── main/cpp/               # qibianci_llm.cpp、CMakeLists.txt、host-toolchain-zig.cmake.in
 │           ├── main/java/com/qibianci/app/   # 12 个原生 Java 文件
 │           └── test/java/com/qibianci/app/   # ModelOperationCoordinatorTest & ModelErrorCodesTest
 ├── third_party/                        # llama.cpp (1.1.0 / ggml 1.1.1) 与 vulkan-headers
-├── tests/                              # Vitest 测试套件（35 个文件 / 298 用例）
+├── tests/                              # Vitest 测试套件（36 个文件 / 302 用例）
 ├── MODEL_CATALOG/ & DIAGNOSTICS/ & RELEASES/
 ├── docs/handoff/ & docs/history/       # 交接材料与 R5–R11.2.2 只读历史快照
 ├── README.md / VERSION_HISTORY.md / FEATURE_STATUS.md / ARCHITECTURE.md
@@ -123,10 +124,10 @@ qibianci-android-github/
    - 超时或标记「不熟」自动加入跨单元统一「难词本」（`isUnifiedHardBank: true`）。在难词本发起检测时，第 1 次答对排到队尾，**连续答对 2 次才正式从难词本剔除**，不熟/超时清零连对；支持误删一键放回，绝不影响原单元词表与进度（`已提交，待真机验证`）。
 3. **学习交互、撤回、触感与自动发音（`0.19.5`–`0.19.6`）**：
    - **全场景「↩ 上一个」撤回**：学习、复习、速刷、自测、记忆检测均内置撤回栈并回滚 IndexedDB 单条快照（`restoreProgressEntry`）。
-   - **2×2 大拇指自测 + 烟花庆祝**：下半屏 2×2 大方块布局，答对时未选选项淡出、命中项亮起绿色对勾并触发双环烟花（`burstFireworks`）。
-   - **大牌面 3D 掀牌速刷 + 双方向**：支持 `英→中` / `中→英`，速刷与检测均采用全屏感 3D 掀牌翻转 + 卡片堆叠。
-   - **独立自动发音**：`autoSpeakWord` 与 `autoSpeakSentence` 独立开关（英→中出词即读，中→英展开答案后读，点击英文重读）。
-   - **统一 Haptics 触感**：评价与滑块拖动经 `triggerRatingHaptic` 触发（90ms 去重）。
+   - **全场景 3D 掀牌、完整堆叠与左右划卡**：`deckCard.js` + `card.js` 覆盖学习、复习、速刷与记忆检测，底层堆叠卡片与顶卡 100% 同尺寸，未翻牌锁死防误划，翻牌后支持左右划卡与底部按钮双轨操作，支持按钮划走与撤回飞入。
+   - **2×2 大拇指自测 + 1:1 视频微光对勾 + 错项持续辨析**：答对时未选淡出、正确块变薄荷绿并紧贴右上角 `✓` 绽放 8 射线细微光（`burstCheckSparkle`）；答错变柔粉红并亮出干扰词，支持继续点击排查。
+   - **4 套离线反馈音效**：`soundEffects.js` 基于 Web Audio 本地合成（默认 `vocab-classic` 录屏同款），设置页支持开关与即时试听。
+   - **酷安风满帧 GPU 透视底栏**：`home.js` 常驻底栏壳层 + `liquidGlass.js` 纯 GPU `translate3d` 弹簧驱动放大镜像水滴，摒弃 SVG `backdrop-filter` 掉帧。
 4. **8 套视觉主题与 Apple Liquid Glass 引擎（`0.19.5`–`0.19.6`）**：
    - `themes.js` 管理 8 套主题（暗色 4 套 + 浅色 4 套，含 Claude 暖炭/暖陶与双液态玻璃），`0.19.6` 清理全站 18 处写死默认紫色。
    - `liquidGlass.js` 通过 Canvas SDF 置换贴图 + SVG `feDisplacementMap` 驱动底部「单词 ↔ 句子」透明可拖动玻璃透镜胶囊；`motion.js` 统管 10 项微交互并响应设置开关 `animationsEnabled`。
@@ -199,7 +200,7 @@ git clone https://github.com/tan886/qibianci.git
 Set-Location qibianci
 npm.cmd ci
 
-# 2. 运行前端全部单元测试（当前基线：35 文件 / 298 用例）
+# 2. 运行前端全部单元测试（当前基线：36 文件 / 302 用例）
 npm.cmd test
 
 # 3. 生产构建前端并同步至 Capacitor Android 工程（新克隆必须先运行！）
@@ -237,7 +238,7 @@ Set-Location android
 4. **归档与在线发布（长期强制规范）**：
    - 将新 APK 归档至仓外 `artifacts/apk/qibianci-r11.2.x.apk`，同步更新仓内 `RELEASES/README.md` 与 `RELEASES/SHA256SUMS.txt`（APK 本身与签名私钥绝不提交进 Git 仓库）。
    - **每次更改完最新版本并构建出新 APK 后，必须同步创建并推送 `v<versionName>` Tag，并将最新 APK 与 `SHA256SUMS.txt` 发布到 GitHub Releases（`https://github.com/tan886/qibianci/releases`），Release 正文必须写出本次全部细节改动与包体 SHA-256**。
-   - **在线历史全量归档**：`R9 (0.16.0)` 至 `R11.2.1 (0.19.1)` 归档于 Tag `archive-r9-to-r11.2.1`，`0.19.2` 至 `0.19.6` 各自拥有独立 Tag 与 Release（当前 `Latest` 为 `v0.19.6`）。
+   - **在线历史全量归档**：`R9 (0.16.0)` 至 `R11.2.1 (0.19.1)` 归档于 Tag `archive-r9-to-r11.2.1`，`0.19.2` 至 `0.19.7` 各自拥有独立 Tag 与 Release（当前 `Latest` 为 `v0.19.7`）。
 
 ---
 
@@ -245,7 +246,7 @@ Set-Location android
 
 | 类别 | 详情 | 状态 |
 |---|---|---|
-| `0.19.6` 真机验收 | 修复项（切库弹窗/0% 进度/底栏错位/18 处紫色）+ 2×2 自测烟花 + 3D 掀牌 + Apple Liquid Glass 透明滑块底栏 | **已提交并编译 APK，待真机实测** |
+| `0.19.7` 真机验收 | 酷安风 GPU 透视底栏 + 全学习场景 3D 掀牌堆叠划卡 + 视频同款自测微光与错项辨析 + 4 套离线音效 | **已提交并编译 APK，待真机实测** |
 | 混合推理模式 | `0.19.3` 真机测试确认 CPU+GPU 混合模式在当前设备报错，CPU/GPU/自动正常 | 已暂搁置，重心回归背单词 |
 | 系统 TTS 播完回调 | `SystemTtsPlugin.java` 未接 `UtteranceProgressListener`，朗读按钮状态瞬时跳回 | 未实现（P2-1） |
 | 离线云端 TTS 降级 | 已配云密钥但在离线且无缓存时直接报错，未自动回退系统 TTS | 未实现（P2-2） |
@@ -262,13 +263,13 @@ Set-Location android
 - **R6–R9 (`0.13.0–0.16.0 / vc13–16`)**：腾讯/系统 TTS（R6）、趋势统计（R7）、句子分析（R8）、`wink-nlp` 本地离线 NLP 与词义编辑（R9）。
 - **R10 (`0.17.0 / vc17`)**：引入 `llama.cpp` 与 Qwen2.5-7B、AI 悬浮球与对话面板。
 - **R11–R11.2.3 (`0.18.0–0.19.3 / vc18–23`)**：多模型目录与断点校验（R11-0）、R11.1（增量细节 **历史版本待确认**）、默认 Vulkan + `ModelOperationCoordinator`（R11.2）、JNI 异常捕获与显存预检（R11.2.1）、CPU 设备隔离与三端诊断中心（R11.2.2）、P1 诊断修复与真机常规验收（R11.2.3）。
-- **R11.2.4–R11.2.6 (`0.19.4–0.19.6 / vc24–26`)**：记忆强度检测与跨单元统一难词本（`0.19.4`）、难词本连对 2 次剔除 + 全场景撤回 + Haptics + 自动发音 + 多表合并 + 8 主题 + 10 项微交互（`0.19.5`）、4 项真机 UI Bug 修复 + 2×2 自测烟花 + 大牌面 3D 掀牌 + Apple Liquid Glass 透明滑块底栏（`0.19.6`）。
+- **R11.2.4–R11.2.7 (`0.19.4–0.19.7 / vc24–27`)**：记忆强度检测与跨单元统一难词本（`0.19.4`）、难词本连对 2 次剔除 + 全场景撤回 + Haptics + 自动发音 + 多表合并 + 8 主题 + 10 项微交互（`0.19.5`）、4 项真机 UI Bug 修复 + 2×2 自测 + 大牌面 3D 掀牌 + Apple Liquid Glass（`0.19.6`）、酷安风满帧 GPU 透视底栏 + 学习/复习/速刷/记忆检测完整大小堆叠划卡 + 1:1 视频自测微光对勾与错项辨析 + 4 套离线音效（`0.19.7`）。
 
 ---
 
 ## 12. 下一阶段开发计划（引自 `TODO.md`）
 
-1. **P0（最高优先）**：手机安装 `qibianci-r11.2.6.apk` 对 `0.19.4–0.19.6` 新学习功能、全站配色、2×2 自测与 Liquid Glass 滑动体验做完整真机验收。
+1. **P0（最高优先）**：手机安装 `qibianci-r11.2.7.apk` 对 `0.19.4–0.19.7` 新学习功能、全站配色、酷安风底栏拖动顺滑度、4 场景卡片堆叠划卡、自测对勾微光与音效做完整真机验收。
 2. **P2（TTS 与体验）**：接入 `SystemTtsPlugin` 播完回调、离线未缓存自动降级系统 TTS、TTS 缓存清理、Android 13–15 通知与前台保活核验。
 3. **P3（工程与发布）**：按用户确认整理根级重复历史 `.md`、优化 NLP 模型加载分包、规范 Release 正式签名流程。
 
@@ -280,7 +281,7 @@ Set-Location android
 
 1. **建立上下文与红线意识**：先通读本文件 **`PROJECT_HANDOVER.md`**，再读 **`AGENTS.md`**（保护红线）、**`VERSION_HISTORY.md`** 与 **`KNOWN_ISSUES.md`**。
 2. **核查本地与远程 Git 状态**：运行 `git status -sb` 与 `git log -5 --oneline`，确认工作区干净且位于最新 `main`。
-3. **跑通零改动基线校验**：运行 `npm.cmd ci` → `npm.cmd test`（确认 `35 / 298` 通过）→ `npm.cmd run build`，切勿未验证先改代码。
+3. **跑通零改动基线校验**：运行 `npm.cmd ci` → `npm.cmd test`（确认 `36 / 302` 通过）→ `npm.cmd run build`，切勿未验证先改代码。
 4. **明确绝对禁忌**：
    - 不得重写工程、不得更改 `com.qibianci.app` 与调试签名、不得破坏性修改 IndexedDB `qibianci` v3。
    - 不得将单元测试通过说成真机验证通过；不得伪造 Vulkan/模型性能数据。

@@ -127,7 +127,45 @@ export function burstParticles(targetEl, { color = '', count = 14, firework = fa
 }
 
 export function burstFireworks(targetEl, options = {}) {
-  return burstParticles(targetEl, { count: 22, firework: true, ...options });
+  return burstParticles(targetEl, { count: 16, firework: true, ...options });
+}
+
+/** 复刻背词参考视频：紧贴右上角绿色圆形对勾的 8 射线精致微光爆闪 */
+export function burstCheckSparkle(anchorEl) {
+  if (!anchorEl || isReducedMotion() || typeof document === 'undefined') return;
+  const rect = anchorEl.getBoundingClientRect?.();
+  if (!rect || (!rect.width && !rect.height)) return;
+
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const layer = document.createElement('div');
+  layer.className = 'fx-particle-layer';
+
+  const rays = 8;
+  for (let i = 0; i < rays; i += 1) {
+    const ray = document.createElement('span');
+    ray.className = 'fx-check-ray';
+    const deg = (360 / rays) * i + 12;
+    ray.style.left = `${cx}px`;
+    ray.style.top = `${cy}px`;
+    ray.style.setProperty('--ray-deg', `${deg}deg`);
+    layer.appendChild(ray);
+  }
+
+  for (let i = 0; i < 6; i += 1) {
+    const dot = document.createElement('span');
+    dot.className = 'fx-check-dot';
+    const angle = (Math.PI * 2 * i) / 6 + 0.35;
+    const dist = 18 + (i % 2) * 8;
+    dot.style.left = `${cx}px`;
+    dot.style.top = `${cy}px`;
+    dot.style.setProperty('--fx-dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+    dot.style.setProperty('--fx-dy', `${(Math.sin(angle) * dist).toFixed(1)}px`);
+    layer.appendChild(dot);
+  }
+
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 480);
 }
 
 /** #07 减速数字滚动（ease-out cubic） */

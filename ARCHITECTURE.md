@@ -1,4 +1,4 @@
-# 七遍词系统架构（基于 0.19.6 / R11.2.6 源码实测）
+# 七遍词系统架构（基于 0.19.7 / R11.2.7 源码实测）
 
 ## 一、总体分层架构
 
@@ -36,10 +36,12 @@ flowchart TD
 - **串行渲染队列**：`scheduleRender()` 将页面切换串行入队，每次渲染前先等待上一页 `app.cleanup()` 完成（负责停止音频播放、清除计时器、卸载悬浮球及保存学习草稿），避免异步竞态与定时器泄漏。
 - **后台落盘钩子**：`installFlushHooks(window)`（`src/data/db.js:226-253`）同时监听浏览器的 `visibilitychange`（hidden）、`pagehide` 以及 Capacitor `App.addListener('appStateChange')`，在切后台或退出前强制触发 `flushAll()`。
 - **全场景撤回与触感反馈**：学习（`study.js`）、复习（`reviewPage.js`）、速刷（`quickbrush.js`）、自测（`selfTest.js`）与记忆检测（`memoryCheck.js`）页面内各自维护单会话 `undoStack`，回退时通过 `restoreProgressEntry()` 精确还原 IndexedDB 单条记录；统一调用 `src/platform/haptics.js` 的 `triggerRatingHaptic()`（90ms 去重，原生端走 `@capacitor/haptics`，Web 端降级 `navigator.vibrate`）。
-- **视觉主题、微交互与 Liquid Glass 引擎（`0.19.5`–`0.19.6`）**：
+- **视觉主题、微交互、酷安风透镜底栏与多音效引擎（`0.19.5`–`0.19.7`）**：
   - `src/ui/themes.js`：管理 8 套主题（`dark`、`claude-dark`、`forest`、`glass-dark`、`light`、`claude-light`、`paper`、`glass-light`），通过 `data-theme`、`data-theme-preset` 与 `data-glass` 驱动 `src/styles.css` 全站配色，消除写死默认值。
-  - `src/ui/motion.js`：基于全局事件委托注入按压回弹与点击涟漪，并提供 `burstParticles()` / `burstFireworks()` 双环烟花、`animateNumber()` 数字滚动、`enhanceLiquidSliders()` 悬浮气泡与 `checkSvgHtml()`，受设置项 `animationsEnabled`（`data-motion="reduced"`）统一开关控制。
-  - `src/ui/liquidGlass.js`：`ensureLiquidGlassFilter()` 通过 Canvas 生成 `128×48` 圆角胶囊 SDF 位移贴图并挂载隐藏 SVG `feDisplacementMap` 折射滤镜；`mountLiquidTabBar()` 为首页底部 `单词 ↔ 句子` 提供可点击与手指拖动的玻璃透镜滑块。
+  - `src/ui/motion.js`：基于全局事件委托注入按压回弹与点击涟漪，并提供 `burstCheckSparkle()`（紧贴对勾的 8 射线精细微光爆闪）、`burstParticles()` / `burstFireworks()`、`animateNumber()` 数字滚动、`enhanceLiquidSliders()` 悬浮气泡，受 `animationsEnabled`（`data-motion="reduced"`）控制。
+  - `src/ui/liquidGlass.js` & `src/ui/home.js`：首页采用常驻底栏壳层（`[data-home-shell]` + `[data-home-body]`），切换「单词 ↔ 句子」时只局部更新内容；`mountLiquidTabBar()` 由 `stepSpring()` 弹簧阻尼与纯 GPU `translate3d + scale` 驱动双层放大镜像水滴，摒弃实时 SVG `backdrop-filter` 卡顿。
+  - `src/ui/deckCard.js` & `card.js`：为学习、复习、速刷与记忆检测提供统一完整尺寸 3 层堆叠卡与左右滑卡手势，未翻牌锁死防误划，翻牌后左右滑与底部按钮共享 `flyOut`/`flyInFrom` 动画。
+  - `src/platform/soundEffects.js`：基于 Web Audio API 离线合成 4 套答对/答错提示音效，接入 `settings.js`（`soundEffectsEnabled`、`soundEffectPack`）与 4 大学习场景。
 - **AI 悬浮球与面板**：`mountAiFab`（`src/ui/aiFab.js`）维护当前学习词/句上下文（`setWordAiContext`），`openAiAssistant`（`src/ui/aiAssistant.js`）以全屏浮层挂载，关闭时主动调用 `stopLocalGeneration()` / `cancelLocalModelLoad()` 并清理事件监听器。
 
 ---
@@ -61,7 +63,7 @@ flowchart TD
 - **升级原则**：`onupgradeneeded` 仅通过 `objectStoreNames.contains()` 按需新增 Store，**绝不清空或删除已有 Store**。
 - **轨道内存缓存与防抖写回**：`trackCache` 保存已读轨道，学习过程中先更新内存，通过 `markTrackDirty()` 延迟 `PROGRESS_FLUSH_DELAY_MS`（300ms）防抖写盘；切轨、备份或切后台时执行 `flushAll()` 立即落盘。
 - **跨单元难词本与多表合并（`0.19.4`–`0.19.5`，未改 DB_VERSION）**：通过 `banks` 中的 `isUnifiedHardBank` 标记及 `kv['unifiedHardBankId']` 维护跨单元统一难词本（`ensureUnifiedHardBank` / `addWordToUnifiedHardBank`）；`mergeBanksToNewBank()` 支持勾选多个词库或句库合并去重并补齐空缺释义字段，生成独立新表而不破坏原表。
-- **设置项扩展（`src/data/settings.js`）**：`kv['settings']` 除主题、每日目标与三端 TTS 参数外，已包含 `autoSpeakWord`、`autoSpeakSentence`、`animationsEnabled`、`quickBrushDir`、`haptics`、`memoryCheckMode`、`memoryCheckSec`、`memoryCheckOrder` 与 `aiFab` 几何状态。
+- **设置项扩展（`src/data/settings.js`）**：`kv['settings']` 除主题、每日目标与三端 TTS 参数外，已包含 `autoSpeakWord`、`autoSpeakSentence`、`animationsEnabled`、`quickBrushDir`、`haptics`、`soundEffectsEnabled`、`soundEffectPack`、`memoryCheckMode`、`memoryCheckSec`、`memoryCheckOrder` 与 `aiFab` 几何状态。
 
 ### 3.2 备份与恢复（`src/platform/backup.js`、`src/data/db.js:839-915`）
 

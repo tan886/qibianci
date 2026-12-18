@@ -29,7 +29,8 @@ let appRef = null;
 let trendRange = 7;
 let trendSelected = null;
 let trendView = null;
-let lastTabKind = null;
+let tabController = null;
+let homeSwitchSeq = 0;
 
 async function loadHome() {
   const allBanks = await listBanks();
@@ -191,13 +192,27 @@ function trendCardHtml(data) {
 function tabbarHtml(kind) {
   return `
     <nav class="home-tabs" data-home-tabs data-active-kind="${kind}">
-      <span class="home-tab-lens" data-tab-lens aria-hidden="true"></span>
-      <button class="home-tab ${kind === 'word' ? 'active' : ''}" type="button" data-home-kind="word">
-        <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
-      </button>
-      <button class="home-tab ${kind === 'sentence' ? 'active' : ''}" type="button" data-home-kind="sentence">
-        <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
-      </button>
+      <div class="home-tab-base">
+        <button class="home-tab ${kind === 'word' ? 'active' : ''}" type="button" data-home-kind="word">
+          <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
+        </button>
+        <button class="home-tab ${kind === 'sentence' ? 'active' : ''}" type="button" data-home-kind="sentence">
+          <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
+        </button>
+      </div>
+      <span class="home-tab-lens" data-tab-lens aria-hidden="true">
+        <span class="home-tab-lens-track" data-tab-lens-track>
+          <span class="home-tab-lens-inner" data-tab-lens-inner>
+            <span class="home-tab lens-copy ${kind === 'word' ? 'active' : ''}" data-lens-tab="word">
+              <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
+            </span>
+            <span class="home-tab lens-copy ${kind === 'sentence' ? 'active' : ''}" data-lens-tab="sentence">
+              <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
+            </span>
+          </span>
+        </span>
+        <span class="home-tab-lens-glass"></span>
+      </span>
     </nav>
   `;
 }
@@ -234,7 +249,6 @@ function homeHtml(data) {
   const rndPct = data.overview.rnd ? data.overview.rnd.totalPercent : null;
 
   return `
-    <div class="page home-page has-tabbar">
       ${banner}
       <div class="home-head">
         <div class="home-title-row">
@@ -299,8 +313,6 @@ function homeHtml(data) {
       </div>
 
       ${trendCardHtml(data)}
-      ${tabbarHtml(kind)}
-    </div>
   `;
 }
 
@@ -310,7 +322,6 @@ function emptyHtml(kind) {
     ? `<div class="time-banner">时间偏移中：${formatOffset(getTimeOffset())}</div>`
     : '';
   return `
-    <div class="page home-page has-tabbar">
       ${banner}
       <div class="home-head">
         <div class="home-title-row">
@@ -324,9 +335,26 @@ function emptyHtml(kind) {
         <div class="empty-sub">${sentence ? '导入一个句库，开始七遍背句子' : '挑选一个词库，开始你的七遍学习之旅'}</div>
         <button class="primary-btn" type="button" data-action="import">导入${sentence ? '句库' : '词库'}</button>
       </div>
-      ${tabbarHtml(kind)}
-    </div>
   `;
+}
+
+function renderHomeBody(bodyEl, data, { animate = false } = {}) {
+  if (!bodyEl) return;
+  if (!data.banks.length) {
+    bodyEl.innerHTML = emptyHtml(data.kind);
+    bodyEl.querySelector('[data-action="settings"]')?.addEventListener('click', () => appRef.navigate('settings'));
+    bodyEl.querySelector('[data-action="import"]')?.addEventListener('click', () => appRef.navigate('import'));
+  } else {
+    bodyEl.innerHTML = homeHtml(data);
+    const pctTarget = Number(data.stats.totalPercent) || 0;
+    animateNumber(bodyEl.querySelector('.mc-percent'), pctTarget, { suffix: '%', duration: 760 });
+    wireHome(bodyEl, data);
+  }
+  if (animate) {
+    bodyEl.classList.remove('home-body-enter');
+    void bodyEl.offsetWidth;
+    bodyEl.classList.add('home-body-enter');
+  }
 }
 
 export async function renderHome(app) {
@@ -339,45 +367,48 @@ export async function renderHome(app) {
     return;
   }
 
-  if (!data.banks.length) {
-    app.root.innerHTML = emptyHtml(data.kind);
-    app.root.querySelector('[data-action="settings"]').addEventListener('click', () => app.navigate('settings'));
-    app.root.querySelector('[data-action="import"]').addEventListener('click', () => app.navigate('import'));
-    wireHomeTabs(data.kind);
-    return;
+  let shellEl = app.root.querySelector('[data-home-shell]');
+  if (!shellEl) {
+    app.root.innerHTML = `
+      <div class="page home-page has-tabbar" data-home-shell>
+        <div class="home-body" data-home-body></div>
+        ${tabbarHtml(data.kind)}
+      </div>
+    `;
+    shellEl = app.root.querySelector('[data-home-shell]');
+    const navEl = shellEl.querySelector('[data-home-tabs]');
+    tabController?.destroy?.();
+    tabController = mountLiquidTabBar(navEl, {
+      kind: data.kind,
+      onSwitch: async (next) => {
+        const seq = ++homeSwitchSeq;
+        trendView = null;
+        trendSelected = null;
+        await kvSet('homeKind', next);
+        const all = await listBanks();
+        const target = all.find((b) => (b.kind || 'word') === next);
+        if (target) await app.setCurrentBankId(target.id);
+        const nextData = await loadHome();
+        if (seq !== homeSwitchSeq) return;
+        const body = app.root.querySelector('[data-home-body]');
+        if (body) renderHomeBody(body, nextData, { animate: true });
+      },
+    });
+  } else {
+    tabController?.setKind(data.kind, { animate: false });
   }
 
-  app.root.innerHTML = homeHtml(data);
-  const pctTarget = Number(data.stats.totalPercent) || 0;
-  animateNumber(app.root.querySelector('.mc-percent'), pctTarget, { suffix: '%', duration: 760 });
-  wireHome(data);
-}
-
-async function wireHomeTabs(kind) {
-  const app = appRef;
-  const navEl = app.root.querySelector('[data-home-tabs]');
-  const prevKind = lastTabKind;
-  lastTabKind = kind;
-  if (!navEl) return;
-
-  mountLiquidTabBar(navEl, {
-    kind,
-    prevKind,
-    onSwitch: async (next) => {
-      trendView = null;
-      trendSelected = null;
-      await kvSet('homeKind', next);
-      const all = await listBanks();
-      const target = all.find((b) => (b.kind || 'word') === next);
-      if (target) await app.setCurrentBankId(target.id);
-      await app.refresh();
-    },
+  app.setCleanup(() => {
+    tabController?.destroy?.();
+    tabController = null;
   });
+
+  renderHomeBody(shellEl.querySelector('[data-home-body]'), data, { animate: false });
 }
 
-function wireHome(data) {
+function wireHome(bodyEl, data) {
   const app = appRef;
-  const $ = (sel) => app.root.querySelector(sel);
+  const $ = (sel) => bodyEl.querySelector(sel);
 
   $('[data-action="settings"]')?.addEventListener('click', () => app.navigate('settings'));
   $('[data-action="import"]')?.addEventListener('click', () => app.navigate('import'));
@@ -396,11 +427,10 @@ function wireHome(data) {
     app.navigate('review-list');
   });
 
-  app.root.querySelectorAll('[data-track]').forEach((el) => {
+  bodyEl.querySelectorAll('[data-track]').forEach((el) => {
     el.addEventListener('click', () => handleTrack(data, el.dataset.track));
   });
 
-  wireHomeTabs(data.kind);
   wireTrend(data);
 }
 

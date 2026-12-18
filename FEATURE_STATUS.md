@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.6 / R11.2.6 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.7 / R11.2.7 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已提交，待真机验证** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式因设备兼容性暂搁置）；`0.19.4–0.19.6` 新增学习/主题/动效/Liquid Glass 均已完成 Vitest（35 文件 / 298 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.6.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式因设备兼容性暂搁置）；`0.19.4–0.19.7` 新增学习/主题/动效/手势卡组/音效均已完成 Vitest（36 文件 / 302 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.7.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -9,11 +9,11 @@
 |---|---|---|---|---|---|
 | **核心学习与复习** | 七遍记忆排期（stage 0–7、滚动/固定排期、0.6 模糊系数、零值修复） | 已实现 | 已通过（`scheduler.test.js` 28、`review.test.js` 9） | **未验证** | `src/core/constants.js`、`scheduler.js`、`review.js` |
 | | 顺序轨与分份内确定性乱序轨 | 已实现 | 已通过（`shuffle.test.js` 9、`split.test.js` 9、`db.test.js` 27） | **未验证** | `src/core/shuffle.js`、`split.js`、`src/data/db.js` |
-| | 单词学习会话（5 分钟组计时、30 分钟提醒、草稿断点恢复、↩ 撤回上一个、单词/句子独立自动发音、Haptics 触感） | 已实现 | 已通过纯逻辑与进度撤回测试（`upgrade-0195.test.js`、`haptics.test.js`；无真机 E2E） | **已提交，待真机验证** | `src/ui/study.js`、`src/ui/card.js`、`src/platform/haptics.js` |
-| | 复习会话（到期/提前/自主复习、拼写模式、下半屏 2×2 大方块自测+烟花庆祝+双向自动发音、全流程 ↩ 撤回、Haptics 触感） | 已实现 | 已通过纯逻辑与选项结构测试（`spelling.test.js` 8、`selftest.test.js` 5、`upgrade-0195.test.js`、`upgrade-0196.test.js`） | **已提交，待真机验证** | `src/ui/reviewPage.js`、`reviewList.js`、`selfTest.js` |
-| | 错词/难词攻坚、双方向速刷（大牌面 3D 掀牌翻转/堆叠与双向自动发音）、硬造词、词表编辑、多词表/多句表合并去重生成新表（原表保留） | 已实现 | 已通过纯逻辑与合并测试（`word-editing.test.js` 6、`upgrade-0195.test.js`） | **已提交，待真机验证** | `src/ui/quickbrush.js`、`hardCreated.js`、`wordlist.js`、`src/ui/home.js`、`src/data/db.js` |
-| | 记忆强度检测（4 模式 + 1–30 秒限时）、跨单元统一难词本、难词本连对 2 次剔除与防误删放回（大牌面 3D 掀牌翻转 + ↩ 撤回） | 已实现 | 已通过（`memory-check.test.js` 10、`upgrade-0195.test.js` 6） | **已提交，待真机验证** | `src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/data/db.js` |
-| | 8 套视觉主题（曜石夜紫 / Claude 暖炭 / 森林墨绿 / 液态玻璃·暗夜 / 晴空白昼 / Claude 暖陶 / 暖纸护眼 / 液态玻璃·冰透，全站零紫残自适应）及 10 项微交互动效（含 SDF 透明拖动胶囊底栏、可开关减动效） | 已实现 | 已通过主题目录与全站 CSS 零紫残审计（`upgrade-0195.test.js`、`upgrade-0196.test.js`） | **已提交，待真机验证** | `src/ui/themes.js`、`src/ui/liquidGlass.js`、`src/ui/motion.js`、`src/ui/dom.js`、`src/ui/settings.js`、`src/styles.css` |
+| | 单词学习会话（5 分钟组计时、30 分钟提醒、草稿断点恢复、↩ 撤回上一个、大牌面 3D 掀牌 + 完整堆叠划走、未翻牌锁死防误划、独立自动发音、Haptics 触感与反馈音效） | 已实现 | 已通过纯逻辑与划卡撤回测试（`upgrade-0195.test.js`、`upgrade-0197.test.js`、`haptics.test.js`；无真机 E2E） | **已提交，待真机验证** | `src/ui/study.js`、`src/ui/card.js`、`src/ui/deckCard.js`、`src/platform/soundEffects.js` |
+| | 复习会话（到期/提前/自主复习、拼写模式、下半屏 2×2 大方块自测+微光对勾爆闪+答错继续辨析、学习卡片 3D 掀牌堆叠划卡、全流程 ↩ 撤回、Haptics 与多音效） | 已实现 | 已通过纯逻辑、手势与选项结构测试（`spelling.test.js` 8、`selftest.test.js` 5、`upgrade-0195.test.js`、`upgrade-0196.test.js`、`upgrade-0197.test.js`） | **已提交，待真机验证** | `src/ui/reviewPage.js`、`card.js`、`deckCard.js`、`selfTest.js` |
+| | 错词/难词攻坚、双方向速刷（大牌面 3D 掀牌翻转 + 完整堆叠左右滑卡与按钮划走、自动发音、音效）、硬造词、词表编辑、多词表/多句表合并去重生成新表 | 已实现 | 已通过纯逻辑、手势与合并测试（`word-editing.test.js` 6、`upgrade-0195.test.js`、`upgrade-0197.test.js`） | **已提交，待真机验证** | `src/ui/quickbrush.js`、`deckCard.js`、`hardCreated.js`、`wordlist.js`、`src/ui/home.js` |
+| | 记忆强度检测（4 模式 + 1–30 秒限时）、跨单元统一难词本、难词本连对 2 次剔除与防误删放回（完整大小堆叠 + 未翻牌防误划 + 翻牌后左右滑卡 + ↩ 撤回） | 已实现 | 已通过（`memory-check.test.js` 10、`upgrade-0195.test.js` 6、`upgrade-0197.test.js`） | **已提交，待真机验证** | `src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/ui/deckCard.js`、`src/data/db.js` |
+| | 8 套视觉主题、酷安同款满帧 GPU 透视放大常驻底栏（零 SVG 滤镜卡顿）、10 项微交互动效与 4 套离线可选反馈音效（支持设置试听） | 已实现 | 已通过主题/弹簧/音效/无 SVG 滤镜审计（`upgrade-0195.test.js`、`upgrade-0196.test.js`、`upgrade-0197.test.js`） | **已提交，待真机验证** | `src/ui/themes.js`、`liquidGlass.js`、`motion.js`、`soundEffects.js`、`settings.js`、`styles.css` |
 | | 打卡、连续天数、每日计数与趋势统计（词/句独立，兼容历史未知键） | 已实现 | 已通过（`checkin.test.js` 6、`activity.test.js` 3、`stats.test.js` 4、`trend.test.js` 4、`counters.test.js` 2） | **未验证** | `src/data/activity.js`、`counters.js`、`src/core/stats.js`、`trend.js` |
 | **词库与词典** | 多格式词库/句库导入与去重 | 已实现 | 已通过（`importer.test.js` 31） | **未验证** | `src/core/importer.js`、`sentenceParser.js`、`src/ui/importPage.js` |
 | | 离线词典导入、查询与词条自动补全（音标/释义/词性） | 已实现 | 已通过（`dict.test.js` 11） | **未验证** | `src/data/dict.js`、`src/core/dictParser.js`、`src/ui/dictSettings.js` |

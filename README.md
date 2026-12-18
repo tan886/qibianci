@@ -1,18 +1,18 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-> **当前源码基线**：**`0.19.6`**（`R11.2.6` / `versionCode 26`）｜`applicationId`：`com.qibianci.app`
+> **当前源码基线**：**`0.19.7`**（`R11.2.7` / `versionCode 27`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，仓库可见性：**Private**）
-> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-17** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
+> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-19** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
-| 应用版本 | `versionName = 0.19.6` / `versionCode = 26`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 应用版本 | `versionName = 0.19.7` / `versionCode = 27`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
 | 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java + JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，R9–R11.2.6 同证书可覆盖升级） |
-| 自动化测试 | 前端 Vitest **35 文件 / 298 用例通过**；Android JVM JUnit **17 用例** |
-| 最新测试包 | `qibianci-r11.2.6.apk`（`18,379,149` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，R9–R11.2.7 同证书可覆盖升级） |
+| 自动化测试 | 前端 Vitest **36 文件 / 302 用例通过**；Android JVM JUnit **17 用例** |
+| 最新测试包 | `qibianci-r11.2.7.apk`（`18,387,005` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
@@ -24,15 +24,15 @@
 - **记忆强度检测与统一难词本（`0.19.4`–`0.19.6`）**：
   - 支持多单元勾选合并检测，提供 **看英想中 / 看中想英 / 双向混合 / 听音辨词** 四模式与 **1–30 秒自定义限时**；超时或手动点「不熟」自动加入跨单元统一「难词本」。
   - 在难词本内发起记忆检测支持**连续答对 2 次自动剔除**（第 1 次排回队尾，不熟/超时清零连对），并支持**防误删一键放回**，原单元词表及学习进度完全不受影响（`0.19.5` 新增，待真机实测）。
-- **学习、复习与测试场景增强（`0.19.5`–`0.19.6`）**：
-  - **全背词场景「↩ 上一个」撤回**：学习、复习、速刷、自测、记忆检测均支持回到上一题并回滚刚写入的单条进度（待真机实测）。
-  - **自测重构（`0.19.6`）**：下半屏 **2×2 大拇指方块布局**，答对时其余项淡出、命中项亮起绿色对勾并触发**双环烟花庆祝动效（`burstFireworks`）**，答错显示配对词义反馈（待真机实测）。
-  - **双方向速刷与 3D 大牌面掀牌（`0.19.5`–`0.19.6`）**：速刷支持 `英→中` / `中→英` 切换；速刷与记忆检测采用**全屏感 3D 掀牌翻转 + 透视扫光 + 底部双层卡片堆叠**（待真机实测）。
+- **学习、复习与测试场景增强（`0.19.5`–`0.19.7`）**：
+  - **全背词场景大牌面 3D 掀牌 + 完整堆叠划卡**：首页继续学习、复习、速刷与记忆检测统一采用完整尺寸 3 层卡片堆叠（不再被截成细条）+ 弧线划走/撤回飞入 + 轻点 3D 掀牌；学习/复习/记忆检测未翻牌前锁死防误划，翻牌后支持左滑/右滑与底部原有全部按钮双轨操作（待真机实测）。
+  - **自测重构（`0.19.6`–`0.19.7`）**：下半屏 **2×2 大拇指方块布局**；答对时其余 3 块淡出、命中项变薄荷绿并紧贴右上角绿色 `✓` 绽放 8 射线细微光爆闪（`burstCheckSparkle`）；答错变柔粉红并亮出干扰词，支持继续点击辨析直到选对（计分按首次记录，待真机实测）。
+  - **离线多套反馈音效（`0.19.7`）**：新增 `src/platform/soundEffects.js`（Web Audio 本地合成，4 套风格含录屏同款叮咚/木叩、水晶清铃、温润木琴、轻快气泡），设置页支持开关、切换与即时试听（待真机实测）。
   - **自动发音独立控制**：设置页拆分 `autoSpeakWord`（单词）与 `autoSpeakSentence`（句子）开关，统一遵循「英→中出词即读，中→英点开答案后读，点击英文再读一遍」。
   - **统一触觉反馈**：`@capacitor/haptics`（90ms 去重 + Web `navigator.vibrate` 降级）接入学习/复习/速刷/自测/记忆检测与底栏拖动。
-- **8 套视觉主题与微交互动效（`0.19.5`–`0.19.6`）**：
+- **8 套视觉主题与酷安级满帧透视玻璃底栏（`0.19.5`–`0.19.7`）**：
   - 8 套预设：`曜石夜紫`、`Claude 暖炭`、`森林墨绿`、`液态玻璃 · 暗夜`、`晴空白昼`、`Claude 暖陶`、`暖纸护眼`、`液态玻璃 · 冰透`。
-  - `0.19.6` 清理全站 18 处写死默认紫色，并基于 Apple Liquid Glass 特性重做双液态玻璃（多层折射、边缘高光、动态环境光）与基于 SDF 置换贴图（`feDisplacementMap`）的**透明可拖动滑动透镜底栏（`src/ui/liquidGlass.js`）**（待真机实测）。
+  - `0.19.7` 将首页底栏升级为常驻壳层（切换「单词 ↔ 句子」不销毁底栏）+ 纯 GPU `translate3d` 双层光学放大水滴（按压/拖动/滑行时水滴上下膨胀突出底栏并实时放大内部图标文字），告别掉帧（待真机实测）。
   - 10 项微交互动效（按压回弹、跟手波纹、双环烟花、SVG 对勾、液态滑块气泡、数字滚动、3D 掀牌、卡片堆叠等），可在设置中关闭减少动效。
 - **词典、离线 NLP 与统计**：支持词库/句库/离线词典导入；集成 `wink-nlp@2.4.0` + `wink-eng-lite-web-model@1.8.1` 实现纯离线句子分词、词性、词形还原、浅层句法分析与点击查词；打卡、连续天数与每日学习趋势统计。
 
@@ -48,9 +48,9 @@
 
 ---
 
-## 2. 最近版本演进摘要（0.18.0 → 0.19.6）
+## 2. 最近版本演进摘要（0.18.0 → 0.19.7）
 
-> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.6` 由 Git `main` 逐提交追踪。
+> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.7` 由 Git `main` 逐提交追踪。
 
 | 版本 | `vc` | 核心里程碑 |
 |---|---:|---|
@@ -63,6 +63,7 @@
 | `0.19.4`（R11.2.4） | 24 | `562e489` / `da99303` 新增「记忆强度检测模式」（四模式 + 1–30s 限时 + 跨单元统一难词本） |
 | `0.19.5`（R11.2.5） | 25 | `48e352e` 难词本连对 2 次剔除与防误删放回、全场景「↩ 上一个」撤回、统一 Haptics 震动、单词/句子自动发音、多词表合并、8 主题 + 10 项微交互 |
 | `0.19.6`（R11.2.6） | 26 | `68464ec` 修复词库弹窗/0% 进度/玻璃底栏错位/18 处紫色泄漏；重构 2×2 大方块自测+烟花、大牌面 3D 掀牌与 Apple Liquid Glass 透明滑块底栏 |
+| `0.19.7`（R11.2.7） | 27 | 复刻酷安满帧 GPU 透视放大玻璃底栏（常驻不重建）、学习/复习/速刷/记忆检测完整大小卡片堆叠+翻牌后划卡、视频同款自测对勾微光爆闪与错项继续排查、4 套离线可试听音效 |
 
 ---
 
@@ -76,15 +77,15 @@ qibianci-android-github/
 │   ├── core/                         # 纯算法：scheduler/review/selftest/memoryCheck/stats/trend/aiPrompt/modelCatalog 等
 │   ├── data/                         # IndexedDB qibianci v3 (db.js)、settings.js、ttsCache.js、dict.js、diagnosticLog.js 等
 │   ├── nlp/                          # wink-nlp 本地英语分词、词性、词形还原、浅层句法
-│   ├── platform/                     # 备份、通知、haptics.js、tts/(baidu/tencent/system/engine)、llm/(backendPolicy/localLlm/modelManager)
-│   └── ui/                           # 页面与组件：home、study、reviewPage、quickbrush、selfTest、memoryCheck、themes、motion、liquidGlass、settings、modelCenter、aiAssistant、aiFab、diagnosticsPage 等
+│   ├── platform/                     # 备份、通知、haptics.js、soundEffects.js、tts/(baidu/tencent/system/engine)、llm/(backendPolicy/localLlm/modelManager)
+│   └── ui/                           # 页面与组件：home、study、reviewPage、quickbrush、selfTest、memoryCheck、deckCard、themes、motion、liquidGlass、settings、modelCenter、aiAssistant、aiFab、diagnosticsPage 等
 ├── android/app/src/main/
 │   ├── java/com/qibianci/app/        # 12 个原生类（MainActivity/LocalLlmPlugin/ModelOperationCoordinator/ModelDownloadManager/SystemTtsPlugin 等）
 │   ├── cpp/                          # qibianci_llm.cpp、CMakeLists.txt、host-toolchain-zig.cmake.in
 │   └── assets/model-catalog.json     # 内置模型清单（与 MODEL_CATALOG/model-catalog.json 一致）
 ├── android/app/src/test/java/...     # ModelOperationCoordinatorTest.java + ModelErrorCodesTest.java（17 个 @Test）
 ├── third_party/                      # llama.cpp (1.1.0 / ggml 1.1.1) 与 vulkan-headers
-├── tests/                            # Vitest 单元测试（35 个文件 / 298 个用例）
+├── tests/                            # Vitest 单元测试（36 个文件 / 302 个用例）
 ├── MODEL_CATALOG/                    # 模型清单、校验哈希与下载说明
 ├── DIAGNOSTICS/ & RELEASES/          # 诊断文档、APK SHA256SUMS.txt 与发布记录
 ├── docs/handoff/ & docs/history/     # 交接指南与 R5–R11.2.2 历史快照
@@ -109,7 +110,7 @@ qibianci-android-github/
 > **全新克隆必读**：`android/.gitignore` 排除了 Capacitor 同步产物，克隆后须先运行 `npm.cmd ci` 与 `npm.cmd run sync:android` 才会生成 `android/app/src/main/assets/public` 等文件，且需将外部调试签名 `qibianci-debug.keystore` 放回 `android/app/`（不可入库）才能沿用同签名覆盖升级。
 
 ```powershell
-# 1. 安装依赖与运行全部前端单测（期望 35 文件 / 298 用例通过）
+# 1. 安装依赖与运行全部前端单测（期望 36 文件 / 302 用例通过）
 npm.cmd ci
 npm.cmd test
 
@@ -125,11 +126,11 @@ Set-Location android
 
 ## 5. 测试、发布与诚实验证边界
 
-- **前端单测**：`0.19.6` 当前源码实测 `35` 个测试文件 / `298` 个用例全部通过；Vite 生产构建 `204` 模块通过。
-- **Android JUnit & Debug APK**：`17` 个 JVM 单测与 `assembleDebug` 在本机工具链均已实测通过；`0.19.6 (vc26)` APK 大小为 `18,379,149` B（`aapt`/`apksigner` 已验）。
+- **前端单测**：`0.19.7` 当前源码实测 `36` 个测试文件 / `302` 个用例全部通过；Vite 生产构建 `206` 模块通过。
+- **Android JUnit & Debug APK**：`17` 个 JVM 单测与 `assembleDebug` 在本机工具链均已实测通过；`0.19.7 (vc27)` APK 大小为 `18,387,005` B（`aapt`/`apksigner` 已验）。
 - **真机实测边界（严禁虚报）**：
   - `0.19.3` 已完成手机常规验收与 CPU/GPU/自动模式确认，混合推理模式因设备兼容性报错暂搁置。
-  - `0.19.4–0.19.6` 新增的**记忆强度检测、难词本 2 次连对剔除、全场景撤回、2×2 自测烟花、大牌面 3D 掀牌与苹果 Liquid Glass 透明滑块底栏**已完成自动化单测与 APK 打包，**尚待手机安装 `qibianci-r11.2.6.apk` 真机实测**。
+  - `0.19.4–0.19.7` 新增的**记忆强度检测、难词本 2 次连对剔除、全场景 3D 大牌面堆叠划卡、酷安风 GPU 透视底栏、自测对勾微光与错项辨析、4 套离线音效**已完成自动化单测与 APK 打包，**尚待手机安装 `qibianci-r11.2.7.apk` 真机实测**。
   - 遗留未解决项与技术债见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md) 与 [FEATURE_STATUS.md](FEATURE_STATUS.md)。
 
 ---
@@ -139,7 +140,7 @@ Set-Location android
 - **长期接手总入口**：[PROJECT_HANDOVER.md](PROJECT_HANDOVER.md)
 - **项目规则红线**：[AGENTS.md](AGENTS.md)
 - **项目总览与当前状态**：[PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md)、[PROJECT_STATUS.md](PROJECT_STATUS.md)
-- **完整版本演进（R5–R11.2.6）**：[VERSION_HISTORY.md](VERSION_HISTORY.md)
+- **完整版本演进（R5–R11.2.7）**：[VERSION_HISTORY.md](VERSION_HISTORY.md)
 - **功能实现与真机边界**：[FEATURE_STATUS.md](FEATURE_STATUS.md)
 - **系统架构与数据/原生设计**：[ARCHITECTURE.md](ARCHITECTURE.md)
 - **构建、GitHub 工作流与发布**：[BUILD_GUIDE.md](BUILD_GUIDE.md)、[GITHUB_WORKFLOW.md](GITHUB_WORKFLOW.md)、[RELEASES/README.md](RELEASES/README.md)

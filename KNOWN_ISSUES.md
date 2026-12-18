@@ -1,4 +1,4 @@
-# 七遍词已知问题与技术债清单（基于 0.19.6 / R11.2.6 源码与实测审计）
+# 七遍词已知问题与技术债清单（基于 0.19.7 / R11.2.7 源码与实测审计）
 
 > 本清单严格区分：**真机实测与待验证边界**、**源码定位的缺陷/技术债**、**环境/兼容与文档口径**。
 
@@ -14,13 +14,13 @@
    - 首页总掌握度长期显示 `0%`（已修复 `renderHome()` 改读 `data.stats.totalPercent`）；
    - 液态玻璃主题底部 `.home-tabs` 居中偏移错位（已修复）；
    - 18 处写死默认紫色导致切换主题配色割裂（已全量替换，并通过 `tests/upgrade-0196.test.js` CSS 审计）。
-3. **当前版本 `0.19.6 (vc26)` 待真机验证清单**：
-   - 苹果 Liquid Glass 双主题卡片质感、动态环境光及透明可拖动 SDF 透镜底栏（`src/ui/liquidGlass.js`）在 Android 系统 WebView 下的实机帧率与跟手体验；
-   - 记忆强度检测、难词本连对 2 次剔除与防误删放回、全场景「↩ 上一个」撤回、单词/句子自动发音、多词表/句表合并去重；
-   - 自测下半屏 2×2 大拇指方块布局与答对双环烟花、速刷/检测记忆大牌面 3D 掀牌翻转与卡片堆叠；
+3. **当前版本 `0.19.7 (vc27)` 待真机验证清单**：
+   - 酷安同款满帧 GPU 透视玻璃底栏（`liquidGlass.js` + `home.js` 常驻壳层）在 Android 系统 WebView 下的拖动顺滑度与放大清晰度；
+   - 学习（`study.js`）、复习（`reviewPage.js`）、速刷（`quickbrush.js`）、记忆检测（`memoryCheck.js`）完整大小堆叠卡、未翻牌防误划、翻牌后左右滑卡与按钮划走动画；
+   - 自测下半屏 2×2 大拇指方块、紧贴对勾 8 射线微光爆闪与答错继续辨析，以及 4 套离线反馈音效真机音质；
    - 每日 20:00 本地通知在 Android 13–15 权限与电池优化下的触发、同签名覆盖升级后的数据连续性、三端 TTS 真机播放。
 
-> **结论边界**：未经真机安装 `qibianci-r11.2.6.apk` 实测前，新增 UI/交互/液态玻璃变更仅标注为「已提交，待真机验证」。
+> **结论边界**：未经真机安装 `qibianci-r11.2.7.apk` 实测前，新增 UI/交互/音效变更仅标注为「已提交，待真机验证」。
 
 ---
 
@@ -75,4 +75,4 @@
 4. **文档冲突与纠正记录（已于 2026-12-17 全面同步至 `0.19.6 / vc26`）**：
    - **同步资源入库表述冲突**：`GITHUB_SETUP.md:57` 称保留了 `android/app/src/main/assets/public/` 以保证克隆后直接构建；但实测 `android/.gitignore:93-101` 排除了 `assets/public`、`capacitor.config.json`、`capacitor.plugins.json`、`res/xml/config.xml` 和 `capacitor-cordova-android-plugins`。**事实行为**：新克隆后必须运行 `npm.cmd ci` 和 `npm.cmd run sync:android` 重新生成上述文件，才能运行 Gradle 构建。
    - **GitHub 仓库名称与可见性差异**：早期 `ANTIGRAVITY_IMPORT.md` 与 `GITHUB_SETUP.md` 均假设仓库名为 `qibianci-android` 且记录过 `public` 风险；实际当前托管仓库为 `https://github.com/tan886/qibianci`，**已由用户确认设为 Private**。
-   - **测试数与版本号同步**：当前前端 Vitest 基线已由 R11.2.2 的 `32 文件 / 277 用例` 增长至 **`35 文件 / 298 用例`**，Java JVM 单测为 **`17 用例`**，当前版本为 **`0.19.6 / versionCode 26`**（详见 `DOCUMENTATION_AUDIT.md`）。
+   - **测试数与版本号同步**：当前前端 Vitest 基线已由 R11.2.2 的 `32 文件 / 277 用例` 增长至 **`36 文件 / 302 用例`**，Java JVM 单测为 **`17 用例`**，当前版本为 **`0.19.7 / versionCode 27`**（详见 `DOCUMENTATION_AUDIT.md`）。

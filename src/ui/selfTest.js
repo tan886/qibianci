@@ -7,7 +7,8 @@ import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
-import { animateNumber, burstFireworks, burstParticles, checkSvgHtml } from './motion.js';
+import { playFeedbackSound } from '../platform/soundEffects.js';
+import { animateNumber, burstCheckSparkle, burstFireworks, burstParticles, checkSvgHtml } from './motion.js';
 
 const SCOPE_LABEL = { all: '全部词', today: '今日词', hard: '难词' };
 const SCOPE_NEXT = { all: 'today', today: 'hard', hard: 'all' };
@@ -56,16 +57,22 @@ export async function renderSelfTest(app) {
     index: 0,
     answers: [],
     answered: false,
+    currentHadMiss: false,
     startedAt: 0,
     finished: false,
   };
   let timer = 0;
   let nextTimer = 0;
+  let ansSpeakTimer = 0;
 
   function stopNextTimer() {
     if (nextTimer) {
       clearTimeout(nextTimer);
       nextTimer = 0;
+    }
+    if (ansSpeakTimer) {
+      clearTimeout(ansSpeakTimer);
+      ansSpeakTimer = 0;
     }
   }
 
@@ -111,6 +118,7 @@ export async function renderSelfTest(app) {
     state.index = 0;
     state.answers = [];
     state.answered = false;
+    state.currentHadMiss = false;
     state.finished = false;
     state.startedAt = Date.now();
     renderQuestion();
@@ -170,6 +178,7 @@ export async function renderSelfTest(app) {
       return;
     }
     state.answered = false;
+    state.currentHadMiss = false;
     const isEnCn = q.direction === 'en-cn';
     const enriched = displayOf(q.word);
 
@@ -240,68 +249,76 @@ export async function renderSelfTest(app) {
 
   function choose(index) {
     if (state.answered || state.finished) return;
+    const q = state.questions[state.index];
+    const chosen = q.options[index];
+    const buttons = Array.from(app.root.querySelectorAll('[data-opt]'));
+    const chosenBtn = buttons[index];
+    if (!chosenBtn || chosenBtn.disabled) return;
+
+    const isCorrect = !!chosen?.correct;
+    const subEl = chosenBtn.querySelector('[data-opt-sub]');
+
+    if (!isCorrect) {
+      state.currentHadMiss = true;
+      chosenBtn.disabled = true;
+      chosenBtn.classList.remove('wrong');
+      void chosenBtn.offsetWidth;
+      chosenBtn.classList.add('wrong');
+      if (subEl) {
+        subEl.textContent = q.direction === 'en-cn' ? (chosen.wordText || '') : (chosen.meaning || '');
+        subEl.hidden = !subEl.textContent;
+      }
+      triggerRatingHaptic('unfamiliar').catch(() => {});
+      playFeedbackSound('wrong').catch(() => {});
+      return;
+    }
+
     state.answered = true;
     const undoBtn = app.root.querySelector('[data-undo-q]');
     if (undoBtn) undoBtn.disabled = false;
 
-    const q = state.questions[state.index];
-    const chosen = q.options[index];
-    const isCorrect = !!chosen?.correct;
-    const buttons = Array.from(app.root.querySelectorAll('[data-opt]'));
-
     state.answers.push({
       question: q,
       chosen: chosen?.text || '',
-      correct: isCorrect,
+      correct: !state.currentHadMiss,
     });
 
     buttons.forEach((btn, i) => {
       btn.disabled = true;
       const opt = q.options[i];
       const badgeEl = btn.querySelector('[data-opt-badge]');
-      const subEl = btn.querySelector('[data-opt-sub]');
+      const sEl = btn.querySelector('[data-opt-sub]');
 
-      if (isCorrect) {
-        if (i === index) {
-          btn.classList.add('correct');
-          if (badgeEl) {
-            badgeEl.hidden = false;
-            badgeEl.innerHTML = checkSvgHtml();
-          }
-          if (subEl && opt.wordText && q.direction === 'en-cn') {
-            subEl.textContent = opt.wordText;
-            subEl.hidden = false;
-          } else if (subEl && opt.meaning && q.direction === 'cn-en') {
-            subEl.textContent = opt.meaning;
-            subEl.hidden = false;
-          }
-        } else {
-          btn.classList.add('dimmed');
-        }
-      } else if (opt.correct) {
+      if (i === index) {
+        btn.classList.remove('wrong', 'dimmed');
         btn.classList.add('correct');
         if (badgeEl) {
           badgeEl.hidden = false;
           badgeEl.innerHTML = checkSvgHtml();
         }
-      } else if (i === index) {
-        btn.classList.add('wrong');
-        if (subEl) {
-          subEl.textContent = q.direction === 'en-cn' ? (opt.wordText || '') : (opt.meaning || '');
-          subEl.hidden = !subEl.textContent;
+        if (sEl && opt.wordText && q.direction === 'en-cn') {
+          sEl.textContent = opt.wordText;
+          sEl.hidden = false;
+        } else if (sEl && opt.meaning && q.direction === 'cn-en') {
+          sEl.textContent = opt.meaning;
+          sEl.hidden = false;
         }
+      } else {
+        btn.classList.remove('wrong');
+        btn.classList.add('dimmed');
       }
     });
 
-    const chosenBtn = buttons[index];
-    triggerRatingHaptic(isCorrect ? 'remember' : 'unfamiliar').catch(() => {});
-    if (isCorrect && chosenBtn) {
-      burstFireworks(chosenBtn);
-    }
+    const badgeTarget = chosenBtn.querySelector('[data-opt-badge]') || chosenBtn;
+    triggerRatingHaptic('remember').catch(() => {});
+    playFeedbackSound('correct').catch(() => {});
+    burstCheckSparkle(badgeTarget);
 
-    // 看中想英：选完后再自动读正确英文单词；提供直接点击重听
+    // 看中想英：选对后错峰 110ms 自动读正确英文单词，避免与叮咚音效抢声
     if (q.direction === 'cn-en' && settings.autoSpeakWord !== false) {
-      speakWord(q.word.word);
+      ansSpeakTimer = setTimeout(() => {
+        if (!state.finished) speakWord(q.word.word);
+      }, 110);
     }
     const tipEl = app.root.querySelector('[data-st-tip]');
     if (tipEl) {
@@ -318,7 +335,7 @@ export async function renderSelfTest(app) {
       }
       state.index += 1;
       renderQuestion();
-    }, 1350);
+    }, 850);
   }
 
   function finishRound() {

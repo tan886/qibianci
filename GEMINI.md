@@ -1,6 +1,6 @@
 # GEMINI.md — 七遍词项目说明入口
 
-本仓库是「七遍词」Android APP 的最新源码（**`0.19.6` / `R11.2.6` / `versionCode 26`**）。
+本仓库是「七遍词」Android APP 的最新源码（**`0.19.7` / `R11.2.7` / `versionCode 27`**）。
 
 - **一站式接手入口**：见 [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) 与 [DOCUMENTATION_AUDIT.md](DOCUMENTATION_AUDIT.md)。
 - 项目长期规则：见 `AGENTS.md`，必须遵守。

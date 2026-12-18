@@ -25,6 +25,7 @@ import { openMeaningEditor } from './wordEditor.js';
 import { speak } from '../platform/speech.js';
 import { prefetchTts, speakText, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
+import { playFeedbackSound } from '../platform/soundEffects.js';
 import { burstFireworks, burstParticles } from './motion.js';
 import { syncReminder } from '../platform/notifications.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
@@ -136,7 +137,7 @@ export async function renderStudy(app) {
 
   const card = createCard({
     sentence,
-    onAnswer: (rating) => handleAnswer(rating),
+    onAnswer: (rating, _w, meta) => handleAnswer(rating, meta),
     onMark: (word) => handleMark(word),
     onEdit: (word) => handleEdit(word),
     onSpeak: (word) => {
@@ -273,7 +274,7 @@ export async function renderStudy(app) {
     });
   }
 
-  function showCurrentStudyWord() {
+  function showCurrentStudyWord({ enterFrom = '' } = {}) {
     if (session.cursor >= session.queue.length) {
       enterReview().catch((err) => toast(err.message || '进入复习失败'));
       return;
@@ -281,10 +282,12 @@ export async function renderStudy(app) {
     const word = currentWord();
     if (!word) {
       session.cursor += 1;
-      showCurrentStudyWord();
+      showCurrentStudyWord({ enterFrom });
       return;
     }
-    card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    const groupEnd = Math.min(session.groupStart + session.groupSize, session.queue.length);
+    const deckCount = Math.max(1, groupEnd - session.cursor);
+    card.setWord(displayOf(word), progressOf(word), { expanded: false, deckCount, enterFrom });
     // 切换句子时停止上一句的朗读，避免旧句继续播放。
     if (sentence) {
       stopPlaying();
@@ -301,7 +304,7 @@ export async function renderStudy(app) {
     updateStudyInfo();
   }
 
-  function showReviewCard() {
+  function showReviewCard({ enterFrom = '' } = {}) {
     if (session.reviewIndex >= session.reviewIds.length) {
       afterReview();
       return;
@@ -309,10 +312,11 @@ export async function renderStudy(app) {
     const word = track.words.find((w) => w.id === session.reviewIds[session.reviewIndex]);
     if (!word) {
       session.reviewIndex += 1;
-      showReviewCard();
+      showReviewCard({ enterFrom });
       return;
     }
-    card.setWord(displayOf(word), progressOf(word), { expanded: false });
+    const deckCount = Math.max(1, session.reviewIds.length - session.reviewIndex);
+    card.setWord(displayOf(word), progressOf(word), { expanded: false, deckCount, enterFrom });
     if (sentence) {
       stopPlaying();
       sentenceSpeaking = false;
@@ -349,80 +353,87 @@ export async function renderStudy(app) {
     await saveProgressEntry(session.trackId, word.id, patch, session.part);
   }
 
-  async function handleAnswer(rating) {
+  async function handleAnswer(rating, { fromSwipe = false } = {}) {
     if (advancing || card.isPeek) return;
     advancing = true;
-    setTimeout(() => { advancing = false; }, 250);
-    triggerRatingHaptic(rating).catch(() => {});
+    try {
+      triggerRatingHaptic(rating).catch(() => {});
+      playFeedbackSound(rating === 'unfamiliar' ? 'wrong' : 'correct').catch(() => {});
+      if (!fromSwipe) {
+        await card.flyOut(rating === 'unfamiliar' ? 'left' : 'right');
+      }
 
-    if (session.phase === 'study') {
-      const word = currentWord();
-      if (!word) return;
-      const snap = {
-        phase: 'study',
-        wordId: word.id,
-        prevCursor: session.cursor,
-        prevReviewIndex: session.reviewIndex,
-        prevQueueLen: session.queue.length,
-        wasStudied: session.studiedIds.has(word.id),
-        prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
-        hadRepeated: session.repeated.has(word.id),
-        prevRepeated: session.repeated.get(word.id) || 0,
-      };
-      undoStack.push(snap);
-      syncUndoBtn();
+      if (session.phase === 'study') {
+        const word = currentWord();
+        if (!word) return;
+        const snap = {
+          phase: 'study',
+          wordId: word.id,
+          prevCursor: session.cursor,
+          prevReviewIndex: session.reviewIndex,
+          prevQueueLen: session.queue.length,
+          wasStudied: session.studiedIds.has(word.id),
+          prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+          hadRepeated: session.repeated.has(word.id),
+          prevRepeated: session.repeated.get(word.id) || 0,
+        };
+        undoStack.push(snap);
+        syncUndoBtn();
 
-      await applyRating(word, rating, false);
-      session.studiedIds.add(word.id);
-      rememberSeen(word);
+        await applyRating(word, rating, false);
+        session.studiedIds.add(word.id);
+        rememberSeen(word);
 
-      if (rating === 'unfamiliar' && session.settings.smartRepeat) {
-        const count = session.repeated.get(word.id) || 0;
-        if (count < 3) {
-          session.repeated.set(word.id, count + 1);
-          session.queue.push(word);
-          toast('已加入加练，稍后再出现一次');
+        if (rating === 'unfamiliar' && session.settings.smartRepeat) {
+          const count = session.repeated.get(word.id) || 0;
+          if (count < 3) {
+            session.repeated.set(word.id, count + 1);
+            session.queue.push(word);
+            toast('已加入加练，稍后再出现一次');
+          }
+        }
+
+        session.cursor += 1;
+        await saveDraft();
+        const groupDone = session.cursor >= session.groupStart + session.groupSize
+          || session.cursor >= session.queue.length;
+        if (groupDone) {
+          await enterReview();
+        } else {
+          showCurrentStudyWord();
+        }
+        return;
+      }
+
+      if (session.phase === 'review') {
+        const word = track.words.find((w) => w.id === session.reviewIds[session.reviewIndex]);
+        if (!word) return;
+        undoStack.push({
+          phase: 'review',
+          wordId: word.id,
+          prevCursor: session.cursor,
+          prevReviewIndex: session.reviewIndex,
+          prevQueueLen: session.queue.length,
+          wasStudied: session.studiedIds.has(word.id),
+          prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+          hadRepeated: false,
+          prevRepeated: 0,
+        });
+        syncUndoBtn();
+
+        await applyRating(word, rating, true);
+        await bumpDailyCounter(session.trackId, 'review', 1);
+        rememberSeen(word);
+        session.reviewIndex += 1;
+        await saveDraft();
+        if (session.reviewIndex >= session.reviewIds.length) {
+          await afterReview();
+        } else {
+          showReviewCard();
         }
       }
-
-      session.cursor += 1;
-      await saveDraft();
-      const groupDone = session.cursor >= session.groupStart + session.groupSize
-        || session.cursor >= session.queue.length;
-      if (groupDone) {
-        await enterReview();
-      } else {
-        showCurrentStudyWord();
-      }
-      return;
-    }
-
-    if (session.phase === 'review') {
-      const word = track.words.find((w) => w.id === session.reviewIds[session.reviewIndex]);
-      if (!word) return;
-      undoStack.push({
-        phase: 'review',
-        wordId: word.id,
-        prevCursor: session.cursor,
-        prevReviewIndex: session.reviewIndex,
-        prevQueueLen: session.queue.length,
-        wasStudied: session.studiedIds.has(word.id),
-        prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
-        hadRepeated: false,
-        prevRepeated: 0,
-      });
-      syncUndoBtn();
-
-      await applyRating(word, rating, true);
-      await bumpDailyCounter(session.trackId, 'review', 1);
-      rememberSeen(word);
-      session.reviewIndex += 1;
-      await saveDraft();
-      if (session.reviewIndex >= session.reviewIds.length) {
-        await afterReview();
-      } else {
-        showReviewCard();
-      }
+    } finally {
+      advancing = false;
     }
   }
 
@@ -539,41 +550,45 @@ export async function renderStudy(app) {
     const word = card.word;
     if (!word) return;
     advancing = true;
-    setTimeout(() => { advancing = false; }, 250);
-    triggerRatingHaptic('remember').catch(() => {});
+    try {
+      triggerRatingHaptic('remember').catch(() => {});
+      playFeedbackSound('correct').catch(() => {});
 
-    undoStack.push({
-      phase: session.phase,
-      wordId: word.id,
-      prevCursor: session.cursor,
-      prevReviewIndex: session.reviewIndex,
-      prevQueueLen: session.queue.length,
-      wasStudied: session.studiedIds.has(word.id),
-      prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
-      hadRepeated: session.repeated.has(word.id),
-      prevRepeated: session.repeated.get(word.id) || 0,
-    });
-    syncUndoBtn();
+      undoStack.push({
+        phase: session.phase,
+        wordId: word.id,
+        prevCursor: session.cursor,
+        prevReviewIndex: session.reviewIndex,
+        prevQueueLen: session.queue.length,
+        wasStudied: session.studiedIds.has(word.id),
+        prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
+        hadRepeated: session.repeated.has(word.id),
+        prevRepeated: session.repeated.get(word.id) || 0,
+      });
+      syncUndoBtn();
 
-    await setKnown(session.trackId, word.id, session.part);
-    app.root.querySelector('.st-known')?.classList.add('done');
-    toast('已归入我认识的词 · 学习计划里不再出现');
-    await new Promise((resolve) => setTimeout(resolve, 180));
+      await setKnown(session.trackId, word.id, session.part);
+      app.root.querySelector('.st-known')?.classList.add('done');
+      toast('已归入我认识的词 · 学习计划里不再出现');
+      await card.flyOut('right');
 
-    if (session.phase === 'study') {
-      session.cursor += 1;
-      await saveDraft();
-      if (session.cursor >= session.groupStart + session.groupSize
-        || session.cursor >= session.queue.length) {
-        await enterReview();
+      if (session.phase === 'study') {
+        session.cursor += 1;
+        await saveDraft();
+        if (session.cursor >= session.groupStart + session.groupSize
+          || session.cursor >= session.queue.length) {
+          await enterReview();
+        } else {
+          showCurrentStudyWord();
+        }
       } else {
-        showCurrentStudyWord();
+        session.reviewIndex += 1;
+        await saveDraft();
+        if (session.reviewIndex >= session.reviewIds.length) await afterReview();
+        else showReviewCard();
       }
-    } else {
-      session.reviewIndex += 1;
-      await saveDraft();
-      if (session.reviewIndex >= session.reviewIds.length) await afterReview();
-      else showReviewCard();
+    } finally {
+      advancing = false;
     }
   }
 
@@ -601,8 +616,8 @@ export async function renderStudy(app) {
     syncUndoBtn();
     toast('已撤回上一个操作');
 
-    if (session.phase === 'study') showCurrentStudyWord();
-    else showReviewCard();
+    if (session.phase === 'study') showCurrentStudyWord({ enterFrom: 'left' });
+    else showReviewCard({ enterFrom: 'left' });
   }
 
   async function handleMark(word) {
@@ -718,6 +733,7 @@ export async function renderStudy(app) {
   }
 
   async function cleanup() {
+    card.destroy();
     stopTimer();
     removeListeners();
     stopPlaying();

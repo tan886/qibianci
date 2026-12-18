@@ -13,6 +13,7 @@ import { openDictHelp } from './dictHelp.js';
 import { countDict } from '../data/dict.js';
 import { THEMES, normalizeTheme, applyTheme, applyMotionPreference } from './themes.js';
 import { checkSvgHtml, enhanceLiquidSliders } from './motion.js';
+import { SOUND_PACKS, normalizeSoundPack, playFeedbackSound } from '../platform/soundEffects.js';
 
 export { applyTheme, applyMotionPreference };
 
@@ -51,6 +52,7 @@ export async function renderSettings(app) {
     : '<div class="muted">还没有乱序轨</div>';
 
   const activeTheme = normalizeTheme(settings.theme);
+  const activeSoundPack = normalizeSoundPack(settings.soundEffectPack);
 
   app.root.innerHTML = `
     <div class="page settings-page">
@@ -93,6 +95,30 @@ export async function renderSettings(app) {
           ${switchRow('autoSpeakSentence', '句子自动发音', '句子学习/复习与中→英速刷在点开英文答案后自动读，英→中速刷出句即读', settings.autoSpeakSentence !== false)}
           ${switchRow('studyTimer', '学习计时', '每组 5 分钟学习，整份 30 分钟上限', settings.studyTimer)}
           ${switchRow('haptics', '按键震动反馈', '学习、复习、速刷、自测、记忆检测按键轻触反馈', settings.haptics)}
+          ${switchRow('soundEffectsEnabled', '答对 / 答错提示音效', '离线本地合成，不抢单词发音，随时可开关', settings.soundEffectsEnabled !== false)}
+          <div class="sound-pack-box" data-sound-box ${settings.soundEffectsEnabled === false ? 'hidden' : ''}>
+            <div class="sound-pack-head">
+              <span class="sound-pack-label">选择反馈音效风格</span>
+              <div class="sound-preview-row">
+                <button class="mini-chip sound-preview-btn" type="button" data-sound-preview="correct">▶ 试听答对</button>
+                <button class="mini-chip sound-preview-btn" type="button" data-sound-preview="wrong">▶ 试听答错</button>
+              </div>
+            </div>
+            <div class="sound-pack-grid">
+              ${SOUND_PACKS.map((p) => {
+                const picked = p.id === activeSoundPack;
+                return `
+                  <button class="sound-pack-card ${picked ? 'active' : ''}" type="button" data-sound-pack="${p.id}">
+                    <div class="sound-pack-top">
+                      <b>${esc(p.name)}</b>
+                      <span>${esc(p.badge)}</span>
+                    </div>
+                    <small>${esc(p.desc)}</small>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
           <div class="setting-row">
             <div class="setting-text"><b>每日目标</b><small>当天新学词数达到目标即打卡</small></div>
             <input class="goal-input" type="number" inputmode="numeric" min="1" max="999" data-setting="dailyGoal" value="${settings.dailyGoal}" />
@@ -252,6 +278,32 @@ export async function renderSettings(app) {
   app.root.querySelector('[data-setting="haptics"]').addEventListener('change', async (e) => {
     await saveSettings({ haptics: e.target.checked });
     toast(e.target.checked ? '已开启按键震动反馈' : '已关闭按键震动反馈');
+  });
+
+  app.root.querySelector('[data-setting="soundEffectsEnabled"]')?.addEventListener('change', async (e) => {
+    const enabled = e.target.checked;
+    const box = app.root.querySelector('[data-sound-box]');
+    if (box) box.hidden = !enabled;
+    await saveSettings({ soundEffectsEnabled: enabled });
+    if (enabled) playFeedbackSound('correct', { force: true }).catch(() => {});
+    toast(enabled ? '已开启答对 / 答错提示音效' : '已关闭提示音效');
+  });
+
+  app.root.querySelectorAll('[data-sound-pack]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const packId = normalizeSoundPack(btn.dataset.soundPack);
+      app.root.querySelectorAll('[data-sound-pack]').forEach((b) => b.classList.toggle('active', b === btn));
+      await saveSettings({ soundEffectPack: packId });
+      await playFeedbackSound('correct', { previewPack: packId, force: true });
+    });
+  });
+
+  app.root.querySelectorAll('[data-sound-preview]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const kind = btn.dataset.soundPreview === 'wrong' ? 'wrong' : 'correct';
+      const current = await getSettings();
+      await playFeedbackSound(kind, { previewPack: current.soundEffectPack, force: true });
+    });
   });
 
   app.root.querySelector('[data-setting="dailyGoal"]').addEventListener('change', async (e) => {

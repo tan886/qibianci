@@ -1,223 +1,246 @@
 import { triggerRatingHaptic } from '../platform/haptics.js';
 
-const SVG_ID = 'qibianci-lg-svg';
-const FILTER_ID = 'qibianci-lg-lens';
-
-function buildDisplacementDataUrl() {
-  if (typeof document === 'undefined') return '';
-  const w = 128;
-  const h = 48;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext?.('2d');
-  if (!ctx) return '';
-
-  const img = ctx.createImageData(w, h);
-  const data = img.data;
-  const halfW = w * 0.5;
-  const halfH = h * 0.5;
-  const radius = halfH * 0.88;
-  const bx = halfW - radius;
-  const by = halfH - radius;
-  const bevel = 11;
-
-  for (let y = 0; y < h; y += 1) {
-    const py = y + 0.5 - halfH;
-    for (let x = 0; x < w; x += 1) {
-      const px = x + 0.5 - halfW;
-      const qx = Math.abs(px) - bx;
-      const qy = Math.abs(py) - by;
-      const ax = Math.max(qx, 0);
-      const ay = Math.max(qy, 0);
-      const distOut = Math.hypot(ax, ay);
-      const distIn = Math.min(Math.max(qx, qy), 0);
-      const sdf = distOut + distIn - radius;
-
-      // 中心平面轻微凸透镜放大 + 边缘平滑倒角折射（遵循 SDF 高度场与法线公式）
-      let nx = (px / halfW) * 0.16;
-      let ny = (py / halfH) * 0.16;
-
-      if (sdf > -bevel && sdf <= 1.5) {
-        const t = Math.max(0, Math.min(1, (sdf + bevel) / bevel));
-        const rimStrength = Math.sin(t * Math.PI * 0.5) * 0.88;
-        let gx = 0;
-        let gy = 0;
-        if (distOut > 0.001) {
-          gx = (ax / distOut) * Math.sign(px);
-          gy = (ay / distOut) * Math.sign(py);
-        } else if (qx > qy) {
-          gx = Math.sign(px);
-        } else {
-          gy = Math.sign(py);
-        }
-        nx += gx * rimStrength;
-        ny += gy * rimStrength;
-      }
-
-      const idx = (y * w + x) * 4;
-      data[idx] = Math.max(0, Math.min(255, Math.round(128 + nx * 116)));
-      data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 + ny * 116)));
-      data[idx + 2] = 128;
-      data[idx + 3] = 255;
-    }
-  }
-
-  ctx.putImageData(img, 0, 0);
-  return canvas.toDataURL('image/png');
-}
-
-/** 注入隐藏 SVG 折射位移滤镜，供底部液态玻璃透镜胶囊使用；非浏览器环境安全降级。 */
+/** 保留兼容导出：0.19.7 起底栏透视已升级为纯 GPU 双层光学透镜，此函数在非 DOM 下保持安全降级。 */
 export function ensureLiquidGlassFilter(doc = (typeof document === 'undefined' ? null : document)) {
   if (!doc?.body || typeof doc.createElementNS !== 'function') return false;
-  if (doc.getElementById(SVG_ID)) return true;
-
-  const dataUrl = buildDisplacementDataUrl();
-  if (!dataUrl) return false;
-
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = doc.createElementNS(ns, 'svg');
-  svg.id = SVG_ID;
-  svg.setAttribute('aria-hidden', 'true');
-  svg.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;';
-
-  const defs = doc.createElementNS(ns, 'defs');
-  const filter = doc.createElementNS(ns, 'filter');
-  filter.id = FILTER_ID;
-  filter.setAttribute('x', '-12%');
-  filter.setAttribute('y', '-18%');
-  filter.setAttribute('width', '124%');
-  filter.setAttribute('height', '136%');
-  filter.setAttribute('color-interpolation-filters', 'sRGB');
-
-  const feImg = doc.createElementNS(ns, 'feImage');
-  feImg.setAttribute('href', dataUrl);
-  feImg.setAttribute('result', 'dispMap');
-  feImg.setAttribute('preserveAspectRatio', 'none');
-
-  const feDisp = doc.createElementNS(ns, 'feDisplacementMap');
-  feDisp.setAttribute('in', 'SourceGraphic');
-  feDisp.setAttribute('in2', 'dispMap');
-  feDisp.setAttribute('scale', '12');
-  feDisp.setAttribute('xChannelSelector', 'R');
-  feDisp.setAttribute('yChannelSelector', 'G');
-
-  filter.appendChild(feImg);
-  filter.appendChild(feDisp);
-  defs.appendChild(filter);
-  svg.appendChild(defs);
-  doc.body.appendChild(svg);
   return true;
 }
 
 /**
- * 挂载底部「单词 ↔ 句子」苹果 Liquid Glass 滑动水滴胶囊：
- * - 点击：胶囊浮起微放大并以弹簧曲线滑向目标 Tab
- * - 按住拖动：跟手连续滑动 + 速度果冻拉伸 + 经过文字下方微微凸透镜放大，松手回弹切换
+ * 纯函数弹簧阻尼推进步，用于驱动酷安同款水滴位置、膨胀高度与果冻速度形变。
  */
-export function mountLiquidTabBar(navEl, { kind = 'word', prevKind = null, onSwitch } = {}) {
-  if (!navEl) return;
-  const doc = navEl.ownerDocument || document;
-  ensureLiquidGlassFilter(doc);
-
-  const lensEl = navEl.querySelector('[data-tab-lens]');
-  const buttons = Array.from(navEl.querySelectorAll('[data-home-kind]'));
-  if (!lensEl || buttons.length < 2) return;
-
-  const targetRatio = kind === 'sentence' ? 1 : 0;
-  const setHover = (ratio) => {
-    const activeIdx = ratio >= 0.5 ? 1 : 0;
-    buttons.forEach((btn, idx) => btn.classList.toggle('lens-hover', idx === activeIdx));
+export function stepSpring({ value = 0, velocity = 0, target = 0, stiffness = 290, damping = 23 }, dt = 1 / 60) {
+  const step = Math.min(0.05, Math.max(0.001, Number(dt) || 1 / 60));
+  const force = (target - value) * stiffness;
+  const nextVel = (velocity + force * step) * Math.max(0, 1 - damping * step);
+  const nextVal = value + nextVel * step;
+  const settled = Math.abs(target - nextVal) < 0.0008 && Math.abs(nextVel) < 0.002;
+  return {
+    value: settled ? target : nextVal,
+    velocity: settled ? 0 : nextVel,
+    settled,
   };
+}
 
-  if (prevKind && prevKind !== kind) {
-    const fromRatio = prevKind === 'sentence' ? 1 : 0;
-    lensEl.style.transition = 'none';
-    lensEl.style.transform = `translateX(${fromRatio * 100}%)`;
-    void lensEl.offsetWidth;
-    requestAnimationFrame(() => {
-      lensEl.style.transition = '';
-      navEl.classList.add('lens-gliding');
-      lensEl.style.transform = `translateX(${targetRatio * 100}%)`;
-      setTimeout(() => navEl.classList.remove('lens-gliding'), 540);
-    });
-  } else {
-    lensEl.style.transform = `translateX(${targetRatio * 100}%)`;
-  }
+/**
+ * 挂载底部「单词 ↔ 句子」酷安同款满帧透视放大玻璃水滴胶囊：
+ * - 无实时 SVG backdrop-filter 重采样卡顿，全链路纯 GPU translate3d + scale
+ * - 按压/拖动/轻点滑行时水滴上下膨胀突出底栏外缘并点亮锐利玻璃边缘高光
+ * - 水滴内部实时将经过的图标和文字做凸透镜径向放大透视
+ */
+export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch } = {}) {
+  if (!navEl) return null;
+  const lensEl = navEl.querySelector('[data-tab-lens]');
+  const trackEl = navEl.querySelector('[data-tab-lens-track]');
+  const innerEl = navEl.querySelector('[data-tab-lens-inner]');
+  const baseBtns = Array.from(navEl.querySelectorAll('[data-home-kind]'));
+  const lensBtns = Array.from(navEl.querySelectorAll('[data-lens-tab]'));
+  if (!lensEl || baseBtns.length < 2) return null;
 
+  let disposed = false;
+  let rafId = 0;
+  let lastFrameAt = 0;
+  let activeKind = kind === 'sentence' ? 'sentence' : 'word';
   let dragging = false;
   let moved = false;
   let startX = 0;
   let lastX = 0;
-  let lastTime = 0;
-  let baseRatio = targetRatio;
-  let currentRatio = targetRatio;
+  let lastMoveAt = 0;
   let downBtn = null;
+  let dragVelocity = 0;
 
-  navEl.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
+  let pos = activeKind === 'sentence' ? 1 : 0;
+  let posVel = 0;
+  let targetPos = pos;
+
+  let lift = 0;
+  let liftVel = 0;
+  let targetLift = 0;
+
+  const setActiveClasses = (nextKind) => {
+    const isSentence = nextKind === 'sentence';
+    navEl.dataset.activeKind = nextKind;
+    baseBtns.forEach((b) => b.classList.toggle('active', (b.dataset.homeKind === 'sentence') === isSentence));
+    lensBtns.forEach((b) => b.classList.toggle('active', (b.dataset.lensTab === 'sentence') === isSentence));
+  };
+
+  const applyFrame = () => {
+    const totalW = Math.max(160, navEl.clientWidth || 320);
+    const pad = 5;
+    const trackW = Math.max(120, totalW - pad * 2);
+    const lensW = trackW * 0.5;
+    const travel = trackW - lensW;
+    const clampedPos = Math.max(-0.08, Math.min(1.08, pos));
+    const xPx = clampedPos * travel;
+
+    const speed = dragging ? Math.abs(dragVelocity) : Math.abs(posVel);
+    const stretchX = 1 + Math.min(0.14, speed * 0.036) + lift * 0.025;
+    const stretchY = 1 + lift * 0.28 - Math.min(0.06, speed * 0.014);
+    const zoom = 1.02 + lift * 0.17;
+
+    lensEl.style.transform = `translate3d(${xPx.toFixed(2)}px, 0, 0) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
+
+    if (trackEl && innerEl) {
+      innerEl.style.width = `${trackW}px`;
+      trackEl.style.transform = `translate3d(${(-xPx).toFixed(2)}px, 0, 0)`;
+      const originX = xPx + lensW * 0.5;
+      innerEl.style.transformOrigin = `${originX.toFixed(1)}px 50%`;
+      innerEl.style.transform = `scale(${zoom.toFixed(3)}) translateZ(0)`;
+    }
+
+    const hoveringIdx = clampedPos >= 0.5 ? 1 : 0;
+    baseBtns.forEach((btn, idx) => {
+      btn.classList.toggle('lens-hover', (dragging || lift > 0.12) && idx === hoveringIdx);
+    });
+    navEl.classList.toggle('lens-active', dragging || lift > 0.06);
+    navEl.style.setProperty('--lens-lift', lift.toFixed(3));
+  };
+
+  const ensureLoop = () => {
+    if (disposed || rafId) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      pos = targetPos;
+      lift = targetLift;
+      applyFrame();
+      return;
+    }
+    lastFrameAt = performance.now();
+    const tick = (nowMs) => {
+      rafId = 0;
+      if (disposed) return;
+      const dt = Math.min(0.033, Math.max(0.004, (nowMs - lastFrameAt) / 1000));
+      lastFrameAt = nowMs;
+
+      let moving = false;
+      if (!dragging) {
+        const sPos = stepSpring({ value: pos, velocity: posVel, target: targetPos, stiffness: 320, damping: 24 }, dt);
+        pos = sPos.value;
+        posVel = sPos.velocity;
+        if (!sPos.settled) moving = true;
+
+        // 轻点滑行期间，在快接近终点前保持水滴膨胀；到达附近回落贴合
+        if (Math.abs(targetPos - pos) < 0.045 && targetLift > 0) {
+          targetLift = 0;
+        }
+      } else {
+        moving = true;
+      }
+
+      const sLift = stepSpring({ value: lift, velocity: liftVel, target: targetLift, stiffness: 360, damping: 26 }, dt);
+      lift = Math.max(0, sLift.value);
+      liftVel = sLift.velocity;
+      if (!sLift.settled) moving = true;
+
+      applyFrame();
+      if (moving) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  };
+
+  setActiveClasses(activeKind);
+  applyFrame();
+
+  const onPointerDown = (e) => {
+    if (disposed || (e.button !== undefined && e.button !== 0)) return;
     downBtn = e.target.closest?.('[data-home-kind]') || null;
     dragging = true;
     moved = false;
     startX = e.clientX;
     lastX = e.clientX;
-    lastTime = performance.now();
-    baseRatio = targetRatio;
-    currentRatio = targetRatio;
-    navEl.classList.add('lens-active');
-    setHover(currentRatio);
-    lensEl.style.transform = `translateX(${currentRatio * 100}%) scale(1.06, 1.09)`;
+    lastMoveAt = performance.now();
+    dragVelocity = 0;
+    posVel = 0;
+    targetLift = 1;
     navEl.setPointerCapture?.(e.pointerId);
-  });
+    ensureLoop();
+  };
 
-  navEl.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+  const onPointerMove = (e) => {
+    if (!dragging || disposed) return;
     const dx = e.clientX - startX;
     if (Math.abs(dx) > 5) moved = true;
-    const span = Math.max(80, (navEl.clientWidth - 10) * 0.5);
-    currentRatio = Math.max(0, Math.min(1, baseRatio + dx / span));
+    const span = Math.max(80, ((navEl.clientWidth || 320) - 10) * 0.5);
+    const startRatio = activeKind === 'sentence' ? 1 : 0;
+    const nextPos = Math.max(-0.04, Math.min(1.04, startRatio + dx / span));
 
     const nowMs = performance.now();
-    const dt = Math.max(8, nowMs - lastTime);
-    const vx = (e.clientX - lastX) / dt;
+    const dt = Math.max(0.008, (nowMs - lastMoveAt) / 1000);
+    dragVelocity = Math.max(-12, Math.min(12, ((nextPos - pos) / dt) * 0.25));
     lastX = e.clientX;
-    lastTime = nowMs;
+    lastMoveAt = nowMs;
 
-    const stretchX = 1.06 + Math.min(0.14, Math.abs(vx) * 0.08);
-    const stretchY = 1.09 - Math.min(0.05, Math.abs(vx) * 0.03);
-    lensEl.style.transition = 'none';
-    lensEl.style.transform = `translateX(${(currentRatio * 100).toFixed(2)}%) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
-    setHover(currentRatio);
-  });
+    pos = nextPos;
+    applyFrame();
+  };
 
   const finishDrag = (cancelled = false) => {
     if (!dragging) return;
     dragging = false;
-    navEl.classList.remove('lens-active');
-    buttons.forEach((btn) => btn.classList.remove('lens-hover'));
-    lensEl.style.transition = '';
 
     if (cancelled) {
-      lensEl.style.transform = `translateX(${targetRatio * 100}%)`;
+      targetPos = activeKind === 'sentence' ? 1 : 0;
+      targetLift = 0;
+      ensureLoop();
       return;
     }
 
-    let nextKind = kind;
+    let nextKind = activeKind;
     if (moved) {
-      nextKind = currentRatio >= 0.5 ? 'sentence' : 'word';
+      nextKind = (pos + dragVelocity * 0.08) >= 0.5 ? 'sentence' : 'word';
     } else if (downBtn) {
       nextKind = downBtn.dataset.homeKind === 'sentence' ? 'sentence' : 'word';
     }
 
-    const nextRatio = nextKind === 'sentence' ? 1 : 0;
-    lensEl.style.transform = `translateX(${nextRatio * 100}%)`;
-    triggerRatingHaptic('fuzzy').catch(() => {});
-
-    if (nextKind !== kind) {
+    const changed = nextKind !== activeKind;
+    activeKind = nextKind;
+    targetPos = nextKind === 'sentence' ? 1 : 0;
+    posVel = dragVelocity * 1.4;
+    if (changed) {
+      targetLift = 1;
+      setActiveClasses(nextKind);
+      triggerRatingHaptic('fuzzy').catch(() => {});
       onSwitch?.(nextKind);
+    } else {
+      targetLift = 0;
     }
+    ensureLoop();
   };
 
-  navEl.addEventListener('pointerup', () => finishDrag(false));
-  navEl.addEventListener('pointercancel', () => finishDrag(true));
+  const onPointerUp = () => finishDrag(false);
+  const onPointerCancel = () => finishDrag(true);
+
+  navEl.addEventListener('pointerdown', onPointerDown);
+  navEl.addEventListener('pointermove', onPointerMove);
+  navEl.addEventListener('pointerup', onPointerUp);
+  navEl.addEventListener('pointercancel', onPointerCancel);
+
+  return {
+    setKind(nextKind, { animate = true } = {}) {
+      const normalized = nextKind === 'sentence' ? 'sentence' : 'word';
+      const changed = normalized !== activeKind;
+      activeKind = normalized;
+      targetPos = normalized === 'sentence' ? 1 : 0;
+      setActiveClasses(normalized);
+      if (animate && changed) {
+        targetLift = 1;
+        ensureLoop();
+      } else if (!dragging) {
+        pos = targetPos;
+        posVel = 0;
+        lift = 0;
+        liftVel = 0;
+        targetLift = 0;
+        applyFrame();
+      }
+    },
+    destroy() {
+      disposed = true;
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      rafId = 0;
+      navEl.removeEventListener('pointerdown', onPointerDown);
+      navEl.removeEventListener('pointermove', onPointerMove);
+      navEl.removeEventListener('pointerup', onPointerUp);
+      navEl.removeEventListener('pointercancel', onPointerCancel);
+    },
+  };
 }

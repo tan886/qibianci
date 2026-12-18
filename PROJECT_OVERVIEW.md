@@ -1,6 +1,6 @@
 # 七遍词（Qibianci）项目总览
 
-> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-17** 实测源码（`commit 68464ec` / `0.19.6`）与本地构建产物为准。
+> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-19** 实测源码（`0.19.7`）与本地构建产物为准。
 
 ## 一、项目身份与基线
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.6`（**R11.2.6**，修复 4 项真机体验问题 + 全站主题配适 + 2×2 大方块自测/烟花 + 大牌面掀牌 + 苹果 Liquid Glass 与跟手滑动胶囊底栏） |
-| `versionCode` | `26` |
+| `versionName` | `0.19.7`（**R11.2.7**，复刻酷安满帧 GPU 透视玻璃底栏、全学习场景完整卡片堆叠/3D 掀牌/划卡、1:1 视频自测对勾微光与错项辨析、4 套离线反馈音效） |
+| `versionCode` | `27` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |
@@ -51,13 +51,13 @@
 | `src/core/` | 纯算法与领域逻辑：七遍排期、复习评分、拼写、分份、词典解析、导入、AI Prompt、模型目录、统计趋势 |
 | `src/data/` | 数据持久化层：IndexedDB `qibianci` v3、`ttsCache`、离线词典、`activity`/`counters`、设置、模型配置与诊断日志 |
 | `src/nlp/` | 本地英语 NLP：`wink-nlp` 封装、分词、词性、词形还原、规则句法分析 |
-| `src/platform/` | 平台桥接：JSON/ZIP 备份恢复、通知提醒、触感反馈、三端 TTS 引擎、本地 LLM 与模型管理接口 |
-| `src/ui/` | 前端 15 个 Hash 路由页面、卡片组件、弹窗（词义编辑、句子查词、语法分析）、主题系统（`themes.js`）、微交互动效（`motion.js`）、Apple Liquid Glass 光学底栏（`liquidGlass.js`）、AI 悬浮球与聊天面板 |
+| `src/platform/` | 平台桥接：JSON/ZIP 备份恢复、通知提醒、触感反馈、`soundEffects.js` 多套离线音效、三端 TTS 引擎、本地 LLM 与模型管理接口 |
+| `src/ui/` | 前端 15 个 Hash 路由页面、卡片与手势堆叠引擎（`card.js`、`deckCard.js`）、弹窗、主题系统（`themes.js`）、微交互动效（`motion.js`）、酷安风 GPU 透视底栏（`liquidGlass.js`）、AI 悬浮球与聊天面板 |
 | `android/app/src/main/java/com/qibianci/app/` | Android 原生插件：`MainActivity`、`LocalLlmPlugin`、`ModelManagerPlugin`、`ModelDownloadManager`、`ModelOperationCoordinator`、`ModelRegistry`、`ModelVerifier`、`ModelErrorCodes`、`SystemTtsPlugin` 等 |
 | `android/app/src/main/cpp/` | C++ JNI 推理桥接（`qibianci_llm.cpp`）、`CMakeLists.txt`、`host-toolchain-zig.cmake.in` |
 | `android/app/src/test/java/com/qibianci/app/` | Android JVM 单元测试（`ModelOperationCoordinatorTest`、`ModelErrorCodesTest`） |
 | `third_party/` | `llama.cpp`（1.1.0 / `ggml` 1.1.1）与 `vulkan-headers` 源码 |
-| `tests/` | Vitest 前端单元测试（35 个文件，298 个用例） |
+| `tests/` | Vitest 前端单元测试（36 个文件，302 个用例） |
 | `scripts/` | 历史阶段 Playwright 冒烟脚本（15 个 `.mjs` 文件） |
 | `MODEL_CATALOG/` | `model-catalog.json`（与 `android/app/src/main/assets/model-catalog.json` 一致）及下载校验说明 |
 | `DIAGNOSTICS/`、`RELEASES/` | 诊断说明、APK 版本与 SHA-256 记录 |
@@ -67,7 +67,7 @@
 
 ### 3.2 仓库外交付物目录（`C:\Users\aikun\Desktop\qibianci-android-github-artifacts`，不入 Git）
 
-- `apk/`：存放 `qibianci-r11.apk`（0.18.1 / vc19）、`qibianci-r11.2.apk`（0.19.0 / vc20）、`qibianci-r11.2.1.apk`（0.19.1 / vc21）、`qibianci-r11.2.2.apk`（0.19.2 / vc22）、`qibianci-r11.2.3.apk`（0.19.3 / vc23）、`qibianci-r11.2.4.apk`（0.19.4 / vc24）、`qibianci-r11.2.5.apk`（0.19.5 / vc25）、`qibianci-r11.2.6.apk`（0.19.6 / vc26）。
+- `apk/`：存放 `qibianci-r11.apk`（0.18.1 / vc19）、`qibianci-r11.2.apk`（0.19.0 / vc20）、`qibianci-r11.2.1.apk`（0.19.1 / vc21）、`qibianci-r11.2.2.apk`（0.19.2 / vc22）、`qibianci-r11.2.3.apk`（0.19.3 / vc23）、`qibianci-r11.2.4.apk`（0.19.4 / vc24）、`qibianci-r11.2.5.apk`（0.19.5 / vc25）、`qibianci-r11.2.6.apk`（0.19.6 / vc26）、`qibianci-r11.2.7.apk`（0.19.7 / vc27）。
 - `signing/`：存放固定调试签名私钥 `qibianci-debug.keystore`（证书 SHA-256 `738c7b68...`）。
 - `SHA256SUMS.txt` 与 `README.md`：外部二进制的哈希校验与安全保管说明。
 

@@ -6,6 +6,8 @@ import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
+import { playFeedbackSound } from '../platform/soundEffects.js';
+import { attachDeckController } from './deckCard.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 
 function simplePage(app, title, sub) {
@@ -86,10 +88,12 @@ export async function renderQuickBrush(app) {
         <div class="mc-deck-stage qb-deck-stage" data-deck-stage>
           <div class="mc-deck-peek mc-deck-peek-2" data-peek2 hidden></div>
           <div class="mc-deck-peek mc-deck-peek-1" data-peek1 hidden></div>
-          <div class="mc-flip-scene">
-            <div class="mc-flip-card big-flip-card" data-flip-card>
-              <div class="mc-flip-face mc-flip-front big-card-face" data-front-face></div>
-              <div class="mc-flip-face mc-flip-back big-card-face" data-back-face></div>
+          <div class="deck-swipe-wrap" data-swipe-wrap>
+            <div class="mc-flip-scene">
+              <div class="mc-flip-card big-flip-card" data-flip-card>
+                <div class="mc-flip-face mc-flip-front big-card-face" data-front-face></div>
+                <div class="mc-flip-face mc-flip-back big-card-face" data-back-face></div>
+              </div>
             </div>
           </div>
         </div>
@@ -105,6 +109,7 @@ export async function renderQuickBrush(app) {
   const deckStageEl = app.root.querySelector('[data-deck-stage]');
   const peek1El = app.root.querySelector('[data-peek1]');
   const peek2El = app.root.querySelector('[data-peek2]');
+  const swipeWrapEl = app.root.querySelector('[data-swipe-wrap]');
   const flipCardEl = app.root.querySelector('[data-flip-card]');
   const frontFaceEl = app.root.querySelector('[data-front-face]');
   const backFaceEl = app.root.querySelector('[data-back-face]');
@@ -112,6 +117,7 @@ export async function renderQuickBrush(app) {
   const countEl = app.root.querySelector('[data-count]');
   const actions = app.root.querySelector('.qb-actions');
   const dirBtn = app.root.querySelector('[data-dir]');
+  let busy = false;
 
   function currentWord() {
     return state.queue[state.index];
@@ -162,14 +168,9 @@ export async function renderQuickBrush(app) {
     `;
   }
 
-  flipCardEl?.addEventListener('click', (e) => {
+  function toggleFlip() {
     const word = currentWord();
-    if (!word) return;
-    if (e.target.closest('[data-speak-front], [data-speak-back]')) {
-      e.stopPropagation();
-      speakCurrent();
-      return;
-    }
+    if (!word || busy) return;
     state.showMeaning = !state.showMeaning;
     flipCardEl.classList.toggle('flipped', state.showMeaning);
     if (state.showMeaning) {
@@ -178,6 +179,25 @@ export async function renderQuickBrush(app) {
         speakCurrent();
       }
     }
+  }
+
+  swipeWrapEl?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-speak-front], [data-speak-back]')) {
+      e.stopPropagation();
+      speakCurrent();
+    }
+  });
+
+  const deckCtrl = attachDeckController({
+    swipeWrapEl,
+    peek1El,
+    peek2El,
+    leftLabel: '不熟',
+    rightLabel: '下一个 →',
+    canSwipe: () => !busy && !!currentWord(),
+    onTapFlip: () => toggleFlip(),
+    onSwipeLeft: () => handleUnfamiliar({ fromSwipe: true }),
+    onSwipeRight: () => handleNext({ fromSwipe: true }),
   });
 
   function setDone(content, showRetry = false) {
@@ -198,7 +218,7 @@ export async function renderQuickBrush(app) {
     });
   }
 
-  function render() {
+  function render({ enterFrom = '' } = {}) {
     stopPlaying();
     const word = currentWord();
     if (!word) {
@@ -221,6 +241,8 @@ export async function renderQuickBrush(app) {
     deckStageEl.hidden = false;
     if (peek1El) peek1El.hidden = remainingAhead < 1;
     if (peek2El) peek2El.hidden = remainingAhead < 2;
+    deckCtrl?.reset();
+    if (enterFrom) deckCtrl?.flyInFrom(enterFrom);
 
     state.showMeaning = false;
     flipCardEl.classList.remove('flipped');
@@ -241,59 +263,78 @@ export async function renderQuickBrush(app) {
     actions.querySelector('[data-next]').addEventListener('click', handleNext);
   }
 
-  async function handleUnfamiliar() {
+  async function handleUnfamiliar({ fromSwipe = false } = {}) {
     const word = currentWord();
-    if (!word) return;
-    triggerRatingHaptic('unfamiliar').catch(() => {});
+    if (!word || busy) return;
+    busy = true;
+    try {
+      triggerRatingHaptic('unfamiliar').catch(() => {});
+      playFeedbackSound('wrong').catch(() => {});
+      if (!fromSwipe && deckCtrl) {
+        await deckCtrl.flyOut('left');
+      }
 
-    const p = progress[word.id];
-    const snap = {
-      prevIndex: state.index,
-      wordId: word.id,
-      prevProgress: p ? { ...p } : null,
-      hadPrevSmart: state.smartCounts.has(word.id),
-      prevSmartCount: state.smartCounts.get(word.id) || 0,
-      insertedAt: -1,
-    };
+      const p = progress[word.id];
+      const snap = {
+        prevIndex: state.index,
+        wordId: word.id,
+        prevProgress: p ? { ...p } : null,
+        hadPrevSmart: state.smartCounts.has(word.id),
+        prevSmartCount: state.smartCounts.get(word.id) || 0,
+        insertedAt: -1,
+      };
 
-    if (p) {
-      await saveProgressEntry(track.trackId, word.id, {
-        failCount: (Number(p.failCount) || 0) + 1,
-        consecutivePass: 0,
-        modifiedAt: now(),
-      }, word.part);
+      if (p) {
+        await saveProgressEntry(track.trackId, word.id, {
+          failCount: (Number(p.failCount) || 0) + 1,
+          consecutivePass: 0,
+          modifiedAt: now(),
+        }, word.part);
+      }
+
+      const count = state.smartCounts.get(word.id) || 0;
+      if (count < 3) {
+        state.smartCounts.set(word.id, count + 1);
+        const insertIdx = Math.min(state.index + 4, state.queue.length);
+        state.queue.splice(insertIdx, 0, word);
+        snap.insertedAt = insertIdx;
+        toast('再刷一次');
+      }
+
+      state.history.push(snap);
+      state.index += 1;
+      render();
+    } finally {
+      busy = false;
     }
-
-    const count = state.smartCounts.get(word.id) || 0;
-    if (count < 3) {
-      state.smartCounts.set(word.id, count + 1);
-      const insertIdx = Math.min(state.index + 4, state.queue.length);
-      state.queue.splice(insertIdx, 0, word);
-      snap.insertedAt = insertIdx;
-      toast('再刷一次');
-    }
-
-    state.history.push(snap);
-    state.index += 1;
-    render();
   }
 
-  function handleNext() {
+  async function handleNext({ fromSwipe = false } = {}) {
     const word = currentWord();
-    if (!word) return;
-    triggerRatingHaptic('remember').catch(() => {});
-    state.history.push({
-      prevIndex: state.index,
-      wordId: word.id,
-      prevProgress: null,
-      skipProgress: true,
-      insertedAt: -1,
-    });
-    state.index += 1;
-    render();
+    if (!word || busy) return;
+    busy = true;
+    try {
+      triggerRatingHaptic('remember').catch(() => {});
+      playFeedbackSound('correct').catch(() => {});
+      if (!fromSwipe && deckCtrl) {
+        await deckCtrl.flyOut('right');
+      }
+      state.history.push({
+        prevIndex: state.index,
+        wordId: word.id,
+        prevProgress: null,
+        skipProgress: true,
+        insertedAt: -1,
+      });
+      state.index += 1;
+      render();
+    } finally {
+      busy = false;
+    }
   }
 
   async function handleUndo() {
+    if (busy) return;
     const last = state.history.pop();
     if (!last) return;
     stopPlaying();
@@ -312,7 +353,7 @@ export async function renderQuickBrush(app) {
     }
 
     state.index = last.prevIndex;
-    render();
+    render({ enterFrom: 'left' });
   }
 
   dirBtn?.addEventListener('click', () => {
@@ -333,7 +374,7 @@ export async function renderQuickBrush(app) {
   });
 
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
-  app.setCleanup(() => { stopPlaying(); unmountAiFab(); });
+  app.setCleanup(() => { deckCtrl?.destroy(); stopPlaying(); unmountAiFab(); });
   mountAiFab(app);
 
   buildQueue();

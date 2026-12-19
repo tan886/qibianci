@@ -1,4 +1,4 @@
-# 项目状态（已同步至 2026-12-19 / `0.19.7` / `vc27`）
+# 项目状态（已同步至 2026-12-19 / `0.19.8` / `vc28`）
 
 > 详尽状态请优先查看根目录 **[FEATURE_STATUS.md](../../FEATURE_STATUS.md)**、**[VERSION_HISTORY.md](../../VERSION_HISTORY.md)** 与 **[PROJECT_HANDOVER.md](../../PROJECT_HANDOVER.md)**。
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名 | 七遍词 |
 | applicationId | `com.qibianci.app` |
-| versionName | `0.19.7`（`R11.2.7`） |
-| versionCode | `27` |
+| versionName | `0.19.8`（`R11.2.8`） |
+| versionCode | `28` |
 | ABI | `arm64-v8a` |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 36 |
 | 包类型 | Capacitor 8 混合应用（Web 前端 + Android 原生插件 + JNI/llama.cpp） |
@@ -57,11 +57,11 @@
 
 | 类别 | 状态 |
 |---|---|
-| 前端单元测试 | 当前源码实测：**36 文件 / 302 用例全部通过** |
+| 前端单元测试 | 当前源码实测：**37 文件 / 306 用例全部通过** |
 | 前端生产构建 | 当前源码实测：`vite build`（206 模块）成功 |
 | Android JVM 单测 | 17 个 `@Test` 用例通过（协调器 14 + 错误码 3） |
-| APK 构建 | 本机已完成至 `0.19.7 (vc27)` 的 `assembleDebug` 编译与 `aapt`/`apksigner` 校验（`18,387,005` B） |
-| 真机功能 | `0.19.3` 已实测常规学习及 CPU/GPU/自动 AI 正常（混合模式当前设备已知存在兼容性报错已暂搁置）；**`0.19.4–0.19.7` 新增学习/主题/动效/手势卡组/多音效尚待真机验证** |
+| APK 构建 | 本机已完成至 `0.19.8 (vc28)` 的 `assembleDebug` 编译与 `aapt`/`apksigner` 校验（`18,388,053` B） |
+| 真机功能 | `0.19.3` 已实测常规学习及 CPU/GPU/自动 AI 正常（混合模式当前设备已知存在兼容性报错已暂搁置）；**`0.19.4–0.19.8` 新增学习/主题/动效/手势卡组/多音效及词库管理导入修复尚待真机验证** |
 | 四模式真实聊天 | `0.19.3` 真机反馈 CPU/GPU/自动正常，混合模式报错（设备兼容性限制） |
 | Vulkan 真实加速与 tok/s | 实测可用（`0.19.3` 反馈正常），具体长期压测数值待补充 |
 | 30 分钟稳定性 / 温度 / 20 次热切换 | **未验证** |
@@ -70,13 +70,13 @@
 
 ## 四、当前不能宣称的结论
 
-- 不能宣称“`0.19.4–0.19.6` 新增界面与动效（含 Liquid Glass）已在真机实测”。
+- 不能宣称“`0.19.4–0.19.8` 新增界面、动效、音效及词库管理导入修复已在真机实测”。
 - 不能宣称“混合模式（CPU+GPU）在当前设备已稳定可用”（实测存在兼容性报错，已暂搁置）。
 - 不能宣称“7B 在 12GB 设备可稳定运行 30 分钟”。
 - 不能宣称“Android 系统 TTS 播完回调等待已修复”（目前仍入队即返回）。
 
 ## 五、交付物对应关系
 
-- 最新 APK：仓外 `qibianci-android-github-artifacts/apk/qibianci-r11.2.7.apk`（`0.19.7 / versionCode 27`）。
+- 最新 APK：仓外 `qibianci-android-github-artifacts/apk/qibianci-r11.2.8.apk`（`0.19.8 / versionCode 28`）。
 - 最新源码：本仓库根目录（同步记录见 `RELEASES/README.md` 与 `RELEASES/SHA256SUMS.txt`）。
 - 详细修复说明：`VERSION_HISTORY.md`、`FEATURE_STATUS.md`、`PROJECT_HANDOVER.md`、`DOCUMENTATION_AUDIT.md` 与 `DIAGNOSTICS/`。

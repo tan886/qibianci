@@ -7,6 +7,7 @@ import {
   addWordToBank,
   updateWordInBank,
   deleteWordFromBank,
+  deleteBank,
 } from '../data/db.js';
 import { enrichWords, getDictEntry, formatPos } from '../data/dict.js';
 import { invalidateSentenceAnalysis } from '../nlp/engine.js';
@@ -37,8 +38,48 @@ export async function renderWordList(app) {
   const trackId = await getCurrentTrackId(bankId);
   const track = await getTrack(trackId);
   const sentence = (bank.kind || 'word') === 'sentence';
+  const bankWord = sentence ? '句库' : '词库';
+  const itemName = sentence ? '句子' : '单词';
   if (!track || !track.words.length) {
-    simplePage(app, `${sentence ? '句表' : '词表'}还是空的`, `先导入${sentence ? '句子' : '单词'}再来`);
+    app.root.innerHTML = `
+      <div class="page wordlist-page">
+        <header class="topbar">
+          <button class="icon-btn" type="button" data-action="back" aria-label="返回">‹</button>
+          <div class="topbar-title">${esc(bank.name)} · ${sentence ? '句表' : '词表'}</div>
+          <div class="topbar-actions">
+            <button class="topbar-text-btn" type="button" data-add-word>${sentence ? '+ 加句' : '+ 加词'}</button>
+          </div>
+        </header>
+        <div class="empty-state">
+          <div class="empty-title">${sentence ? '句表' : '词表'}还是空的</div>
+          <div class="empty-sub">可以直接手动添加${itemName}、导入新文件，或删除这个空${bankWord}</div>
+          <div class="empty-actions">
+            <button class="primary-btn wide" type="button" data-add-word>${sentence ? '+ 添加句子' : '+ 添加单词'}</button>
+            <button class="ghost-btn wide" type="button" data-go-import>去导入文件</button>
+            <button class="ghost-btn wide danger-text" type="button" data-delete-bank>删除该${bankWord}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
+    app.root.querySelectorAll('[data-add-word]').forEach((btn) => {
+      btn.addEventListener('click', () => openAddWord());
+    });
+    app.root.querySelector('[data-go-import]').addEventListener('click', () => app.navigate('import'));
+    app.root.querySelector('[data-delete-bank]').addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: `删除${bankWord}？`,
+        message: `「${bank.name}」的两条轨道和全部进度都会被删除。`,
+        confirmText: '删除',
+        danger: true,
+      });
+      if (!ok) return;
+      await deleteBank(bank.id);
+      await app.setCurrentBankId('');
+      toast(`${bankWord}已删除`);
+      app.navigate('home');
+    });
+    app.setCleanup(null);
     return;
   }
 

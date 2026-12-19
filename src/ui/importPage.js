@@ -4,6 +4,16 @@ import { parseText, parseFile } from '../core/importer.js';
 import { parseSentenceText, parseSentenceFile } from '../core/sentenceParser.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
 
+/** 从导入文件名推导默认词库/句库名称（去掉目录和最后一个扩展名） */
+export function deriveBankNameFromFile(fileName) {
+  const raw = String(fileName || '').trim();
+  if (!raw) return '';
+  const base = raw.split(/[\\/]/).pop() || '';
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return stem.replace(/\s+/g, ' ').trim();
+}
+
 export async function renderImport(app) {
   const homeKind = await kvGet('homeKind', 'word');
   const state = {
@@ -66,6 +76,13 @@ export async function renderImport(app) {
   const splitBtn = $('[data-action="split-space"]');
   const pairBtn = $('[data-action="pair"]');
   const nameInput = $('#bank-name');
+  let userEditedName = false;
+  let autoFileName = '';
+
+  nameInput.addEventListener('input', () => {
+    const val = nameInput.value.trim();
+    userEditedName = Boolean(val) && val !== autoFileName;
+  });
 
   function updateStaticTexts() {
     const sentence = state.bankKind === 'sentence';
@@ -221,6 +238,17 @@ export async function renderImport(app) {
       : (lower.endsWith('.csv') ? 'csv' : 'txt');
     state.fileName = file.name;
     state.pairMode = null;
+    const derivedName = deriveBankNameFromFile(file.name);
+    const currentName = nameInput.value.trim();
+    const isDefaultOrAuto = !currentName
+      || currentName === '我的词库'
+      || currentName === '我的句库'
+      || (autoFileName && currentName === autoFileName);
+    if (derivedName && (!userEditedName || isDefaultOrAuto)) {
+      nameInput.value = derivedName;
+      autoFileName = derivedName;
+      userEditedName = false;
+    }
     textarea.value = text;
     updateCount();
     await parseNow(text, kind);

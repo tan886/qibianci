@@ -488,7 +488,8 @@ async function handleMain(data) {
   const unit = sentence ? '句' : '词';
   const itemName = sentence ? '句子' : '单词';
   if (!data.stats.totalWords) {
-    toast(`${sentence ? '句库' : '词库'}还是空的，先导入${itemName}`);
+    toast(`${sentence ? '句库' : '词库'}还是空的，可直接添加${itemName}或删除`);
+    app.navigate('wordlist');
     return;
   }
   if (!data.plan) {
@@ -572,20 +573,32 @@ async function openBankSwitcher(data) {
   const bankWord = sentence ? '句库' : '词库';
   const rows = await Promise.all(data.banks.map(async (bank) => {
     const track = await getCurrentTrack(bank.id);
-    return { bank, due: track ? totalDueCount(track.progress) : 0 };
+    const count = track?.words?.length || 0;
+    const due = track ? totalDueCount(track.progress) : 0;
+    return { bank, count, due };
   }));
 
   const body = document.createElement('div');
   body.className = 'bank-list';
-  body.innerHTML = rows.map(({ bank, due }) => `
-    <button class="bank-item ${bank.id === data.bank.id ? 'current' : ''}" type="button" data-bank="${bank.id}">
-      <span class="bank-item-main">
-        <span class="bank-item-name">${esc(bank.name)}${isUnifiedHardBank(bank) ? ' <span class="tiny-tag">难词汇总</span>' : ''}</span>
-        <span class="bank-item-sub ${due ? 'amber' : ''}">${due ? `${due} ${unit}待复习` : '暂无待复习'}</span>
-      </span>
-      ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
-    </button>
-  `).join('');
+  body.innerHTML = rows.map(({ bank, count, due }) => {
+    const subText = count === 0
+      ? `空${bankWord}（0 ${unit}）`
+      : due
+        ? `${count} ${unit} · ${due} ${unit}待复习`
+        : `${count} ${unit} · 暂无待复习`;
+    return `
+      <div class="bank-item-row">
+        <button class="bank-item ${bank.id === data.bank.id ? 'current' : ''}" type="button" data-bank="${bank.id}">
+          <span class="bank-item-main">
+            <span class="bank-item-name">${esc(bank.name)}${isUnifiedHardBank(bank) ? ' <span class="tiny-tag">难词汇总</span>' : ''}</span>
+            <span class="bank-item-sub ${due ? 'amber' : ''}">${subText}</span>
+          </span>
+          ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
+        </button>
+        <button class="bank-del-btn" type="button" data-delete-bank="${bank.id}" aria-label="删除${esc(bank.name)}">删除</button>
+      </div>
+    `;
+  }).join('');
 
   const sheet = openSheet({
     title: `切换${bankWord}`,
@@ -596,6 +609,27 @@ async function openBankSwitcher(data) {
   });
 
   body.addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-delete-bank]');
+    if (delBtn) {
+      e.stopPropagation();
+      const targetBank = data.banks.find((b) => b.id === delBtn.dataset.deleteBank);
+      if (!targetBank) return;
+      const ok = await confirmDialog({
+        title: `删除${bankWord}？`,
+        message: `「${targetBank.name}」的两条轨道和全部进度都会被删除。`,
+        confirmText: '删除',
+        danger: true,
+      });
+      if (!ok) return;
+      await deleteBank(targetBank.id);
+      if (targetBank.id === data.bank.id) {
+        await app.setCurrentBankId('');
+      }
+      sheet.close();
+      toast(`已删除「${targetBank.name}」`);
+      await app.refresh();
+      return;
+    }
     const el = e.target.closest('[data-bank]');
     if (!el) return;
     await app.setCurrentBankId(el.dataset.bank);
@@ -703,34 +737,53 @@ async function openMergeBanksSheet(data) {
 
 async function openPlanSheet(data) {
   const app = appRef;
-  if (!data.plan) {
-    await handleMain(data);
-    return;
-  }
-
   const plan = data.plan;
   const sentence = (data.kind || 'word') === 'sentence';
   const unit = sentence ? '句' : '词';
   const bankWord = sentence ? '句库' : '词库';
   const itemName = sentence ? '句子' : '单词';
+  const totalWords = data.stats?.totalWords || 0;
+  const statusText = totalWords === 0
+    ? `空${bankWord}（0 ${unit}）`
+    : !plan
+      ? `尚未分份 · 共 ${totalWords} ${unit}`
+      : `第 ${Math.min(plan.currentPart, plan.partCount)}/${plan.partCount} 份 · 共 ${totalWords} ${unit}`;
+
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="sheet-info">
       <div class="sheet-kv"><span>${bankWord}</span><b>${esc(data.bank.name)}</b></div>
-      <div class="sheet-kv"><span>学习计划</span><b>第 ${Math.min(plan.currentPart, plan.partCount)}/${plan.partCount} 份 · 共 ${data.stats.totalWords} ${unit}</b></div>
+      <div class="sheet-kv"><span>当前状态</span><b>${statusText}</b></div>
     </div>
-    ${data.hasProgress
+    ${!plan && totalWords > 0
+      ? '<button class="action-row" type="button" data-action="create-plan"><span>创建学习计划（选择份数）</span><span class="chev">›</span></button>'
+      : ''}
+    ${plan && !data.hasProgress && totalWords > 0
+      ? '<button class="action-row" type="button" data-action="resplit"><span>重新分份</span><span class="chev">›</span></button>'
+      : ''}
+    ${plan && data.hasProgress
       ? '<div class="note-line">已有学习进度，重新分份将在后续版本提供。</div>'
-      : '<button class="action-row" type="button" data-action="resplit"><span>重新分份</span><span class="chev">›</span></button>'}
-    ${sentence ? '' : '<button class="action-row" type="button" data-action="fill-dict"><span>用词典补全音标和释义</span><span class="chev">›</span></button>'}
+      : ''}
+    <button class="action-row" type="button" data-action="open-wordlist"><span>${totalWords === 0 ? `添加${itemName} / 查看${sentence ? '句表' : '词表'}` : `管理${sentence ? '句表' : '词表'}`}</span><span class="chev">›</span></button>
+    ${!sentence && totalWords > 0 ? '<button class="action-row" type="button" data-action="fill-dict"><span>用词典补全音标和释义</span><span class="chev">›</span></button>' : ''}
     ${data.overview.hasShuffle ? '<button class="action-row" type="button" data-action="remove-rnd"><span>删除乱序轨</span><span class="chev">›</span></button>' : ''}
     <button class="action-row danger" type="button" data-action="delete"><span>删除${bankWord}</span><span class="chev">›</span></button>
   `;
 
   const sheet = openSheet({
-    title: `本${bankWord}学习计划`,
-    subtitle: plan.bankName || data.bank.name,
+    title: plan ? `本${bankWord}学习计划` : `本${bankWord}管理`,
+    subtitle: plan?.bankName || data.bank.name,
     body,
+  });
+
+  body.querySelector('[data-action="create-plan"]')?.addEventListener('click', async () => {
+    sheet.close();
+    await handleMain(data);
+  });
+
+  body.querySelector('[data-action="open-wordlist"]')?.addEventListener('click', () => {
+    sheet.close();
+    app.navigate('wordlist');
   });
 
   body.querySelector('[data-action="resplit"]')?.addEventListener('click', async () => {
@@ -785,6 +838,7 @@ async function openPlanSheet(data) {
     });
     if (!ok) return;
     await deleteBank(data.bank.id);
+    await app.setCurrentBankId('');
     sheet.close();
     toast(`${bankWord}已删除`);
     await app.refresh();

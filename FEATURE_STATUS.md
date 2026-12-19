@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.7 / R11.2.7 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.8 / R11.2.8 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已提交，待真机验证** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式因设备兼容性暂搁置）；`0.19.4–0.19.7` 新增学习/主题/动效/手势卡组/音效均已完成 Vitest（36 文件 / 302 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.7.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式因设备兼容性暂搁置）；`0.19.4–0.19.8` 新增学习/主题/动效/手势卡组/音效与词库删改体验修复均已完成 Vitest（37 文件 / 306 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.8.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -15,7 +15,7 @@
 | | 记忆强度检测（4 模式 + 1–30 秒限时）、跨单元统一难词本、难词本连对 2 次剔除与防误删放回（完整大小堆叠 + 未翻牌防误划 + 翻牌后左右滑卡 + ↩ 撤回） | 已实现 | 已通过（`memory-check.test.js` 10、`upgrade-0195.test.js` 6、`upgrade-0197.test.js`） | **已提交，待真机验证** | `src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/ui/deckCard.js`、`src/data/db.js` |
 | | 8 套视觉主题、酷安同款满帧 GPU 透视放大常驻底栏（零 SVG 滤镜卡顿）、10 项微交互动效与 4 套离线可选反馈音效（支持设置试听） | 已实现 | 已通过主题/弹簧/音效/无 SVG 滤镜审计（`upgrade-0195.test.js`、`upgrade-0196.test.js`、`upgrade-0197.test.js`） | **已提交，待真机验证** | `src/ui/themes.js`、`liquidGlass.js`、`motion.js`、`soundEffects.js`、`settings.js`、`styles.css` |
 | | 打卡、连续天数、每日计数与趋势统计（词/句独立，兼容历史未知键） | 已实现 | 已通过（`checkin.test.js` 6、`activity.test.js` 3、`stats.test.js` 4、`trend.test.js` 4、`counters.test.js` 2） | **未验证** | `src/data/activity.js`、`counters.js`、`src/core/stats.js`、`trend.js` |
-| **词库与词典** | 多格式词库/句库导入与去重 | 已实现 | 已通过（`importer.test.js` 31） | **未验证** | `src/core/importer.js`、`sentenceParser.js`、`src/ui/importPage.js` |
+| **词库与词典** | 多格式词库/句库导入（自动取无扩展名文件名作可编辑默认名称）、去重、未学习/空词库直接删库及空词表加词引导 | 已实现 | 已通过（`importer.test.js` 31、`upgrade-0198.test.js` 4） | **已提交，待真机验证** | `src/core/importer.js`、`src/ui/importPage.js`、`src/ui/home.js`、`src/ui/wordlist.js`、`src/data/db.js` |
 | | 离线词典导入、查询与词条自动补全（音标/释义/词性） | 已实现 | 已通过（`dict.test.js` 11） | **未验证** | `src/data/dict.js`、`src/core/dictParser.js`、`src/ui/dictSettings.js` |
 | **句子与本地 NLP** | `wink-nlp` 分词、词性、词形还原、浅层句法解析与点击查词弹窗 | 已实现 | 已通过（`nlp.test.js` 14、`sentence-analysis.test.js` 12、`sentence.test.js` 7） | **未验证** | `src/nlp/*`、`src/core/sentenceAnalysis.js`、`src/ui/sentenceLookup.js` |
 | **数据安全与备份** | IndexedDB `qibianci` v3 兼容升级与防抖/切后台强制落盘 | 已实现 | 已通过（`db-migration.test.js` 1、`db.test.js` 27） | **未验证** | `src/data/db.js` |

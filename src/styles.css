@@ -691,14 +691,36 @@ button {
   margin: 0 -18px;
 }
 
+.bank-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+
 .bank-item {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 18px;
+  padding: 14px 10px 14px 18px;
   text-align: left;
-  border-bottom: 1px solid var(--divider);
+  border-bottom: 0;
+}
+
+.bank-del-btn {
+  flex: 0 0 auto;
+  margin-right: 12px;
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .bank-item-main {
@@ -2021,6 +2043,24 @@ html[data-theme="light"] .cz-example {
 
 .ghost-btn.wide {
   width: 100%;
+}
+
+.ghost-btn.danger-text {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.empty-actions {
+  width: 100%;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.empty-actions .primary-btn.wide {
+  margin-top: 0;
 }
 
 .wait-card {

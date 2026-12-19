@@ -753,11 +753,13 @@ export async function addWordToBank(bankId, { word, meaning = '', phonetic = '',
 
   const created = makeWord({ word: clean, meaning, phonetic, pos, note }, part);
   seq.words.push(created);
+  if (seq.plan) seq.plan.totalWords = seq.words.length;
   await persistTrackNow(seq);
 
   const rnd = await getTrack(shuffleTrackId(baseId));
   if (rnd) {
     rnd.words.push(makeWord({ ...created }, part));
+    if (rnd.plan) rnd.plan.totalWords = rnd.words.length;
     await persistTrackNow(rnd);
   }
   return { word: created, part };

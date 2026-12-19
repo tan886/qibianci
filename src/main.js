@@ -149,6 +149,9 @@ async function boot() {
     CapApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         maybeAutoCloudBackup({ reason: 'resume' }).catch(() => {});
+        getSettings().then((s) => {
+          if (s.reminder) return syncReminder(true, s.reminderTime);
+        }).catch(() => {});
       }
     }).catch(() => {});
   }

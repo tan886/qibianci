@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.11 / R11.2.11 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.12 / R11.2.12 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已提交，待真机验证** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云；`0.19.11` 新增功能均已完成 Vitest（40 文件 / 326 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.11.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云；`0.19.12` 新增功能均已完成 Vitest（41 文件 / 331 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.12.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -21,7 +21,8 @@
 | **数据安全与备份** | IndexedDB `qibianci` v3 兼容升级与防抖/切后台强制落盘 | 已实现 | 已通过（`db-migration.test.js` 1、`db.test.js` 27） | **未验证** | `src/data/db.js` |
 | | JSON 与 ZIP（含 TTS 音频）导出备份与恢复、密钥保护 | 已实现 | 已通过（`backup.test.js` 3、`upgrade-0199.test.js` 9） | **未验证** | `src/platform/backup.js`、`src/ui/settings.js` |
 | | 坚果云 / 通用 WebDAV 每日自动全盘云备份（含发音、零密钥上云、默认流量可传、保留 30 次/自定义/永久、固定快照与一键回滚）及**离线词典单独上传/恢复** | 已实现 | 已通过核心逻辑/隔离/XML/清理/ZIP 与词典包往返单测（`upgrade-0199.test.js` 9、`upgrade-01910.test.js` 4） | `0.19.9` 已安装并配好坚果云，词典同步待真机实测 | `WebDavPlugin.java`、`src/platform/webdav.js`、`cloudBackup.js`、`src/data/dict.js`、`src/ui/cloudBackupPage.js` |
-| **通知与触感** | 每日自定义时间高优本地复习提醒（`qibianci_reminder` 渠道 + 精确闹钟引导 + 5 秒测试通知） | 已实现 | 已通过时间解析与源码检查（`upgrade-01911.test.js` 7） | **已提交，待真机验证** | `src/platform/notifications.js`、`src/ui/settings.js` |
+| **通知与触感** | 原生 `AlarmManager.setAlarmClock` 每日定时提醒引擎（秒清零、WakeLock、开机/升级/改时间重排、1 分钟锁屏测试、通知渠道设置直达） | 已实现 | 已通过时间格式化与原生/manifest 源码检查（`upgrade-01912.test.js` 5） | **已提交，待真机验证** | `ReminderScheduler.java`、`ReminderAlarmReceiver.java`、`ReminderBootReceiver.java`、`ReminderPlugin.java`、`src/platform/notifications.js` |
+| | 设置页 9 大区块单开手风琴抽屉重构（默认收起、实时摘要、兼容玻璃主题） | 已实现 | 已通过源码与主题零紫泄漏检查（`upgrade-01912.test.js`、`upgrade-0196.test.js`） | **已提交，待真机验证** | `src/ui/settings.js`、`src/ui/ttsSettings.js`、`src/styles.css` |
 | | 自定义桌面图标（6 套 `<activity-alias>` 预设主图标 + 上传相册任意图片固定桌面快捷图标） | 已实现 | 已通过图标常量与 manifest 别名验证（`aapt2`） | **已提交，待真机验证** | `AppIconPlugin.java`、`AndroidManifest.xml`、`src/platform/appIcon.js` |
 | | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测/底栏滑动）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **已提交，待真机验证** | `src/platform/haptics.js` |
 | **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |

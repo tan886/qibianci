@@ -1,11 +1,11 @@
 # 七遍词版本历史与历史成果档案
 
-> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.11`）及 16 个本机留存 APK 的实测元信息。
-> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.11）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
+> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.12`）及 17 个本机留存 APK 的实测元信息。
+> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.12）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
 
 ---
 
-## 一、迭代版本演进总表（R5 → R11.2.11）
+## 一、迭代版本演进总表（R5 → R11.2.12）
 
 > 早期重构阶段记录见 `docs/history/00-项目总览/进度日志.md`（包含阶段 2 `versionCode 1`、阶段 3 `0.3.0 / versionCode 3` 等）。以下为 R5 起完整可核实序列：
 
@@ -30,11 +30,12 @@
 | **R11.2.8** | `0.19.8` | `28` | v3 | 37 / 306 | 17 | `4743f5f` | 修复未学习/无计划词库无法直接删除的问题、修复清空词条后的空词库缺少加词与删除入口问题、`openBankSwitcher` 切换列表支持直删词库、导入文件默认自动读取文件名（去除扩展名）并保留实时改名 |
 | **R11.2.9** | `0.19.9` | `29` | v3 | 38 / 315 | 17 | `0a81e1d` | 新增坚果云 / 通用 WebDAV 每日自动全盘云备份（含发音、排除全部语音/网盘密钥、默认流量可传、默认保留最近 30 次并支持 7/30/90/一年/永久/自定义、固定快照永不清理与一键回滚）；修复主页切词库后底栏「句子」失灵、「今天」趋势气泡与进度条底槽不随主题变色、7 天趋势 0 值显示（已实机 Via 下载覆盖安装并配好坚果云） |
 | **R11.2.10** | `0.19.10` | `30` | v3 | 39 / 319 | 17 | `f4f8432` | 取消自测 30 秒倒计时强制交卷（改为真实答题进度条 + `5/10/20` 题量切换）；新增离线词典单独上传坚果云与换机一键恢复（`qibianci-dict.zip`，不随每日自动备份重复传）；显式开启 `v1/v2/v3` 签名配置（`apksigner` 验过 `v2+v3`） |
-| **R11.2.11**（当前） | **`0.19.11`** | **`31`** | **v3** | **40 / 326** | **17** | 本次提交 | 难词本单单元 ↔ 总难词本双向精准同步（绝不串库，含历史补齐）；主页分开记住单词/句子上次所选词库；速刷与记忆检测切卡瞬时复位去倒翻；高优通知渠道+自定义时间+5秒测试通知+精确闹钟引导；6 套预设主桌面图标切换+上传相册任意图片生成桌面快捷图标；单库设置页支持清空学习记录 |
+| **R11.2.11** | `0.19.11` | `31` | v3 | 40 / 326 | 17 | `83e8862` | 难词本单单元 ↔ 总难词本双向精准同步（绝不串库，含历史补齐）；主页分开记住单词/句子上次所选词库；速刷与记忆检测切卡瞬时复位去倒翻；高优通知渠道+自定义时间+5秒测试通知+精确闹钟引导；6 套预设主桌面图标切换+上传相册任意图片生成桌面快捷图标；单库设置页支持清空学习记录 |
+| **R11.2.12**（当前） | **`0.19.12`** | **`32`** | **v3** | **41 / 331** | **17** | 本次提交 | 新增原生 Android `AlarmManager.setAlarmClock` 每日提醒引擎（`ReminderScheduler` / `ReminderAlarmReceiver` / `ReminderBootReceiver` / `ReminderPlugin` / `ic_stat_reminder.xml`），修复 Android 12–16 / ColorOS 定时提醒不弹与 `DateMatch` 秒数未清零问题；新增提醒状态横幅、1 分钟锁屏测试与通知渠道设置直达；修复备份恢复漏传 `reminderTime` 与回前台自动重排；设置页 9 大区块重构为默认收起的单开手风琴抽屉 |
 
 ---
 
-## 二、0.18.0 → 0.19.11 历史版本逐版变更详录
+## 二、0.18.0 → 0.19.12 历史版本逐版变更详录
 
 > 以下系统整理自 `0.18.0` 之后所有可由 Git 提交、源码、测试文件与归档报告核实的变更，涵盖功能、UI、数据、AI/TTS、原生 JNI、构建与测试。
 
@@ -161,9 +162,22 @@
   - 通过 Android 8+ `ShortcutManager.requestPinShortcut` 支持**从相册上传任意图片居中裁切 + 自定义名称**生成桌面快捷图标。
 - **测试与验证**：新增 `tests/upgrade-01911.test.js`（7 项回归用例），Vitest **40 文件 / 326 用例全过**；Vite 210 模块构建、`gradlew.bat assembleDebug`、`zipalign -c -P 16 4` 与 `apksigner v2+v3` 通过（**已提交，待真机实测**）。
 
+### 2.15 `0.19.12`（R11.2.12 / `vc32`，本次提交 · `2026-12-19`）
+- **根因定位（为什么 5 秒测试能弹出，定时提醒却不弹）**：
+  1. `@capacitor/local-notifications` 的 `DateMatch.kt` 在传入 `on: { hour, minute }` 时未清零 `Calendar.SECOND`（继承当前秒数或顺延次日）；
+  2. 该插件把完整 `Notification` Parcelable 塞进 `PendingIntent` 并用 `AlarmManager.setExact(RTC)` 排程次日，Android 12–16 / ColorOS Doze 与进程冻结会直接吞掉；而 5 秒测试触发时 App 进程尚存活；
+  3. 原 `src/platform/notifications.js` 把 `isExactNotification` 放在 `schedule` 内部（插件读取的是顶层字段），且备份恢复遗漏传递 `next.reminderTime`。
+- **原生 `AlarmManager.setAlarmClock` 提醒引擎**：
+  - 新增 `ReminderScheduler.java`、`ReminderAlarmReceiver.java`、`ReminderBootReceiver.java`、`ReminderPlugin.java` 及 `ic_stat_reminder.xml` 通知小图标；在 `MainActivity.java` 注册 `Reminder` 插件并在 `AndroidManifest.xml` 声明 `POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`、`WAKE_LOCK` 与两个接收器（`directBootAware="false"`）。
+  - 使用闹钟级 `setAlarmClock()`（精确闹钟权限缺失时回退 `setAndAllowWhileIdle(RTC_WAKEUP)`）+ 轻量 `Intent` + 秒/毫秒清零 + `PARTIAL_WAKE_LOCK`（10 秒兜底释放）+ 触发后立即重排次日 + 重启/升级/改时间/改权限后自动重排。
+  - `src/platform/notifications.js` 桥接原生 `Reminder` 插件并清理旧 `LocalNotifications` 遗留排程；保留 fallback 且修复 `second: 0`、`foreground: true` 与顶层 `isExactNotification`；`src/main.js` 回前台时自动同步重排提醒。
+- **提醒诊断增强与备份修复**：设置页提醒区块新增实时状态横幅（显示排程模式与下次触发时间 / 渠道被静音告警）、**1 分钟锁屏测试**按钮、`通知渠道设置` 直达按钮；修复导入备份恢复提醒时漏传 `next.reminderTime`。
+- **设置页重构为单开手风琴抽屉（`src/ui/settings.js`、`src/ui/ttsSettings.js`、`src/styles.css`）**：将 9 大区块（外观与主题 / 自定义桌面图标 / 学习 / 提醒 / 发音 / AI 英语助手 / AI 悬浮球 / 我的数据 / 开发选项）全部改为默认收起的抽屉卡片，展开时显示实时摘要并平滑动画展开，彻底告别一打开铺满全屏的臃肿体验；全面使用主题变量，兼容玻璃主题与关闭动效模式。
+- **测试与验证**：新增 `tests/upgrade-01912.test.js`（5 项用例），Vitest **41 文件 / 331 用例全过**；Vite 210 模块构建、`gradlew.bat assembleDebug`（22s）、`aapt`/`aapt2`、`zipalign -c -P 16 4` 与 `apksigner v2+v3` 全部通过（**已提交，待真机实测**）。
+
 ---
 
-## 三、本机留存 APK 实测档案（16 个 APK 档案，R11–R11.2.11 十四个由工具链实测）
+## 三、本机留存 APK 实测档案（17 个 APK 档案，R11–R11.2.12 十五个由工具链实测）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -182,16 +196,17 @@
 | **R11.2.8** | `0.19.8` / `28` | `18,388,053` | `5fb6f86d1934d88323cc2143b499a5d60e38540136b10e2c5214f2310457b6d6` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.8.apk` |
 | **R11.2.9** | `0.19.9` / `29` | `18,954,045` | `90c7e87073cc9b9bb05643014bf67519366881f6ec6d38d458f8ffad0244a365` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.9.apk` |
 | **R11.2.10** | `0.19.10` / `30` | `19,000,261` | `88ae41da95398a3859ea89c662614481f90d9123d0f473e5a9fe711773b3705d` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.10.apk` |
-| **R11.2.11**（当前） | **`0.19.11` / `31`** | **`19,013,490`** | **`1a87d6c6170cfae2147933b0a787c47ffddd171b0b9759d9e9b977cf9e9e571e`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.11.apk` |
+| **R11.2.11** | `0.19.11` / `31` | `19,013,490` | `1a87d6c6170cfae2147933b0a787c47ffddd171b0b9759d9e9b977cf9e9e571e` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.11.apk` |
+| **R11.2.12**（当前） | **`0.19.12` / `32`** | **`19,025,211`** | **`a43bc77a7371910829636fde13383895191b34807cfe162541e6641b497de559`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.12.apk` |
 
-- **共同签名信息（16 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
-- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.11 十四个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
+- **共同签名信息（17 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
+- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.12 十五个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
 
 ---
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 31`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 32`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

@@ -7232,3 +7232,165 @@ html[data-motion="reduced"] .st-block-option.correct .st-opt-badge {
   gap: 8px;
   padding: 10px 2px 4px;
 }
+
+/* ---------- 0.19.12 设置抽屉与原生闹钟提醒 ---------- */
+
+.settings-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 18px;
+}
+
+.settings-drawer {
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.settings-drawer.open {
+  border-color: var(--primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+html[data-glass="1"] .settings-drawer {
+  background: var(--glass-surface, rgba(255, 255, 255, 0.14));
+  border-color: var(--glass-border, rgba(255, 255, 255, 0.28));
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+}
+
+html[data-glass="1"] .settings-drawer.open {
+  border-color: var(--primary);
+}
+
+.settings-drawer-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.18s ease, transform 0.16s ease;
+}
+
+.settings-drawer-head:active {
+  background: var(--card-2);
+  transform: scale(0.99);
+}
+
+.settings-drawer-icon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.settings-drawer-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-drawer-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.settings-drawer-summary {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-drawer-chev {
+  flex: 0 0 auto;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--hint);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+
+.settings-drawer.open .settings-drawer-chev {
+  transform: rotate(90deg);
+  color: var(--primary);
+}
+
+.settings-drawer-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-drawer.open > .settings-drawer-body {
+  grid-template-rows: 1fr;
+}
+
+.settings-drawer-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.settings-drawer-inner > .settings-card {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--divider);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 8px 16px 14px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.settings-drawer-inner > .dev-body {
+  border-top: 1px solid var(--divider);
+  padding: 0 16px 16px;
+}
+
+.settings-drawer-inner > .settings-note {
+  margin: 0;
+  padding: 0 16px 14px;
+}
+
+.reminder-status-banner {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.reminder-status-banner.warn {
+  background: var(--card-2);
+  color: var(--amber);
+}
+
+html[data-motion="off"] .settings-drawer-body,
+html[data-motion="off"] .settings-drawer-chev,
+html[data-motion="off"] .settings-drawer,
+html[data-motion="off"] .settings-drawer-head {
+  transition: none !important;
+}

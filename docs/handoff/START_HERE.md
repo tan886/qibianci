@@ -2,7 +2,7 @@
 
 > **快速接手提示**：仓库根目录已新增一站式长期交接文档 **[PROJECT_HANDOVER.md](../../PROJECT_HANDOVER.md)** 与全量审计报告 **[DOCUMENTATION_AUDIT.md](../../DOCUMENTATION_AUDIT.md)**，建议新接手的 AI 工具优先阅读 `PROJECT_HANDOVER.md`。
 
-本目录是「七遍词」Android APP 的分步工程交接资料。当前基线已演进至 **`0.19.11` / `R11.2.11` / `versionCode 31`**，源码就在本仓库根目录，不是示例工程。
+本目录是「七遍词」Android APP 的分步工程交接资料。当前基线已演进至 **`0.19.12` / `R11.2.12` / `versionCode 32`**，源码就在本仓库根目录，不是示例工程。
 
 ## 一、先读什么（按顺序）
 

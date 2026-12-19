@@ -203,7 +203,7 @@ function tencentPanel(settings, keys) {
   `;
 }
 
-export async function ttsSettingsHtml(settings) {
+export async function ttsSettingsHtml(settings, options = {}) {
   const [baiduKeys, tencentKeys, stats, systemStatus, systemVoices] = await Promise.all([
     getBaiduKeys(),
     getTencentKeys(),
@@ -214,12 +214,14 @@ export async function ttsSettingsHtml(settings) {
   const provider = settings.ttsProvider === 'tencent'
     ? 'tencent'
     : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
-  const providerLabel = provider === 'tencent'
-    ? '当前：腾讯云语音'
-    : (provider === 'system' ? '当前：手机本地语音' : '当前：百度语音');
-  return `
-    <div class="settings-group">
-      <div class="settings-title">发音</div>
+  const providerName = provider === 'tencent'
+    ? '腾讯云语音'
+    : (provider === 'system' ? '手机本地语音' : '百度语音');
+  const providerLabel = `当前：${providerName}`;
+  const summary = provider === 'system'
+    ? providerName
+    : `${providerName} · 已缓存 ${stats.count} 条`;
+  const innerHtml = `
       <div class="card settings-card tts-card">
         <div class="tts-key-head">
           <b>语音服务</b>
@@ -248,8 +250,16 @@ export async function ttsSettingsHtml(settings) {
           </div>
         </div>
         `}
-      </div>
-      <div class="muted settings-note">百度和腾讯云的密钥、音色/参数分别保存，切换服务不会清空另一家配置。手机本地语音不需要密钥、不生成云端缓存；部分系统音色可能要求联网下载语音包（取决于手机厂商）。导出备份默认包含发音缓存、不包含密钥。</div>
+      </div>`;
+  const note = '百度和腾讯云的密钥、音色/参数分别保存，切换服务不会清空另一家配置。手机本地语音不需要密钥、不生成云端缓存；部分系统音色可能要求联网下载语音包（取决于手机厂商）。导出备份默认包含发音缓存、不包含密钥。';
+  if (options?.embedded) {
+    return { html: innerHtml, note, summary };
+  }
+  return `
+    <div class="settings-group">
+      <div class="settings-title">发音</div>
+      ${innerHtml}
+      <div class="muted settings-note">${note}</div>
     </div>
   `;
 }
@@ -261,11 +271,19 @@ function setPanelVisibility(app, provider) {
   app.root.querySelectorAll('[data-tts-provider]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.ttsProvider === provider);
   });
+  const providerName = provider === 'tencent'
+    ? '腾讯云语音'
+    : (provider === 'system' ? '手机本地语音' : '百度语音');
   const current = app.root.querySelector('[data-tts-current]');
   if (current) {
-    current.textContent = provider === 'tencent'
-      ? '当前：腾讯云语音'
-      : (provider === 'system' ? '当前：手机本地语音' : '当前：百度语音');
+    current.textContent = `当前：${providerName}`;
+  }
+  const drawerSummary = app.root.querySelector('[data-drawer-summary="tts"]');
+  if (drawerSummary) {
+    const countText = app.root.querySelector('[data-tts-count]')?.textContent;
+    drawerSummary.textContent = provider === 'system'
+      ? providerName
+      : (countText ? `${providerName} · 已缓存 ${countText} 条` : providerName);
   }
 }
 

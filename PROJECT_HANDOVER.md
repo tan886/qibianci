@@ -1,24 +1,24 @@
 # 七遍词（Qibianci）长期项目交接与新 AI 工具接手总指南
 
 > **文档定位**：任何新接手的 AI 编码助手或人类维护者，**只需结合 GitHub 仓库与本文档**，即可完整掌握「七遍词」当前版本基线、架构边界、数据库规则、构建签名与开发提交流程，无需重新上传历史压缩包或冗长聊天记录。
-> **当前核准基线**：`2026-12-19`（基于 `0.19.11 / R11.2.11 / vc31` 源码与构建实测）。
+> **当前核准基线**：`2026-12-19`（基于 `0.19.12 / R11.2.12 / vc32` 源码与构建实测）。
 
 ---
 
 ## 1. 当前稳定版本与构建标识
 
-> **核对提示**：本仓库中 `0.19.10 (versionCode 30)` 为上一归档版本；**当前仓库最新源码与已构建验证包为 `0.19.11 (versionCode 31)`**。
+> **核对提示**：本仓库中 `0.19.11 (versionCode 31)` 为上一归档版本；**当前仓库最新源码与已构建验证包为 `0.19.12 (versionCode 32)`**。
 
 | 属性 | 当前实测值 | 事实来源 |
 |---|---|---|
 | 应用名称 | 七遍词（Qibianci） | `package.json` |
 | `applicationId` / `namespace` | `com.qibianci.app` | `android/app/build.gradle` |
-| 当前版本（`versionName`） | **`0.19.11`**（`R11.2.11`） | `package.json` / `build.gradle` / `src/ui/diagnosticsPage.js` |
-| 当前构建号（`versionCode`） | **`31`** | `android/app/build.gradle` |
+| 当前版本（`versionName`） | **`0.19.12`**（`R11.2.12`） | `package.json` / `build.gradle` / `src/ui/diagnosticsPage.js` |
+| 当前构建号（`versionCode`） | **`32`** | `android/app/build.gradle` |
 | SDK 与目标 ABI | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdk = 36` / **`arm64-v8a`** | `android/variables.gradle` / `build.gradle` |
 | 数据库版本 | IndexedDB `qibianci` **v3** | `src/data/db.js` |
-| 自动化测试基线 | 前端 Vitest **40 文件 / 326 用例通过**；Android JVM JUnit **17 用例** | `npm.cmd test` / `android/app/src/test/` |
-| 最新可安装 Debug APK | `qibianci-r11.2.11.apk`（`19,013,490` B，SHA-256 `1a87d6c6...`） | 仓外 `qibianci-android-github-artifacts/apk/` |
+| 自动化测试基线 | 前端 Vitest **41 文件 / 331 用例通过**；Android JVM JUnit **17 用例** | `npm.cmd test` / `android/app/src/test/` |
+| 最新可安装 Debug APK | `qibianci-r11.2.12.apk`（`19,025,211` B，SHA-256 `a43bc77a...`） | 仓外 `qibianci-android-github-artifacts/apk/` |
 
 - **版本同步铁律**：每次发版必须同步修改以下 **3 处**，不可遗漏：
   1. `package.json` → `"version"`

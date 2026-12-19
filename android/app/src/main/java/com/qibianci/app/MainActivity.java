@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LocalLlmPlugin.class);
         registerPlugin(ModelManagerPlugin.class);
         registerPlugin(WebDavPlugin.class);
+        registerPlugin(AppIconPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

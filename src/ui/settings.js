@@ -3,7 +3,15 @@ import { getSettings, saveSettings } from '../data/settings.js';
 import { setTimeOffset, formatOffset } from '../core/clock.js';
 import { MINUTE, HOUR, DAY } from '../core/constants.js';
 import { esc, toast, confirmDialog, openSheet } from './dom.js';
-import { syncReminder } from '../platform/notifications.js';
+import { syncReminder, sendTestReminder, openExactAlarmSettings, parseReminderTime } from '../platform/notifications.js';
+import {
+  PRESET_ICONS,
+  normalizePresetIconId,
+  getAppIconState,
+  setPresetAppIcon,
+  pinCustomAppShortcut,
+  cropImageFileToSquareBase64,
+} from '../platform/appIcon.js';
 import { exportBackup, restoreBackupFromFile, estimateBackupSize } from '../platform/backup.js';
 import { ttsSettingsHtml, wireTtsSettings } from './ttsSettings.js';
 import { updateAiFabAppearance } from './aiFab.js';
@@ -56,6 +64,10 @@ export async function renderSettings(app) {
 
   const activeTheme = normalizeTheme(settings.theme);
   const activeSoundPack = normalizeSoundPack(settings.soundEffectPack);
+  const reminderTime = parseReminderTime(settings.reminderTime).formatted;
+  const iconState = await getAppIconState();
+  let currentIconId = normalizePresetIconId(iconState.iconId);
+  let customIconDataUrl = '';
   const [cloudCfg, cloudState] = await Promise.all([getCloudBackupConfig(), getCloudBackupState()]);
   const cloudSummary = !cloudCfg.username || !cloudCfg.password
     ? '未配置'
@@ -95,6 +107,47 @@ export async function renderSettings(app) {
             }).join('')}
           </div>
           ${switchRow('animationsEnabled', '界面流畅动效', '按钮按压回弹、跟手波纹、3D 翻卡、液态滑块与数字滚动', settings.animationsEnabled !== false)}
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-title">自定义桌面图标</div>
+        <div class="card settings-card icon-settings-card">
+          <div class="muted icon-sub-label">切换主桌面图标（预设 6 套，切换后桌面 1–3 秒刷新）</div>
+          <div class="preset-icon-grid">
+            ${PRESET_ICONS.map((ic) => {
+              const on = ic.id === currentIconId;
+              return `
+                <button class="preset-icon-card ${on ? 'active' : ''}" type="button" data-icon-pick="${ic.id}">
+                  <span class="preset-icon-preview" style="background:${ic.bg};color:${ic.fg};">
+                    <b>7</b>
+                    <i style="background:${ic.dot};"></i>
+                  </span>
+                  <span class="preset-icon-name">${esc(ic.name)}</span>
+                  <span class="preset-icon-desc">${esc(ic.desc)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="custom-icon-box">
+            <div class="custom-icon-head">
+              <b>上传任意图片做桌面图标</b>
+              <span class="muted">支持相册自选图片与自定义名称</span>
+            </div>
+            <div class="custom-icon-row">
+              <div class="custom-icon-thumb" id="custom-icon-preview"><span>预览</span></div>
+              <div class="custom-icon-fields">
+                <input class="text-input" id="custom-icon-label" value="七遍词" maxlength="12" placeholder="图标显示名称" />
+                <div class="custom-icon-btns">
+                  <button class="mini-chip" type="button" data-custom-icon-pick>选择图片</button>
+                  <button class="mini-chip cb-act-restore" type="button" data-custom-icon-pin>生成桌面图标</button>
+                </div>
+              </div>
+            </div>
+            <input type="file" id="custom-icon-file" accept="image/*" hidden />
+            <div class="muted settings-note">Android 限制主图标不可运行时替换为相册图；这里会通过系统「固定到桌面」创建带任意图片与自定义名称的快捷图标，点开秒进七遍词（一加桌面请在系统权限里允许「创建桌面快捷方式」）。</div>
+          </div>
         </div>
       </div>
 
@@ -140,9 +193,17 @@ export async function renderSettings(app) {
       <div class="settings-group">
         <div class="settings-title">提醒</div>
         <div class="card settings-card">
-          ${switchRow('reminder', '复习提醒', '每天 20:00 本地通知，需系统通知权限', settings.reminder)}
+          ${switchRow('reminder', '复习提醒', `每天 <span data-reminder-time-label>${esc(reminderTime)}</span> 本地通知，需系统通知权限`, settings.reminder)}
+          <div class="setting-row">
+            <div class="setting-text"><b>提醒时间</b><small>点击选择每天定时提醒的几点几分</small></div>
+            <input class="goal-input reminder-time-input" type="time" data-setting="reminderTime" value="${esc(reminderTime)}" />
+          </div>
+          <div class="reminder-actions-row">
+            <button class="mini-chip" type="button" data-test-reminder>🔔 5 秒后测试通知</button>
+            <button class="mini-chip" type="button" data-exact-alarm>开启精确闹钟权限</button>
+          </div>
         </div>
-        <div class="muted settings-note">通知由 Android 本地通知发送，浏览器预览不会定时提醒。</div>
+        <div class="muted settings-note">一加 / ColorOS 建议开启「允许自启动」并在电池策略中设为「不限制」，同时开启精确闹钟与通知横幅，确保准时弹出。浏览器预览不会定时提醒。</div>
       </div>
 
       ${ttsHtml}
@@ -325,12 +386,67 @@ export async function renderSettings(app) {
     toast(`每日目标：${n} 词`);
   });
 
+  app.root.querySelectorAll('[data-icon-pick]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nextId = normalizePresetIconId(btn.dataset.iconPick);
+      if (nextId === currentIconId) return;
+      try {
+        const res = await setPresetAppIcon(nextId);
+        if (!res.native) {
+          toast('请在 Android 客户端内切换桌面主图标');
+          return;
+        }
+        currentIconId = nextId;
+        app.root.querySelectorAll('[data-icon-pick]').forEach((el) => {
+          el.classList.toggle('active', el.dataset.iconPick === nextId);
+        });
+        toast('已切换桌面主图标，返回桌面 1–3 秒刷新');
+      } catch (err) {
+        toast(err?.message || '切换桌面图标失败');
+      }
+    });
+  });
+
+  const customIconInput = app.root.querySelector('#custom-icon-file');
+  const customIconThumb = app.root.querySelector('#custom-icon-preview');
+  const customIconLabel = app.root.querySelector('#custom-icon-label');
+  app.root.querySelector('[data-custom-icon-pick]')?.addEventListener('click', () => customIconInput?.click());
+  customIconInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      customIconDataUrl = await cropImageFileToSquareBase64(file, 256);
+      if (customIconThumb) {
+        customIconThumb.innerHTML = `<img src="${customIconDataUrl}" alt="预览" />`;
+      }
+      toast('图片已裁切预览，点击「生成桌面图标」添加到桌面');
+    } catch (err) {
+      toast(err?.message || '图片读取失败');
+    }
+  });
+  app.root.querySelector('[data-custom-icon-pin]')?.addEventListener('click', async () => {
+    if (!customIconDataUrl) {
+      toast('请先选择一张图片');
+      return;
+    }
+    const label = String(customIconLabel?.value || '').trim() || '七遍词';
+    try {
+      await pinCustomAppShortcut({ label, imageBase64: customIconDataUrl });
+      toast('已向系统发起添加桌面图标，请确认弹窗');
+    } catch (err) {
+      toast(err?.message || '添加自定义桌面图标失败');
+    }
+  });
+
   app.root.querySelector('[data-setting="reminder"]').addEventListener('change', async (e) => {
     const enabled = e.target.checked;
-    await saveSettings({ reminder: enabled });
-    const res = await syncReminder(enabled);
+    const latest = await getSettings();
+    const t = parseReminderTime(latest.reminderTime).formatted;
+    await saveSettings({ reminder: enabled, reminderTime: t });
+    const res = await syncReminder(enabled, t);
     if (!res.native) {
-      toast(enabled ? '已保存，APK 内会在每天 20:00 提醒' : '已关闭复习提醒');
+      toast(enabled ? `已保存，APK 内会在每天 ${t} 提醒` : '已关闭复习提醒');
       return;
     }
     if (enabled && !res.ok) {
@@ -339,7 +455,53 @@ export async function renderSettings(app) {
       toast('通知权限未开启，请到系统设置里允许');
       return;
     }
-    toast(enabled ? '已开启复习提醒（每天 20:00）' : '已关闭复习提醒');
+    if (enabled) {
+      toast(res.exactAlarm ? `已开启复习提醒（每天 ${t} 准点）` : `已开启（每天 ${t}），建议点下方开启精确闹钟更准时`);
+    } else {
+      toast('已关闭复习提醒');
+    }
+  });
+
+  app.root.querySelector('[data-setting="reminderTime"]')?.addEventListener('change', async (e) => {
+    const parsed = parseReminderTime(e.target.value);
+    e.target.value = parsed.formatted;
+    const labelEl = app.root.querySelector('[data-reminder-time-label]');
+    if (labelEl) labelEl.textContent = parsed.formatted;
+    const latest = await saveSettings({ reminderTime: parsed.formatted });
+    if (latest.reminder) {
+      const res = await syncReminder(true, parsed.formatted);
+      if (res.native && res.ok) {
+        toast(`已更新为每天 ${parsed.formatted} 提醒`);
+      } else {
+        toast(`时间已设为 ${parsed.formatted}`);
+      }
+    } else {
+      toast(`提醒时间已设为 ${parsed.formatted}（打开开关后生效）`);
+    }
+  });
+
+  app.root.querySelector('[data-test-reminder]')?.addEventListener('click', async () => {
+    const res = await sendTestReminder(5);
+    if (!res.native) {
+      toast('测试通知需在 Android 客户端内发送');
+      return;
+    }
+    if (!res.ok) {
+      toast('发送失败：请检查系统通知权限是否已开启');
+      return;
+    }
+    toast('已安排测试通知，请切到桌面等待 5 秒查看');
+  });
+
+  app.root.querySelector('[data-exact-alarm]')?.addEventListener('click', async () => {
+    const res = await openExactAlarmSettings();
+    if (!res.native) {
+      toast('需在 Android 客户端内打开精确闹钟设置');
+      return;
+    }
+    if (!res.ok) {
+      toast(res.reason || '请在系统设置 → 应用 → 七遍词 中开启闹钟权限');
+    }
   });
 
   app.root.querySelector('[data-cloud-backup]')?.addEventListener('click', () => {

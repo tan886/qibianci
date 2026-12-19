@@ -1,7 +1,7 @@
 import './styles.css';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
-import { installFlushHooks, listBanks, kvGet, kvSet } from './data/db.js';
+import { installFlushHooks, listBanks, getBank, kvGet, kvSet } from './data/db.js';
 import { getSettings } from './data/settings.js';
 import { setTimeOffset } from './core/clock.js';
 import { renderHome } from './ui/home.js';
@@ -56,7 +56,15 @@ const app = {
     return banks[0].id;
   },
   async setCurrentBankId(bankId) {
-    await kvSet('currentBankId', bankId || '');
+    const id = bankId || '';
+    await kvSet('currentBankId', id);
+    if (id) {
+      const bank = await getBank(id).catch(() => null);
+      if (bank) {
+        const kindKey = (bank.kind || 'word') === 'sentence' ? 'currentBankId:sentence' : 'currentBankId:word';
+        await kvSet(kindKey, bank.id);
+      }
+    }
   },
   refresh() {
     return scheduleRender();
@@ -127,7 +135,7 @@ async function boot() {
   applyTheme(settings.theme);
   applyMotionPreference(settings.animationsEnabled);
   installGlobalMotion(document);
-  if (settings.reminder) syncReminder(true).catch(() => {});
+  if (settings.reminder) syncReminder(true, settings.reminderTime).catch(() => {});
 
   window.addEventListener('hashchange', () => scheduleRender());
   if (!location.hash) history.replaceState(null, '', '#/home');

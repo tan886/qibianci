@@ -4,6 +4,9 @@ import {
   getUnifiedHardBank,
   addWordToUnifiedHardBank,
   deleteWordFromBank,
+  setWordMarkedInBank,
+  syncUnitHardMarksToUnifiedBank,
+  isNormalWordBank,
   flushAll,
 } from '../data/db.js';
 import { enrichWords } from '../data/dict.js';
@@ -187,6 +190,14 @@ function buildBigBackHtml(cardMode, display) {
   `;
 }
 
+function snapFlipToFront(el) {
+  if (!el) return;
+  el.style.transition = 'none';
+  el.classList.remove('flipped');
+  void el.offsetWidth;
+  el.style.transition = '';
+}
+
 /** 记忆强度检测模式：支持普通单元筛查（入难词本）与难词本连对 2 次剔除模式、全流程撤回与整卡 3D 掀牌 */
 export async function renderMemoryCheck(app) {
   let disposed = false;
@@ -216,6 +227,7 @@ export async function renderMemoryCheck(app) {
     stopPlaying();
   });
 
+  await syncUnitHardMarksToUnifiedBank().catch(() => {});
   const [allBanks, initialHardInfo, settings] = await Promise.all([
     listBanks(),
     getUnifiedHardBank(),
@@ -585,7 +597,7 @@ export async function renderMemoryCheck(app) {
     state.records.push(record);
     const sid = state.sessionId;
     const write = addWordToUnifiedHardBank(buildHardWordPayload(item, display))
-      .then((res) => {
+      .then(async (res) => {
         if (disposed || sid !== state.sessionId) return res;
         record.addedToHard = !!res.added;
         record.alreadyInHard = !!res.alreadyExists;
@@ -596,6 +608,18 @@ export async function renderMemoryCheck(app) {
           state.hardAddedCount += 1;
           updateHeaderBadge();
         }
+        // 同步标记真实来源单元的难词状态（绝不串到未包含此词的其他单元）
+        const sourceIds = Array.isArray(item.sourceBankIds) && item.sourceBankIds.length
+          ? item.sourceBankIds
+          : (item.bankId ? [item.bankId] : []);
+        const prevUnitMarks = [];
+        for (const srcId of sourceIds) {
+          const markRes = await setWordMarkedInBank(srcId, item.word.word, true).catch(() => null);
+          if (markRes?.updated) {
+            prevUnitMarks.push({ bankId: srcId, word: item.word.word, prevMarked: markRes.prevMarked });
+          }
+        }
+        historyEntry.prevUnitMarks = prevUnitMarks;
         return res;
       })
       .catch((err) => {
@@ -675,7 +699,7 @@ export async function renderMemoryCheck(app) {
 
     if (last.dbAction === 'added-to-hard' && last.bankId && last.addedWordId) {
       try {
-        await deleteWordFromBank(last.bankId, last.addedWordId);
+        await deleteWordFromBank(last.bankId, last.addedWordId, { syncUnits: false });
         state.hardAddedCount = Math.max(0, state.hardAddedCount - 1);
       } catch (err) {
         console.warn('撤回难词写入失败', err);
@@ -693,6 +717,12 @@ export async function renderMemoryCheck(app) {
         state.eliminatedCount = Math.max(0, state.eliminatedCount - 1);
       } catch (err) {
         console.warn('撤回难词剔除失败', err);
+      }
+    }
+
+    if (Array.isArray(last.prevUnitMarks) && last.prevUnitMarks.length) {
+      for (const um of last.prevUnitMarks) {
+        await setWordMarkedInBank(um.bankId, um.word, um.prevMarked).catch(() => {});
       }
     }
 
@@ -822,7 +852,7 @@ export async function renderMemoryCheck(app) {
 
     function renderPhase() {
       if (cardPhase === 'recalling') {
-        flipCardEl?.classList.remove('flipped');
+        snapFlipToFront(flipCardEl);
         statusSlotEl.innerHTML = '';
         actionsEl.innerHTML = `
           ${undoBtnHtml()}
@@ -1170,6 +1200,12 @@ export async function renderMemoryCheck(app) {
           btn.disabled = true;
           try {
             await addWordToUnifiedHardBank(buildHardWordPayload(rec.item, rec.display || rec.item.word));
+            const srcName = String(rec.item?.word?.sourceBankName || '').trim();
+            if (srcName) {
+              const all = await listBanks();
+              const matched = all.find((b) => isNormalWordBank(b) && String(b.name || '').trim() === srcName);
+              if (matched) await setWordMarkedInBank(matched.id, rec.item.word.word, true).catch(() => {});
+            }
             triggerRatingHaptic('fuzzy').catch(() => {});
             btn.textContent = '已放回';
             toast(`已将 ${rec.item.word.word} 放回难词本`);

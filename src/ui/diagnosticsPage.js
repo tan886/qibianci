@@ -10,7 +10,7 @@ import {
 } from '../data/diagnosticLog.js';
 import { esc, toast, confirmDialog } from './dom.js';
 
-const APP_VERSION = '0.19.10';
+const APP_VERSION = '0.19.11';
 const MIN_VALID_EPOCH_MS = 946684800000; // 2000-01-01T00:00:00Z
 
 /** 兼容旧版 native 单调时钟毫秒数：早于 2000 年的值回退为当前 Unix 毫秒时间戳。 */

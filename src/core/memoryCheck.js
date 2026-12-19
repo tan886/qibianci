@@ -109,6 +109,9 @@ export function buildMemoryCheckQueue(
         if (!existing.sourceBanks.includes(bankName)) {
           existing.sourceBanks.push(bankName);
         }
+        if (bankId && !existing.sourceBankIds.includes(bankId)) {
+          existing.sourceBankIds.push(bankId);
+        }
         fillMissingWordFields(existing.word, raw);
         continue;
       }
@@ -119,6 +122,7 @@ export function buildMemoryCheckQueue(
         bankId,
         bankName,
         sourceBanks: [bankName],
+        sourceBankIds: bankId ? [bankId] : [],
       };
       queue.push(item);
       if (dedupe) byKey.set(key, item);

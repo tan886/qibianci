@@ -168,6 +168,14 @@ export async function renderQuickBrush(app) {
     `;
   }
 
+  function snapFlipToFront(el) {
+    if (!el) return;
+    el.style.transition = 'none';
+    el.classList.remove('flipped');
+    void el.offsetWidth;
+    el.style.transition = '';
+  }
+
   function toggleFlip() {
     const word = currentWord();
     if (!word || busy) return;
@@ -245,7 +253,7 @@ export async function renderQuickBrush(app) {
     if (enterFrom) deckCtrl?.flyInFrom(enterFrom);
 
     state.showMeaning = false;
-    flipCardEl.classList.remove('flipped');
+    snapFlipToFront(flipCardEl);
     renderCardFaces(word);
 
     if (!cnToEn && shouldAutoSpeak()) {

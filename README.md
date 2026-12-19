@@ -1,18 +1,18 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-> **当前源码基线**：**`0.19.10`**（`R11.2.10` / `versionCode 30`）｜`applicationId`：`com.qibianci.app`
+> **当前源码基线**：**`0.19.11`**（`R11.2.11` / `versionCode 31`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，仓库可见性：**Private**）
 > **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-19** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
-| 应用版本 | `versionName = 0.19.10` / `versionCode = 30`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
-| 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（含 OkHttp WebDAV）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
+| 应用版本 | `versionName = 0.19.11` / `versionCode = 31`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（含 OkHttp WebDAV & AppIcon）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.10 同证书可覆盖升级） |
-| 自动化测试 | 前端 Vitest **39 文件 / 319 用例通过**；Android JVM JUnit **17 用例** |
-| 最新测试包 | `qibianci-r11.2.10.apk`（`19,000,261` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.11 同证书可覆盖升级） |
+| 自动化测试 | 前端 Vitest **40 文件 / 326 用例通过**；Android JVM JUnit **17 用例** |
+| 最新测试包 | `qibianci-r11.2.11.apk`（`19,013,490` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
@@ -23,7 +23,7 @@
 - **双模式与双轨学习**：支持**单词库**与**句子库**切换、**顺序轨**与分份内确定性**乱序轨**、断点草稿自动保存（切后台/退出强制落盘）、**多词表/多句表合并去重生成新表**（`mergeBanksToNewBank`，保留原词表与原进度）。
 - **记忆强度检测与统一难词本（`0.19.4`–`0.19.6`）**：
   - 支持多单元勾选合并检测，提供 **看英想中 / 看中想英 / 双向混合 / 听音辨词** 四模式与 **1–30 秒自定义限时**；超时或手动点「不熟」自动加入跨单元统一「难词本」。
-  - 在难词本内发起记忆检测支持**连续答对 2 次自动剔除**（第 1 次排回队尾，不熟/超时清零连对），并支持**防误删一键放回**，原单元词表及学习进度完全不受影响（`0.19.5` 新增，待真机实测）。
+  - 在难词本内发起记忆检测支持**连续答对 2 次自动剔除**（第 1 次排回队尾，不熟/超时清零连对），并支持**防误删一键放回**，原单元词表及学习进度完全不受影响；**`0.19.11` 起单单元难词 ↔ 记忆检测总难词本双向精准同步（不串库，自动补齐历史难词）**（待真机实测）。
 - **学习、复习与测试场景增强（`0.19.5`–`0.19.7`）**：
   - **全背词场景大牌面 3D 掀牌 + 完整堆叠划卡**：首页继续学习、复习、速刷与记忆检测统一采用完整尺寸 3 层卡片堆叠（不再被截成细条）+ 弧线划走/撤回飞入 + 轻点 3D 掀牌；学习/复习/记忆检测未翻牌前锁死防误划，翻牌后支持左滑/右滑与底部原有全部按钮双轨操作（待真机实测）。
   - **自测重构（`0.19.6`–`0.19.10`）**：下半屏 **2×2 大拇指方块布局**；答对时其余 3 块淡出、命中项变薄荷绿并紧贴右上角绿色 `✓` 绽放 8 射线细微光爆闪（`burstCheckSparkle`）；答错变柔粉红并亮出干扰词，支持继续点击辨析直到选对（计分按首次记录）；**`0.19.10` 彻底取消 30 秒倒计时强制交卷，顶部改为真实答题进度条并支持 `5/10/20` 题量切换**（待真机实测）。
@@ -48,9 +48,9 @@
 
 ---
 
-## 2. 最近版本演进摘要（0.18.0 → 0.19.10）
+## 2. 最近版本演进摘要（0.18.0 → 0.19.11）
 
-> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.10` 由 Git `main` 逐提交追踪。
+> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.11` 由 Git `main` 逐提交追踪。
 
 | 版本 | `vc` | 核心里程碑 |
 |---|---:|---|
@@ -66,7 +66,8 @@
 | `0.19.7`（R11.2.7） | 27 | `deefd04` 复刻酷安满帧 GPU 透视放大玻璃底栏（常驻不重建）、学习/复习/速刷/记忆检测完整大小卡片堆叠+翻牌后划卡、视频同款自测对勾微光爆闪与错项继续排查、4 套离线可试听音效 |
 | `0.19.8`（R11.2.8） | 28 | `4743f5f` 修复未学习/无计划词库无法直接删除、清空词条后的空词库缺加词与删除入口；词库切换列表支持直删；导入文件默认使用文件名（去扩展名）并支持现场修改 |
 | `0.19.9`（R11.2.9） | 29 | `0a81e1d` 新增坚果云 / 通用 WebDAV 每日全盘自动云备份（含发音、默认流量+保留30次/固定快照回滚、零密钥上云）；修复切词库后底栏「句子」失灵、「今天」趋势气泡与进度条底槽主题适配、7 天趋势 0 值隐藏（已实机 Via 下载覆盖安装并配好坚果云） |
-| `0.19.10`（R11.2.10） | 30 | 取消自测 30 秒倒计时强制交卷（改为真实答题进度条+`5/10/20`题量切换）；新增离线词典单独上传坚果云与换机一键恢复（`qibianci-dict.zip`，不随每日备份重传）；显式开启 `v1/v2/v3` 签名配置（验过 `v2+v3`） |
+| `0.19.10`（R11.2.10） | 30 | `f4f8432` 取消自测 30 秒倒计时强制交卷（改为真实答题进度条+`5/10/20`题量切换）；新增离线词典单独上传坚果云与换机一键恢复（`qibianci-dict.zip`，不随每日备份重传）；显式开启 `v1/v2/v3` 签名配置（验过 `v2+v3`） |
+| `0.19.11`（R11.2.11） | 31 | 难词本单单元 ↔ 总难词本双向同步（不串库）；词库/句库分开记忆；速刷/检测翻牌去倒翻；高优通知渠道+自定义时间+5秒测试通知；6 套预设主图标+上传相册图片生成桌面图标；单库设置页支持清空学习记录 |
 
 ---
 
@@ -88,7 +89,7 @@ qibianci-android-github/
 │   └── assets/model-catalog.json     # 内置模型清单（与 MODEL_CATALOG/model-catalog.json 一致）
 ├── android/app/src/test/java/...     # ModelOperationCoordinatorTest.java + ModelErrorCodesTest.java（17 个 @Test）
 ├── third_party/                      # llama.cpp (1.1.0 / ggml 1.1.1) 与 vulkan-headers
-├── tests/                            # Vitest 单元测试（39 个文件 / 319 个用例）
+├── tests/                            # Vitest 单元测试（40 个文件 / 326 个用例）
 ├── MODEL_CATALOG/                    # 模型清单、校验哈希与下载说明
 ├── DIAGNOSTICS/ & RELEASES/          # 诊断文档、APK SHA256SUMS.txt 与发布记录
 ├── docs/handoff/ & docs/history/     # 交接指南与 R5–R11.2.2 历史快照
@@ -113,7 +114,7 @@ qibianci-android-github/
 > **全新克隆必读**：`android/.gitignore` 排除了 Capacitor 同步产物，克隆后须先运行 `npm.cmd ci` 与 `npm.cmd run sync:android` 才会生成 `android/app/src/main/assets/public` 等文件，且需将外部调试签名 `qibianci-debug.keystore` 放回 `android/app/`（不可入库）才能沿用同签名覆盖升级。
 
 ```powershell
-# 1. 安装依赖与运行全部前端单测（期望 39 文件 / 319 用例通过）
+# 1. 安装依赖与运行全部前端单测（期望 40 文件 / 326 用例通过）
 npm.cmd ci
 npm.cmd test
 
@@ -129,12 +130,12 @@ Set-Location android
 
 ## 5. 测试、发布与诚实验证边界
 
-- **前端单测**：`0.19.10` 当前源码实测 `39` 个测试文件 / `319` 个用例全部通过；Vite 生产构建 `209` 模块通过。
-- **Android JUnit & Debug APK**：`17` 个 JVM 单测与 `assembleDebug` 在本机工具链均已实测通过；`0.19.10 (vc30)` APK 大小为 `19,000,261` B（`aapt`/`zipalign -P 16`/`apksigner v2+v3` 已验）。
+- **前端单测**：`0.19.11` 当前源码实测 `40` 个测试文件 / `326` 个用例全部通过；Vite 生产构建 `210` 模块通过。
+- **Android JUnit & Debug APK**：`17` 个 JVM 单测与 `assembleDebug` 在本机工具链均已实测通过；`0.19.11 (vc31)` APK 大小为 `19,013,490` B（`aapt`/`zipalign -P 16`/`apksigner v2+v3` 已验）。
 - **真机实测边界（严禁虚报）**：
   - `0.19.3` 已完成手机常规验收与 CPU/GPU/自动模式确认，混合推理模式因设备兼容性报错暂搁置。
   - `0.19.9` 已通过手机 Via 浏览器下载覆盖安装并完成坚果云账号配置。
-  - **`0.19.10` 新增的无倒计时自测（含 `5/10/20` 题量切换）与离线词典单独上传/恢复坚果云**已完成自动化单测与 APK 打包，**尚待手机安装 `qibianci-r11.2.10.apk` 真机实测**。
+  - **`0.19.11` 新增的难词本双向同步、分开记住词库/句库、翻牌切卡去倒翻、高优通知/自定义时间/测试通知、6 套主图标切换与自定义图片桌面图标、单库清空学习记录**已完成自动化单测与 APK 打包，**尚待手机安装 `qibianci-r11.2.11.apk` 真机实测**。
   - 遗留未解决项与技术债见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md) 与 [FEATURE_STATUS.md](FEATURE_STATUS.md)。
 
 ---
@@ -144,7 +145,7 @@ Set-Location android
 - **长期接手总入口**：[PROJECT_HANDOVER.md](PROJECT_HANDOVER.md)
 - **项目规则红线**：[AGENTS.md](AGENTS.md)
 - **项目总览与当前状态**：[PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md)、[PROJECT_STATUS.md](PROJECT_STATUS.md)
-- **完整版本演进（R5–R11.2.10）**：[VERSION_HISTORY.md](VERSION_HISTORY.md)
+- **完整版本演进（R5–R11.2.11）**：[VERSION_HISTORY.md](VERSION_HISTORY.md)
 - **功能实现与真机边界**：[FEATURE_STATUS.md](FEATURE_STATUS.md)
 - **系统架构与数据/原生设计**：[ARCHITECTURE.md](ARCHITECTURE.md)
 - **构建、GitHub 工作流与发布**：[BUILD_GUIDE.md](BUILD_GUIDE.md)、[GITHUB_WORKFLOW.md](GITHUB_WORKFLOW.md)、[RELEASES/README.md](RELEASES/README.md)

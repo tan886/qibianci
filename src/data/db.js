@@ -510,6 +510,19 @@ export async function saveProgressEntry(trackId, wordId, patch, part) {
   next.modifiedAt = now();
   track.progress[wordId] = next;
   markTrackDirty(trackId);
+  if (current.marked && !next.marked) {
+    const word = track.words.find((w) => w.id === wordId);
+    if (word?.word) {
+      getBank(stripTrackId(trackId))
+        .then(async (bank) => {
+          if (!isNormalWordBank(bank)) return;
+          if (!(await isWordMarkedInAnyNormalBank(word.word))) {
+            await removeWordFromUnifiedHardBankByText(word.word);
+          }
+        })
+        .catch(() => {});
+    }
+  }
   return next;
 }
 
@@ -595,7 +608,11 @@ export function clearStudyDraft(trackId) {
   return kvDelete(draftKey(trackId));
 }
 
-/** 手动切换难词本标记；无进度时新建 stage=0 的进度条目 */
+/**
+ * 手动切换难词本标记；无进度时新建 stage=0 的进度条目。
+ * - 同步同词库的顺序轨 ↔ 乱序轨
+ * - 若为普通单词库，同步更新记忆检测共用「总难词本」（不同单元之间绝不串词）
+ */
 export async function toggleMark(trackId, wordId, part) {
   const track = await getTrack(trackId);
   if (!track) throw new Error('轨道不存在');
@@ -615,6 +632,50 @@ export async function toggleMark(trackId, wordId, part) {
     track.progress[wordId] = p;
   }
   await persistTrackNow(track);
+
+  const baseId = stripTrackId(trackId);
+  const siblingId = isShuffleTrackId(trackId) ? baseId : shuffleTrackId(baseId);
+  const sibling = await getTrack(siblingId);
+  if (sibling) {
+    const sw = sibling.words.find((w) => w.id === wordId);
+    if (sw) {
+      if (!sibling.progress) sibling.progress = {};
+      const sp = sibling.progress[wordId];
+      if (sp) {
+        sp.marked = p.marked;
+        sp.markedAt = p.markedAt;
+        sp.modifiedAt = ts;
+      } else {
+        sibling.progress[wordId] = {
+          ...blankProgress(sw.part || part || 0, ts),
+          marked: p.marked,
+          markedAt: p.markedAt,
+        };
+      }
+      await persistTrackNow(sibling);
+    }
+  }
+
+  if (word?.word) {
+    const bank = await getBank(baseId);
+    if (isNormalWordBank(bank)) {
+      if (p.marked) {
+        await addWordToUnifiedHardBank({
+          word: word.word,
+          meaning: word.meaning || '',
+          phonetic: word.phonetic || '',
+          pos: word.pos || '',
+          note: word.note || '',
+          syllables: word.syllables || '',
+          example: word.example || '',
+          exampleZh: word.exampleZh || '',
+          sourceBankName: bank.name,
+        });
+      } else if (!(await isWordMarkedInAnyNormalBank(word.word))) {
+        await removeWordFromUnifiedHardBankByText(word.word);
+      }
+    }
+  }
   return p;
 }
 
@@ -696,13 +757,14 @@ export async function updateWordInBank(bankId, wordId, patch = {}) {
   return word;
 }
 
-/** 删除单词/句子：同步两条轨道并删除对应进度；其他词条进度不受影响。 */
-export async function deleteWordFromBank(bankId, wordId) {
+/** 删除单词/句子：同步两条轨道并删除对应进度；若从总难词本删除则同步取消各单元难词标记（不删原词与学习进度）。 */
+export async function deleteWordFromBank(bankId, wordId, { syncUnits = true } = {}) {
   const baseId = stripTrackId(bankId);
   const seq = await getTrack(baseId);
   if (!seq) throw new Error('词库不存在');
   const index = seq.words.findIndex((w) => w.id === wordId);
   if (index < 0) throw new Error('词条不存在');
+  const removedWord = seq.words[index];
   seq.words.splice(index, 1);
   if (seq.progress) delete seq.progress[wordId];
   if (seq.plan) seq.plan.totalWords = seq.words.length;
@@ -716,6 +778,13 @@ export async function deleteWordFromBank(bankId, wordId) {
       if (rnd.progress) delete rnd.progress[wordId];
       if (rnd.plan) rnd.plan.totalWords = rnd.words.length;
       await persistTrackNow(rnd);
+    }
+  }
+
+  if (syncUnits && removedWord?.word) {
+    const bank = await getBank(baseId);
+    if (isUnifiedHardBank(bank)) {
+      await clearWordMarkedAcrossNormalBanks(removedWord.word);
     }
   }
   return { deletedId: wordId };
@@ -786,6 +855,133 @@ export function isUnifiedHardBank(bank) {
     && (bank.kind || 'word') !== 'sentence'
     && (bank.isUnifiedHardBank || String(bank.name || '').trim() === UNIFIED_HARD_BANK_NAME),
   );
+}
+
+/** 判断词库是否为普通单词库（排除句库与统一总难词本） */
+export function isNormalWordBank(bank) {
+  return Boolean(bank && (bank.kind || 'word') !== 'sentence' && !isUnifiedHardBank(bank));
+}
+
+function normalizeWordKey(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** 仅在指定普通词库内标记/取消某个同名单词的难词状态（绝不向其他词库新增词条） */
+export async function setWordMarkedInBank(bankId, wordText, marked) {
+  const key = normalizeWordKey(wordText);
+  if (!key) return { updated: false, prevMarked: false };
+  const baseId = stripTrackId(bankId);
+  const bank = await getBank(baseId);
+  if (!isNormalWordBank(bank)) return { updated: false, prevMarked: false };
+
+  const ts = now();
+  let updated = false;
+  let prevMarked = false;
+  for (const tId of [baseId, shuffleTrackId(baseId)]) {
+    const track = await getTrack(tId);
+    if (!track) continue;
+    let changed = false;
+    if (!track.progress) track.progress = {};
+    for (const w of track.words || []) {
+      if (normalizeWordKey(w.word) !== key) continue;
+      const existing = track.progress[w.id];
+      if (tId === baseId) prevMarked = Boolean(existing?.marked);
+      const nextFlag = Boolean(marked);
+      if (existing) {
+        if (Boolean(existing.marked) !== nextFlag) {
+          existing.marked = nextFlag;
+          existing.markedAt = nextFlag ? ts : 0;
+          existing.modifiedAt = ts;
+          changed = true;
+        }
+      } else if (nextFlag) {
+        track.progress[w.id] = {
+          ...blankProgress(w.part || 0, ts),
+          marked: true,
+          markedAt: ts,
+        };
+        changed = true;
+      }
+    }
+    if (changed) {
+      await persistTrackNow(track);
+      updated = true;
+    }
+  }
+  return { updated, prevMarked };
+}
+
+/** 检查所有普通单词库中是否仍有同名单词被标记为难词 */
+export async function isWordMarkedInAnyNormalBank(wordText) {
+  const key = normalizeWordKey(wordText);
+  if (!key) return false;
+  const banks = await listBanks();
+  for (const bank of banks) {
+    if (!isNormalWordBank(bank)) continue;
+    for (const tId of [bank.id, shuffleTrackId(bank.id)]) {
+      const track = await getTrack(tId);
+      if (!track?.progress) continue;
+      for (const w of track.words || []) {
+        if (normalizeWordKey(w.word) === key && track.progress[w.id]?.marked) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/** 将所有普通单词库中同名单词的难词标记清除（保留原词与七遍学习进度） */
+export async function clearWordMarkedAcrossNormalBanks(wordText) {
+  const key = normalizeWordKey(wordText);
+  if (!key) return 0;
+  const banks = await listBanks();
+  let cleared = 0;
+  for (const bank of banks) {
+    if (!isNormalWordBank(bank)) continue;
+    const res = await setWordMarkedInBank(bank.id, key, false);
+    if (res.updated) cleared += 1;
+  }
+  return cleared;
+}
+
+/** 从统一总难词本按词形移除单词（不反向清除其他单元，供单单元取消难词时调用） */
+export async function removeWordFromUnifiedHardBankByText(wordText) {
+  const key = normalizeWordKey(wordText);
+  if (!key) return false;
+  const hard = await getUnifiedHardBank();
+  if (!hard?.track?.words?.length) return false;
+  const match = hard.track.words.find((w) => normalizeWordKey(w.word) === key);
+  if (!match) return false;
+  await deleteWordFromBank(hard.bank.id, match.id, { syncUnits: false });
+  return true;
+}
+
+/** 幂等扫描所有普通单词库已标难词，补齐到记忆检测「总难词本」 */
+export async function syncUnitHardMarksToUnifiedBank() {
+  const banks = await listBanks();
+  let added = 0;
+  for (const bank of banks) {
+    if (!isNormalWordBank(bank)) continue;
+    const track = await getTrack(bank.id);
+    if (!track?.progress) continue;
+    for (const w of track.words || []) {
+      if (!track.progress[w.id]?.marked) continue;
+      const res = await addWordToUnifiedHardBank({
+        word: w.word,
+        meaning: w.meaning || '',
+        phonetic: w.phonetic || '',
+        pos: w.pos || '',
+        note: w.note || '',
+        syllables: w.syllables || '',
+        example: w.example || '',
+        exampleZh: w.exampleZh || '',
+        sourceBankName: bank.name,
+      });
+      if (res?.added) added += 1;
+    }
+  }
+  return added;
 }
 
 function backfillWordFields(target, source) {
@@ -1075,6 +1271,37 @@ export async function deleteBank(bankId) {
   if ((await kvGet(UNIFIED_HARD_BANK_KEY, '')) === baseId) {
     await kvSet(UNIFIED_HARD_BANK_KEY, '');
   }
+}
+
+/**
+ * 清空单个词库的全部学习记录（保留词库与词条本身）：
+ * 同步清空顺序轨与乱序轨的 progress、studyDraft、markedReviewLog，
+ * 若存在 plan 则重置为第 1 份未完成状态（同时解锁「重新分份」）；
+ * 不影响其他词库与统一总难词本。
+ */
+export async function resetBankProgress(bankId) {
+  const baseId = stripTrackId(bankId);
+  await flushAll();
+  let resetTracks = 0;
+  for (const tId of [baseId, shuffleTrackId(baseId)]) {
+    const track = await getTrack(tId);
+    if (!track) continue;
+    track.progress = {};
+    if (track.plan) {
+      track.plan = {
+        ...track.plan,
+        currentPart: 1,
+        completed: false,
+        completedAt: 0,
+        totalWords: track.words.length,
+      };
+    }
+    await persistTrackNow(track);
+    await clearStudyDraft(tId);
+    await kvDelete(`markedReviewLog:${tId}`);
+    resetTracks += 1;
+  }
+  return { bankId: baseId, resetTracks };
 }
 
 /* ---------------- 备份 ---------------- */

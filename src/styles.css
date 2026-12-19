@@ -7093,3 +7093,142 @@ html[data-motion="reduced"] .st-block-option.correct .st-opt-badge {
 .cb-act-del {
   color: var(--danger);
 }
+
+/* ---------- 0.19.11 自定义桌面图标与定时提醒 ---------- */
+
+.icon-settings-card {
+  padding: 12px;
+}
+
+.icon-sub-label {
+  font-size: 11.5px;
+  margin-bottom: 10px;
+}
+
+.preset-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.preset-icon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--card-2);
+  text-align: center;
+}
+
+.preset-icon-card.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.preset-icon-preview {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 900;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+.preset-icon-preview i {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.preset-icon-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.preset-icon-desc {
+  font-size: 10px;
+  color: var(--hint);
+}
+
+.custom-icon-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
+}
+
+.custom-icon-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.custom-icon-head span {
+  font-size: 11px;
+}
+
+.custom-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.custom-icon-thumb {
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  border: 1px dashed var(--border);
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--hint);
+  overflow: hidden;
+}
+
+.custom-icon-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.custom-icon-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.custom-icon-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reminder-time-input {
+  width: 112px;
+  text-align: center;
+}
+
+.reminder-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 2px 4px;
+}

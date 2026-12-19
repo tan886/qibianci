@@ -6,6 +6,7 @@ import {
   createPlan,
   resplitPlan,
   deleteBank,
+  resetBankProgress,
   removeShuffleTrack,
   isUnifiedHardBank,
   mergeBanksToNewBank,
@@ -38,12 +39,15 @@ async function loadHome() {
   const kind = (await kvGet('homeKind', 'word')) === 'sentence' ? 'sentence' : 'word';
   const banks = allBanks.filter((b) => (b.kind || 'word') === kind);
   if (!banks.length) return { banks: [], allBanks, kind };
-  let bankId = await appRef.getCurrentBankId();
-  let bank = banks.find((b) => b.id === bankId);
+  const kindKey = `currentBankId:${kind}`;
+  const rememberedId = await kvGet(kindKey, '');
+  let bank = rememberedId ? banks.find((b) => b.id === rememberedId) : null;
   if (!bank) {
-    bank = banks[0];
-    await appRef.setCurrentBankId(bank.id);
+    const fallbackId = await appRef.getCurrentBankId();
+    bank = banks.find((b) => b.id === fallbackId) || banks[0];
   }
+  await appRef.setCurrentBankId(bank.id);
+  await kvSet(kindKey, bank.id);
   const overview = await getTrackOverview(bank.id);
   const current = await getCurrentTrack(bank.id);
   const mode = overview.mode;
@@ -389,7 +393,9 @@ export async function renderHome(app) {
         trendSelected = null;
         await kvSet('homeKind', next);
         const all = await listBanks();
-        const target = all.find((b) => (b.kind || 'word') === next);
+        const savedId = await kvGet(`currentBankId:${next}`, '');
+        const target = (savedId ? all.find((b) => b.id === savedId && (b.kind || 'word') === next) : null)
+          || all.find((b) => (b.kind || 'word') === next);
         if (target) await app.setCurrentBankId(target.id);
         const nextData = await loadHome();
         if (seq !== homeSwitchSeq) return;
@@ -771,6 +777,7 @@ async function openPlanSheet(data) {
     <button class="action-row" type="button" data-action="open-wordlist"><span>${totalWords === 0 ? `添加${itemName} / 查看${sentence ? '句表' : '词表'}` : `管理${sentence ? '句表' : '词表'}`}</span><span class="chev">›</span></button>
     ${!sentence && totalWords > 0 ? '<button class="action-row" type="button" data-action="fill-dict"><span>用词典补全音标和释义</span><span class="chev">›</span></button>' : ''}
     ${data.overview.hasShuffle ? '<button class="action-row" type="button" data-action="remove-rnd"><span>删除乱序轨</span><span class="chev">›</span></button>' : ''}
+    ${totalWords > 0 ? '<button class="action-row danger" type="button" data-action="reset-progress"><span>清空学习记录</span><span class="chev">›</span></button>' : ''}
     <button class="action-row danger" type="button" data-action="delete"><span>删除${bankWord}</span><span class="chev">›</span></button>
   `;
 
@@ -830,6 +837,20 @@ async function openPlanSheet(data) {
     await removeShuffleTrack(data.bank.id);
     sheet.close();
     toast('乱序轨已删除');
+    await app.refresh();
+  });
+
+  body.querySelector('[data-action="reset-progress"]')?.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: `清空「${data.bank.name}」的学习记录？`,
+      message: '会清空顺序轨与乱序轨的全部学习进度、复习排期、本库难词标记与学习草稿，并恢复为 0% 未开始。词条本身会完整保留，其他词库与总难词本不受影响。',
+      confirmText: '清空记录',
+      danger: true,
+    });
+    if (!ok) return;
+    await resetBankProgress(data.bank.id);
+    sheet.close();
+    toast('学习记录已清空');
     await app.refresh();
   });
 

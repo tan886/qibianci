@@ -1,18 +1,18 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-> **当前源码基线**：**`0.19.12`**（`R11.2.12` / `versionCode 32`）｜`applicationId`：`com.qibianci.app`
+> **当前源码基线**：**`0.19.13`**（`R11.2.13` / `versionCode 33`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，仓库可见性：**Private**）
 > **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-19** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
-| 应用版本 | `versionName = 0.19.12` / `versionCode = 32`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 应用版本 | `versionName = 0.19.13` / `versionCode = 33`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
 | 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（含 OkHttp WebDAV、AppIcon & 原生 AlarmClock 提醒插件）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.12 同证书可覆盖升级） |
-| 自动化测试 | 前端 Vitest **41 文件 / 331 用例通过**；Android JVM JUnit **17 用例** |
-| 最新测试包 | `qibianci-r11.2.12.apk`（`19,025,211` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.13 同证书可覆盖升级） |
+| 自动化测试 | 前端 Vitest **42 文件 / 336 用例通过**；Android JVM JUnit **17 用例** |
+| 最新测试包 | `qibianci-r11.2.13.apk`（`19,025,925` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
@@ -48,9 +48,9 @@
 
 ---
 
-## 2. 最近版本演进摘要（0.18.0 → 0.19.12）
+## 2. 最近版本演进摘要（0.18.0 → 0.19.13）
 
-> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.12` 由 Git `main` 逐提交追踪。
+> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.13` 由 Git `main` 逐提交追踪。
 
 | 版本 | `vc` | 核心里程碑 |
 |---|---:|---|
@@ -68,7 +68,8 @@
 | `0.19.9`（R11.2.9） | 29 | `0a81e1d` 新增坚果云 / 通用 WebDAV 每日全盘自动云备份（含发音、默认流量+保留30次/固定快照回滚、零密钥上云）；修复切词库后底栏「句子」失灵、「今天」趋势气泡与进度条底槽主题适配、7 天趋势 0 值隐藏（已实机 Via 下载覆盖安装并配好坚果云） |
 | `0.19.10`（R11.2.10） | 30 | `f4f8432` 取消自测 30 秒倒计时强制交卷（改为真实答题进度条+`5/10/20`题量切换）；新增离线词典单独上传坚果云与换机一键恢复（`qibianci-dict.zip`，不随每日备份重传）；显式开启 `v1/v2/v3` 签名配置（验过 `v2+v3`） |
 | `0.19.11`（R11.2.11） | 31 | `83e8862` 难词本单单元 ↔ 总难词本双向同步（不串库）；词库/句库分开记忆；速刷/检测翻牌去倒翻；高优通知渠道+自定义时间+5秒测试通知；6 套预设主图标+上传相册图片生成桌面图标；单库设置页支持清空学习记录 |
-| `0.19.12`（R11.2.12） | 32 | 原生 `AlarmManager.setAlarmClock` 每日提醒引擎彻底修复 Android 12–16 / ColorOS 定时提醒不弹问题（秒清零、WakeLock、开机/升级/权限变更重排）、1 分钟锁屏测试与通知渠道直达；设置页 9 大区块重构为默认收起的单开手风琴抽屉 |
+| `0.19.12`（R11.2.12） | 32 | `79f3ce0` 原生 `AlarmManager.setAlarmClock` 每日提醒引擎彻底修复 Android 12–16 / ColorOS 定时提醒不弹问题（秒清零、WakeLock、开机/升级/权限变更重排）、1 分钟锁屏测试与通知渠道直达；设置页 9 大区块重构为默认收起的单开手风琴抽屉 |
+| `0.19.13`（R11.2.13） | 33 | 全局 LIFO 返回栈 `backStack.js` 与系统侧边返回手势统一拦截（`backButton`）：词库弹窗/管理/合并/确认框/查词/语法/AI 面板逐层关闭，路由按父级返回，检测中安全退出，首页双击回桌面，Web 端支持 `Escape` |
 
 ---
 

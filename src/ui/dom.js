@@ -1,3 +1,5 @@
+import { pushBackHandler, removeBackHandler } from './backStack.js';
+
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
@@ -64,13 +66,19 @@ export function openSheet({ title, subtitle = '', body, footer = '', onClose } =
   const gripEl = overlay.querySelector('.sheet-grip');
 
   let closed = false;
+  let backToken = 0;
   const close = () => {
     if (closed) return;
     closed = true;
+    if (backToken) {
+      removeBackHandler(backToken);
+      backToken = 0;
+    }
     overlay.classList.remove('open');
     setTimeout(() => overlay.remove(), 220);
     onClose?.();
   };
+  backToken = pushBackHandler(() => close());
 
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) close();

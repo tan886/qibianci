@@ -44,6 +44,7 @@ import {
 } from '../core/modelCatalog.js';
 import { App } from '@capacitor/app';
 import { esc, toast, confirmDialog } from './dom.js';
+import { pushBackHandler, removeBackHandler } from './backStack.js';
 
 const MAX_HISTORY = 40;
 let activeAssistantClose = null;
@@ -129,10 +130,15 @@ export async function openAiAssistant(app, contextInput = null) {
   let setupListener = null;
   let setupProgress = '';
   let modelListener = null;
+  let backToken = 0;
 
   function close() {
     if (closed) return;
     closed = true;
+    if (backToken) {
+      removeBackHandler(backToken);
+      backToken = 0;
+    }
     if (activeAssistantClose === close) activeAssistantClose = null;
     overlay.classList.remove('open');
     setTimeout(() => overlay.remove(), 180);
@@ -151,6 +157,7 @@ export async function openAiAssistant(app, contextInput = null) {
   }
 
   activeAssistantClose = close;
+  backToken = pushBackHandler(() => close());
 
   function saveCurrentSession() {
     if (!session) return;

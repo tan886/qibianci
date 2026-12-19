@@ -129,14 +129,17 @@ describe('0.19.12 native AlarmClock reminder & collapsible settings drawers', ()
     expect(css).toContain('.reminder-status-banner');
   });
 
-  it('keeps version synced at 0.19.12 / versionCode 32 across all 3 locations', () => {
+  it('keeps version synced across package.json, build.gradle, and diagnosticsPage.js', () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const gradle = readFileSync(resolve('android/app/build.gradle'), 'utf8');
     const diag = readFileSync(resolve('src/ui/diagnosticsPage.js'), 'utf8');
 
-    expect(pkg.version).toBe('0.19.12');
-    expect(gradle).toContain('versionCode 32');
-    expect(gradle).toContain('versionName "0.19.12"');
-    expect(diag).toContain("const APP_VERSION = '0.19.12';");
+    const gradleVer = gradle.match(/versionName\s+"([^"]+)"/)?.[1];
+    const diagVer = diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1];
+
+    expect(pkg.version).toBeTruthy();
+    expect(gradleVer).toBe(pkg.version);
+    expect(diagVer).toBe(pkg.version);
+    expect(gradle).toMatch(/versionCode\s+\d+/);
   });
 });

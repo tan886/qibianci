@@ -24,14 +24,20 @@ import { renderDiagnostics } from './ui/diagnosticsPage.js';
 import { renderCloudBackup } from './ui/cloudBackupPage.js';
 import { maybeAutoCloudBackup } from './platform/cloudBackup.js';
 import { syncReminder } from './platform/notifications.js';
+import { popBackHandler, closeAllBackHandlers, resolveParentRoute } from './ui/backStack.js';
+import { toast } from './ui/dom.js';
 
 const root = document.querySelector('#app');
 
 const app = {
   root,
   cleanup: null,
+  backHandler: null,
   setCleanup(fn) {
     this.cleanup = fn;
+  },
+  setBackHandler(fn) {
+    this.backHandler = typeof fn === 'function' ? fn : null;
   },
   getRoute() {
     const raw = location.hash.replace(/^#\/?/, '');
@@ -72,6 +78,8 @@ const app = {
 };
 
 let queue = Promise.resolve();
+let lastRenderedRoute = '';
+let lastHomeBackAt = 0;
 
 function scheduleRender() {
   queue = queue.then(render).catch((err) => {
@@ -81,7 +89,36 @@ function scheduleRender() {
   return queue;
 }
 
+async function handleSystemBack() {
+  if (popBackHandler()) return;
+  if (typeof app.backHandler === 'function') {
+    const handled = await app.backHandler();
+    if (handled !== false) return;
+  }
+  const route = app.getRoute();
+  const parent = resolveParentRoute(route, app.getQuery());
+  if (parent) {
+    app.navigate(parent);
+    return;
+  }
+  const nowMs = Date.now();
+  if (nowMs - lastHomeBackAt < 2000) {
+    lastHomeBackAt = 0;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.minimizeApp().catch(() => {});
+    }
+    return;
+  }
+  lastHomeBackAt = nowMs;
+  toast('再滑一次返回桌面', 1800);
+}
+
 async function render() {
+  const route = app.getRoute();
+  if (lastRenderedRoute && route !== lastRenderedRoute) {
+    closeAllBackHandlers();
+  }
+  app.backHandler = null;
   if (app.cleanup) {
     const fn = app.cleanup;
     app.cleanup = null;
@@ -91,7 +128,7 @@ async function render() {
       console.error('页面清理失败', err);
     }
   }
-  const route = app.getRoute();
+  lastRenderedRoute = route;
   if (route === 'import') {
     await renderImport(app);
   } else if (route === 'review-list') {
@@ -138,6 +175,9 @@ async function boot() {
   if (settings.reminder) syncReminder(true, settings.reminderTime).catch(() => {});
 
   window.addEventListener('hashchange', () => scheduleRender());
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') popBackHandler();
+  });
   if (!location.hash) history.replaceState(null, '', '#/home');
   scheduleRender();
 
@@ -146,6 +186,9 @@ async function boot() {
     maybeAutoCloudBackup({ reason: 'boot' }).catch(() => {});
   }, 3000);
   if (Capacitor.isNativePlatform()) {
+    CapApp.addListener('backButton', () => {
+      handleSystemBack().catch(() => {});
+    }).catch(() => {});
     CapApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         maybeAutoCloudBackup({ reason: 'resume' }).catch(() => {});

@@ -323,6 +323,7 @@ export async function renderMemoryCheck(app) {
   function renderSetup() {
     stopTimer();
     clearVisibilityHandler();
+    app.setBackHandler?.(null);
     state.view = 'setup';
 
     const chosen = getSelectedEntries();
@@ -1083,6 +1084,11 @@ export async function renderMemoryCheck(app) {
       }
     });
 
+    app.setBackHandler?.(() => {
+      app.root.querySelector('[data-action="quit"]')?.click();
+      return true;
+    });
+
     app.root.querySelector('[data-action="quit"]')?.addEventListener('click', async () => {
       stopTimer();
       clearVisibilityHandler();
@@ -1099,6 +1105,7 @@ export async function renderMemoryCheck(app) {
     stopTimer();
     clearVisibilityHandler();
     stopPlaying();
+    app.setBackHandler?.(null);
     state.view = 'done';
 
     app.root.innerHTML = `

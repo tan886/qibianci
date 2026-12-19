@@ -439,6 +439,11 @@ export async function renderSettings(app) {
   });
 
   await wireTtsSettings(app);
+  const prevCleanup = app.cleanup;
+  app.setCleanup?.(async () => {
+    if (app.getRoute() !== 'settings') activeDrawerId = null;
+    await prevCleanup?.();
+  });
   wireAiSettings(app);
   enhanceLiquidSliders(app.root);
   wireDictImport(app);

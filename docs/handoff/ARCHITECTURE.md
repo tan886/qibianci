@@ -1,4 +1,4 @@
-# 技术架构（已同步至 `0.19.14` / `R11.2.14` 真实结构）
+# 技术架构（已同步至 `0.19.15` / `R11.2.15` 真实结构）
 
 > 完整架构图与最新细节同步维护于根目录 **[ARCHITECTURE.md](../../ARCHITECTURE.md)** 与 **[PROJECT_HANDOVER.md](../../PROJECT_HANDOVER.md)**。
 

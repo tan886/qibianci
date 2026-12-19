@@ -1,4 +1,4 @@
-# 项目状态（已同步至 2026-12-19 / `0.19.14` / `vc34`）
+# 项目状态（已同步至 2026-12-19 / `0.19.15` / `vc35`）
 
 > 详尽状态请优先查看根目录 **[FEATURE_STATUS.md](../../FEATURE_STATUS.md)**、**[VERSION_HISTORY.md](../../VERSION_HISTORY.md)** 与 **[PROJECT_HANDOVER.md](../../PROJECT_HANDOVER.md)**。
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名 | 七遍词 |
 | applicationId | `com.qibianci.app` |
-| versionName | `0.19.14`（`R11.2.14`） |
-| versionCode | `34` |
+| versionName | `0.19.15`（`R11.2.15`） |
+| versionCode | `35` |
 | ABI | `arm64-v8a` |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 36 |
 | 包类型 | Capacitor 8 混合应用（Web 前端 + Android 原生插件 + JNI/llama.cpp） |

@@ -14,7 +14,7 @@ export async function openSplitDialog({
   const def = defaultPartsSelection(total, perPart);
   let parts = def.preset || def.custom || 1;
   let isPreset = !!def.preset;
-  let sequential = false;
+  let shuffle = false;
 
   const body = document.createElement('div');
   body.className = 'split-dialog';
@@ -31,19 +31,14 @@ export async function openSplitDialog({
     </div>
     <div class="split-hint" data-hint></div>
 
-    <button class="option-card" type="button" data-even>
-      <span class="option-radio"></span>
-      <span class="option-text"><b>均匀分配到每份</b><small>按原顺序轮询分发，每份数量相近</small></span>
-    </button>
-
     <div class="switch-row">
-      <span class="option-text"><b>不打乱${unit}顺序</b><small>从最前面开始，一段一段往后切</small></span>
+      <span class="option-text"><b>打乱${unit}顺序</b><small data-shuffle-sub>关闭：按原顺序切块分份；开启：随机洗牌后再分份（1 份也会打乱）</small></span>
       <label class="switch">
-        <input type="checkbox" data-seq />
+        <input type="checkbox" data-shuffle />
         <span class="switch-track"></span>
       </label>
     </div>
-    <div class="split-note" data-seq-note hidden>已按原顺序切块分份 —— 上面的分配不再生效</div>
+    <div class="split-note" data-shuffle-note></div>
   `;
 
   const sheet = openSheet({
@@ -55,19 +50,19 @@ export async function openSplitDialog({
 
   const hint = body.querySelector('[data-hint]');
   const customInput = body.querySelector('.custom-input');
-  const evenCard = body.querySelector('[data-even]');
-  const seqSwitch = body.querySelector('[data-seq]');
-  const seqNote = body.querySelector('[data-seq-note]');
+  const shuffleSwitch = body.querySelector('[data-shuffle]');
+  const shuffleNote = body.querySelector('[data-shuffle-note]');
   const clamp = (n) => Math.max(1, Math.min(Math.max(1, total), Math.floor(Number(n) || 1)));
 
   const paint = () => {
     body.querySelectorAll('[data-preset]').forEach((btn) => {
       const n = Number(btn.dataset.preset);
-      btn.classList.toggle('selected', isPreset && !sequential && n === parts);
+      btn.classList.toggle('selected', isPreset && n === parts);
     });
-    evenCard.classList.toggle('selected', !sequential);
-    seqSwitch.checked = sequential;
-    seqNote.hidden = !sequential;
+    shuffleSwitch.checked = shuffle;
+    shuffleNote.textContent = shuffle
+      ? `已开启随机打乱：全部${unit}先洗牌再分份，第 1 个${unit}也会随机变化`
+      : `当前按原顺序切块：从第 1 个${unit}开始依次往后学`;
     hint.textContent = `分为 ${parts} 份，每份约 ${averagePartSize(total, parts)} 个${unit}`;
   };
 
@@ -88,19 +83,14 @@ export async function openSplitDialog({
     paint();
   });
 
-  evenCard.addEventListener('click', () => {
-    sequential = false;
-    paint();
-  });
-
-  seqSwitch.addEventListener('change', () => {
-    sequential = seqSwitch.checked;
+  shuffleSwitch.addEventListener('change', () => {
+    shuffle = shuffleSwitch.checked;
     paint();
   });
 
   sheet.footer.querySelector('[data-confirm]').addEventListener('click', async () => {
     try {
-      await onConfirm({ partCount: parts, mode: sequential ? 'sequential' : 'even' });
+      await onConfirm({ partCount: parts, mode: shuffle ? 'shuffle' : 'sequential' });
       sheet.close();
     } catch (err) {
       toast(err.message || '操作失败');

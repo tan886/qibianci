@@ -352,10 +352,13 @@ export async function createPlan(bankId, { partCount = 10, mode = 'even' } = {})
   const parts = clampPartCount(partCount, total);
   const buckets = splitIntoParts(track.words, parts, mode);
 
-  // 只写 part，不改变单词表原有顺序（取词按 part 过滤时仍是原顺序）
+  // 只写 part；当显式选择 shuffle 时真正重排词表顺序（1 份也会打乱）
   buckets.forEach((bucket, i) => {
     for (const w of bucket) w.part = i + 1;
   });
+  if (mode === 'shuffle') {
+    track.words = buckets.flat();
+  }
 
   const plan = {
     bankId,
@@ -398,6 +401,9 @@ export async function resplitPlan(trackId, { partCount = 10, mode = 'even' } = {
   buckets.forEach((bucket, i) => {
     for (const w of bucket) w.part = i + 1;
   });
+  if (mode === 'shuffle') {
+    track.words = buckets.flat();
+  }
   track.plan = {
     ...track.plan,
     totalWords: total,

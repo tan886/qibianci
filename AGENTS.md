@@ -6,7 +6,7 @@
 
 - 项目：七遍词（自用离线英语学习 Android APP）
 - 包名：`com.qibianci.app`
-- 当前版本：`0.19.14` / versionCode `34`（`R11.2.14`，三处同步：`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js`）
+- 当前版本：`0.19.15` / versionCode `35`（`R11.2.15`，三处同步：`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js`）
 - 技术栈：Capacitor 8 + 原生 ES Module 前端 + Android Java 插件 + JNI/llama.cpp（Vulkan 可选）
 - 当前基线源码：本仓库根目录，**不是**示例工程，也不是 R9/R10 旧版；交接总入口见 `PROJECT_HANDOVER.md`
 

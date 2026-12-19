@@ -1,11 +1,11 @@
 # 七遍词版本历史与历史成果档案
 
-> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.14`）及 19 个本机留存 APK 的实测元信息。
-> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.14）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
+> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.15`）及 20 个本机留存 APK 的实测元信息。
+> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.15）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
 
 ---
 
-## 一、迭代版本演进总表（R5 → R11.2.14）
+## 一、迭代版本演进总表（R5 → R11.2.15）
 
 > 早期重构阶段记录见 `docs/history/00-项目总览/进度日志.md`（包含阶段 2 `versionCode 1`、阶段 3 `0.3.0 / versionCode 3` 等）。以下为 R5 起完整可核实序列：
 
@@ -33,11 +33,12 @@
 | **R11.2.11** | `0.19.11` | `31` | v3 | 40 / 326 | 17 | `83e8862` | 难词本单单元 ↔ 总难词本双向精准同步（绝不串库，含历史补齐）；主页分开记住单词/句子上次所选词库；速刷与记忆检测切卡瞬时复位去倒翻；高优通知渠道+自定义时间+5秒测试通知+精确闹钟引导；6 套预设主桌面图标切换+上传相册任意图片生成桌面快捷图标；单库设置页支持清空学习记录 |
 | **R11.2.12** | `0.19.12` | `32` | v3 | 41 / 331 | 17 | `79f3ce0` | 新增原生 Android `AlarmManager.setAlarmClock` 每日提醒引擎（`ReminderScheduler` / `ReminderAlarmReceiver` / `ReminderBootReceiver` / `ReminderPlugin` / `ic_stat_reminder.xml`），修复 Android 12–16 / ColorOS 定时提醒不弹与 `DateMatch` 秒数未清零问题；新增提醒状态横幅、1 分钟锁屏测试与通知渠道设置直达；修复备份恢复漏传 `reminderTime` 与回前台自动重排；设置页 9 大区块重构为默认收起的单开手风琴抽屉 |
 | **R11.2.13** | `0.19.13` | `33` | v3 | 42 / 336 | 17 | `7d2ef8e` | 新增全局 LIFO 返回栈 `backStack.js` 与系统侧边返回手势统一拦截（`App.addListener('backButton')`），全量接入 `openSheet` / `confirmDialog` / `aiAssistant`；路由切换自动清空孤立浮层并按父级精确返回，`memoryCheck` 检测中安全退出，`settings` 侧滑退出同步收起抽屉，首页双击返回桌面，Web 端支持 `Escape` 关闭浮层 |
-| **R11.2.14**（当前） | **`0.19.14`** | **`34`** | **v3** | **43 / 345** | **17** | 本次提交 | 修复未分份/未开始学习单元难词本直达与免计划复习（自动展开面板、`wordlist?tab=marked`、`markedMode`）；记忆检测默认仅勾当前词库并提供顶/底双「开始检测」按钮；新学第 2 遍记忆科学化升级（错词/模糊优先 + 组内乱序打破首尾回声 + 最小组大小防切碎 + `smartRepeat` 组内近距插入与去重 + 内存 `track.progress` 同步） |
+| **R11.2.14** | `0.19.14` | `34` | v3 | 43 / 345 | 17 | `2f08ee1` | 修复未分份/未开始学习单元难词本直达与免计划复习（自动展开面板、`wordlist?tab=marked`、`markedMode`）；记忆检测默认仅勾当前词库并提供顶/底双「开始检测」按钮；新学第 2 遍记忆科学化升级（错词/模糊优先 + 组内乱序打破首尾回声 + 最小组大小防切碎 + `smartRepeat` 组内近距插入与去重 + 内存 `track.progress` 同步） |
+| **R11.2.15**（当前） | **`0.19.15`** | **`35`** | **v3** | **44 / 350** | **17** | 本次提交 | 方案 A 改造分份弹窗：新增清晰「打乱词顺序」开关，开启后 `shuffleParts` 执行真正 Fisher-Yates 洗牌并重排 `track.words`（哪怕 1 份也会打乱），关闭严格按原顺序切块分份 |
 
 ---
 
-## 二、0.18.0 → 0.19.14 历史版本逐版变更详录
+## 二、0.18.0 → 0.19.15 历史版本逐版变更详录
 
 > 以下系统整理自 `0.18.0` 之后所有可由 Git 提交、源码、测试文件与归档报告核实的变更，涵盖功能、UI、数据、AI/TTS、原生 JNI、构建与测试。
 
@@ -204,9 +205,17 @@
   - 修复 `commitNewWords()` 写入 `stage=2` 后未刷新闭包 `track.progress` 导致第 2 遍内标记/撤销/详情不同步的问题；草稿持久化 `groupEnd` 与 `pass1Ratings`。
 - **测试与验证**：新增 `tests/upgrade-01914.test.js`（9 项用例），将 `upgrade-01913.test.js` 版本断言改为三处一致性校验，Vitest **43 文件 / 345 用例全过**；Vite 212 模块构建、`gradlew.bat assembleDebug`（16s）、`aapt`、`zipalign -c -P 16 4` 与 `apksigner v2+v3` 通过（**已提交，待真机实测**）。
 
+### 2.18 `0.19.15`（R11.2.15 / `vc35`，本次提交 · `2026-12-19`）
+- **方案 A：分份弹窗「打乱词顺序」真洗牌改造（`src/core/split.js`、`src/data/db.js`、`src/ui/splitDialog.js`）**：
+  - 修复原「均匀分配 / 不打乱顺序」在小词表（1 份）及多份（仅轮询未洗牌）下开和关开头顺序相同的误导问题。
+  - `split.js` 新增 `shuffleParts()`（Fisher-Yates 真洗牌 + 切块；`Math.random` 下小表若恰好撞原序则自动交换首尾），`splitIntoParts` 支持 `mode = 'shuffle'`（保留 `'even'` 兼容旧测试）。
+  - `db.js` 的 `createPlan` 与 `resplitPlan` 在 `mode === 'shuffle'` 时同步写回重排后的 `track.words = buckets.flat()`，确保 1 份也会真正打乱出词顺序。
+  - `splitDialog.js` 简化为单一清晰的「打乱词/句顺序」开关（默认关 = 原顺序切块；开启 = 真洗牌后再分份），并动态显示提示文案。
+- **测试与验证**：新增 `tests/upgrade-01915.test.js`（5 项用例，含 IndexedDB 真洗牌验证），Vitest **44 文件 / 350 用例全过**；Vite 212 模块构建、`gradlew.bat assembleDebug`（18s）、`aapt`、`zipalign -c -P 16 4` 与 `apksigner v2+v3` 通过（**已提交，待真机实测**）。
+
 ---
 
-## 三、本机留存 APK 实测档案（19 个 APK 档案，R11–R11.2.14 十七个由工具链实测）
+## 三、本机留存 APK 实测档案（20 个 APK 档案，R11–R11.2.15 十八个由工具链实测）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -228,16 +237,17 @@
 | **R11.2.11** | `0.19.11` / `31` | `19,013,490` | `1a87d6c6170cfae2147933b0a787c47ffddd171b0b9759d9e9b977cf9e9e571e` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.11.apk` |
 | **R11.2.12** | `0.19.12` / `32` | `19,025,211` | `a43bc77a7371910829636fde13383895191b34807cfe162541e6641b497de559` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.12.apk` |
 | **R11.2.13** | `0.19.13` / `33` | `19,025,925` | `debcdb176b40b35cb2e9f939877991b708c8fce8bc0f66bc9fc2856e8b27ff25` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.13.apk` |
-| **R11.2.14**（当前） | **`0.19.14` / `34`** | **`20,287,825`** | **`7cc28da25d838c66c1ec4712f85848ccce4a0ca35a98f88037169aec9cbc8269`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.14.apk` |
+| **R11.2.14** | `0.19.14` / `34` | `20,287,825` | `7cc28da25d838c66c1ec4712f85848ccce4a0ca35a98f88037169aec9cbc8269` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.14.apk` |
+| **R11.2.15**（当前） | **`0.19.15` / `35`** | **`19,027,498`** | **`5fb68e5d29ae0aa47ad9d1a0fccd648d3d452e9dc8dbc602f6cf1846ea2afab3`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.15.apk` |
 
-- **共同签名信息（19 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
-- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.14 十七个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
+- **共同签名信息（20 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
+- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.15 十八个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
 
 ---
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 34`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 35`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

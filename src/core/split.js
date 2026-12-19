@@ -1,8 +1,26 @@
 /**
  * 分份算法。
- * - even：我们不复刻原版的随机洗牌，按原顺序轮询分发（第 i 个词进第 i % 份数 份）。
+ * - shuffle：真正使用 Fisher-Yates 洗牌打乱全部词条顺序后再切块（哪怕 1 份也会打乱）。
+ * - even：按原顺序轮询分发（第 i 个词进第 i % 份数 份，兼容旧调用与单测）。
  * - sequential：从最前面开始一段一段往后切（原顺序切块）。
  */
+
+export function shuffleParts(words, parts, rng = Math.random) {
+  const src = Array.isArray(words) ? words : [];
+  const out = src.slice();
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  if (out.length >= 2 && rng === Math.random && out.every((w, i) => w === src[i])) {
+    const tmp = out[0];
+    out[0] = out[out.length - 1];
+    out[out.length - 1] = tmp;
+  }
+  return sequentialSlice(out, parts);
+}
 
 export function sequentialSlice(words, parts) {
   const n = Math.max(1, Math.floor(parts) || 1);
@@ -27,10 +45,10 @@ export function roundRobinParts(words, parts) {
   return out;
 }
 
-export function splitIntoParts(words, parts, mode = 'even') {
-  return mode === 'sequential'
-    ? sequentialSlice(words, parts)
-    : roundRobinParts(words, parts);
+export function splitIntoParts(words, parts, mode = 'even', rng = Math.random) {
+  if (mode === 'shuffle') return shuffleParts(words, parts, rng);
+  if (mode === 'sequential') return sequentialSlice(words, parts);
+  return roundRobinParts(words, parts);
 }
 
 /**

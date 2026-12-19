@@ -19,6 +19,7 @@ import { bumpDailyCounter } from '../data/counters.js';
 import { enrichWords } from '../data/dict.js';
 import { now } from '../core/clock.js';
 import { STUDY, MINUTE, HOUR } from '../core/constants.js';
+import { calcStudyGroupSize, buildPass2ReviewIds } from '../core/studyOrder.js';
 import { createCard } from './card.js';
 import { esc, toast, formatClock } from './dom.js';
 import { openMeaningEditor } from './wordEditor.js';
@@ -101,30 +102,38 @@ export async function renderStudy(app) {
   }
 
   const ts = now();
-  const groupSize = Math.max(1, Math.ceil(queue.length / 5));
+  const groupSize = calcStudyGroupSize(queue.length, { sentence });
+  const initCursor = Math.max(0, Math.min(queue.length, restored?.cursor ?? 0));
+  const initGroupStart = restored?.groupStart ?? Math.floor(initCursor / groupSize) * groupSize;
+  const safeGroupStart = initGroupStart > initCursor ? 0 : initGroupStart;
+  const rawGroupEnd = Number(restored?.groupEnd);
+  const initGroupEnd = Number.isFinite(rawGroupEnd) && rawGroupEnd >= initCursor && rawGroupEnd > safeGroupStart
+    ? Math.min(rawGroupEnd, queue.length)
+    : Math.min(safeGroupStart + groupSize, queue.length);
   const session = {
     trackId,
     part,
     queue,
     groupSize,
-    cursor: Math.max(0, Math.min(queue.length, restored?.cursor ?? 0)),
+    cursor: initCursor,
     phase: restored?.phase === 'review' ? 'review' : 'study',
     studiedIds: new Set(restored?.studiedIds || []),
-    groupStart: restored?.groupStart ?? Math.floor((restored?.cursor ?? 0) / groupSize) * groupSize,
-    groupNo: restored?.groupNo ?? Math.floor((restored?.cursor ?? 0) / groupSize) + 1,
+    groupStart: safeGroupStart,
+    groupEnd: initGroupEnd,
+    groupNo: restored?.groupNo ?? Math.floor(initCursor / groupSize) + 1,
     groupStartAt: restored?.groupStartAt ?? ts,
     totalStartAt: restored?.totalStartAt ?? ts,
     totalUp: !!restored?.totalUp,
     reviewIds: (restored?.reviewIds || []).filter((id) => track.words.some((w) => w.id === id)),
     reviewIndex: restored?.reviewIndex ?? 0,
     reviewGroupNo: restored?.reviewGroupNo ?? 1,
+    pass1Ratings: new Map(Object.entries(restored?.pass1Ratings || {})),
     seen: [],
     repeated: new Map(),
     finished: false,
     settings,
   };
 
-  if (session.groupStart > session.cursor) session.groupStart = 0;
   if (session.groupNo < 1) session.groupNo = 1;
 
   const displayMap = sentence ? null : await enrichWords(queue);
@@ -237,7 +246,11 @@ export async function renderStudy(app) {
 
   async function commitNewWords() {
     const n = await commitStudiedWords(session.trackId, [...session.studiedIds], session.part);
-    if (n) await bumpDailyCounter(session.trackId, 'new', n);
+    if (n) {
+      await bumpDailyCounter(session.trackId, 'new', n);
+      const refreshed = await getTrack(session.trackId);
+      if (refreshed?.progress) track.progress = refreshed.progress;
+    }
     return n;
   }
 
@@ -285,7 +298,7 @@ export async function renderStudy(app) {
       showCurrentStudyWord({ enterFrom });
       return;
     }
-    const groupEnd = Math.min(session.groupStart + session.groupSize, session.queue.length);
+    const groupEnd = Math.min(session.groupEnd, session.queue.length);
     const deckCount = Math.max(1, groupEnd - session.cursor);
     card.setWord(displayOf(word), progressOf(word), { expanded: false, deckCount, enterFrom });
     // 切换句子时停止上一句的朗读，避免旧句继续播放。
@@ -372,6 +385,10 @@ export async function renderStudy(app) {
           prevCursor: session.cursor,
           prevReviewIndex: session.reviewIndex,
           prevQueueLen: session.queue.length,
+          prevQueue: session.queue.slice(),
+          prevGroupEnd: session.groupEnd,
+          hadPass1Rating: session.pass1Ratings.has(word.id),
+          prevPass1Rating: session.pass1Ratings.get(word.id),
           wasStudied: session.studiedIds.has(word.id),
           prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
           hadRepeated: session.repeated.has(word.id),
@@ -382,20 +399,23 @@ export async function renderStudy(app) {
 
         await applyRating(word, rating, false);
         session.studiedIds.add(word.id);
+        session.pass1Ratings.set(word.id, rating);
         rememberSeen(word);
 
         if (rating === 'unfamiliar' && session.settings.smartRepeat) {
           const count = session.repeated.get(word.id) || 0;
           if (count < 3) {
             session.repeated.set(word.id, count + 1);
-            session.queue.push(word);
+            const insertAt = Math.min(session.cursor + 3, session.groupEnd, session.queue.length);
+            session.queue.splice(insertAt, 0, word);
+            session.groupEnd = Math.min(session.queue.length, session.groupEnd + 1);
             toast('已加入加练，稍后再出现一次');
           }
         }
 
         session.cursor += 1;
         await saveDraft();
-        const groupDone = session.cursor >= session.groupStart + session.groupSize
+        const groupDone = session.cursor >= session.groupEnd
           || session.cursor >= session.queue.length;
         if (groupDone) {
           await enterReview();
@@ -449,17 +469,19 @@ export async function renderStudy(app) {
     session.phase = 'review';
     session.reviewGroupNo = session.groupNo;
     await commitNewWords();
-    session.reviewIds = session.queue
+    const groupSlice = session.queue
       .slice(session.groupStart, session.cursor)
-      .filter((w) => session.studiedIds.has(w.id))
-      .map((w) => w.id);
+      .filter((w) => session.studiedIds.has(w.id));
+    const lastStudiedId = groupSlice.length ? groupSlice[groupSlice.length - 1].id : '';
+    const { ids, weakCount } = buildPass2ReviewIds(groupSlice, session.pass1Ratings, { lastWordId: lastStudiedId });
+    session.reviewIds = ids;
     session.reviewIndex = 0;
     await saveDraft();
     if (!session.reviewIds.length) {
       await afterReview();
       return;
     }
-    toast('第 2 遍 · 立刻复习');
+    toast(weakCount > 0 ? '第 2 遍 · 错词优先乱序巩固' : '第 2 遍 · 乱序立刻巩固');
     showReviewCard();
   }
 
@@ -477,6 +499,7 @@ export async function renderStudy(app) {
     syncUndoBtn();
     session.groupNo += 1;
     session.groupStart = session.cursor;
+    session.groupEnd = Math.min(session.groupStart + session.groupSize, session.queue.length);
     session.groupStartAt = now();
     session.reviewIds = [];
     session.reviewIndex = 0;
@@ -560,6 +583,10 @@ export async function renderStudy(app) {
         prevCursor: session.cursor,
         prevReviewIndex: session.reviewIndex,
         prevQueueLen: session.queue.length,
+        prevQueue: session.queue.slice(),
+        prevGroupEnd: session.groupEnd,
+        hadPass1Rating: session.pass1Ratings.has(word.id),
+        prevPass1Rating: session.pass1Ratings.get(word.id),
         wasStudied: session.studiedIds.has(word.id),
         prevProgress: track.progress[word.id] ? { ...track.progress[word.id] } : null,
         hadRepeated: session.repeated.has(word.id),
@@ -575,7 +602,7 @@ export async function renderStudy(app) {
       if (session.phase === 'study') {
         session.cursor += 1;
         await saveDraft();
-        if (session.cursor >= session.groupStart + session.groupSize
+        if (session.cursor >= session.groupEnd
           || session.cursor >= session.queue.length) {
           await enterReview();
         } else {
@@ -604,7 +631,14 @@ export async function renderStudy(app) {
     stopPlaying();
     triggerRatingHaptic('unfamiliar').catch(() => {});
 
-    session.queue.length = snap.prevQueueLen;
+    if (Array.isArray(snap.prevQueue)) {
+      session.queue = snap.prevQueue;
+    } else {
+      session.queue.length = snap.prevQueueLen;
+    }
+    if (Number.isFinite(snap.prevGroupEnd)) session.groupEnd = snap.prevGroupEnd;
+    if (snap.hadPass1Rating) session.pass1Ratings.set(snap.wordId, snap.prevPass1Rating);
+    else session.pass1Ratings.delete(snap.wordId);
     if (!snap.wasStudied) session.studiedIds.delete(snap.wordId);
     if (snap.hadRepeated) session.repeated.set(snap.wordId, snap.prevRepeated);
     else session.repeated.delete(snap.wordId);
@@ -672,6 +706,7 @@ export async function renderStudy(app) {
       phase: session.phase,
       studiedIds: [...session.studiedIds],
       groupStart: session.groupStart,
+      groupEnd: session.groupEnd,
       groupNo: session.groupNo,
       groupStartAt: session.groupStartAt,
       totalStartAt: session.totalStartAt,
@@ -679,6 +714,7 @@ export async function renderStudy(app) {
       reviewIds: session.reviewIds,
       reviewIndex: session.reviewIndex,
       reviewGroupNo: session.reviewGroupNo,
+      pass1Ratings: Object.fromEntries(session.pass1Ratings),
     };
   }
 
@@ -767,7 +803,7 @@ export async function renderStudy(app) {
     else await afterReview();
   } else if (session.cursor >= session.queue.length) {
     await afterReview();
-  } else if (session.cursor >= session.groupStart + session.groupSize) {
+  } else if (session.cursor >= session.groupEnd) {
     await enterReview();
   } else {
     showCurrentStudyWord();

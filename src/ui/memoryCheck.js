@@ -228,10 +228,11 @@ export async function renderMemoryCheck(app) {
   });
 
   await syncUnitHardMarksToUnifiedBank().catch(() => {});
-  const [allBanks, initialHardInfo, settings] = await Promise.all([
+  const [allBanks, initialHardInfo, settings, currentBankId] = await Promise.all([
     listBanks(),
     getUnifiedHardBank(),
     getSettings(),
+    app.getCurrentBankId(),
   ]);
   if (disposed) return;
 
@@ -258,11 +259,18 @@ export async function renderMemoryCheck(app) {
     return;
   }
 
+  const activeUnit = currentBankId
+    ? nonEmptyUnits.find((u) => u.bank.id === currentBankId)
+    : null;
+  const initialSelectedIds = activeUnit
+    ? [activeUnit.bank.id]
+    : (nonEmptyUnits.length ? [nonEmptyUnits[0].bank.id] : []);
+
   const state = {
     view: 'setup',
     sessionKind: 'units',
     hardInfo: initialHardInfo,
-    selectedIds: new Set(nonEmptyUnits.map((u) => u.bank.id)),
+    selectedIds: new Set(initialSelectedIds),
     mode: normalizeMemoryCheckMode(settings.memoryCheckMode),
     timeoutSec: normalizeMemoryCheckSec(settings.memoryCheckSec),
     shuffle: settings.memoryCheckOrder === 'rnd',
@@ -406,6 +414,12 @@ export async function renderMemoryCheck(app) {
         </div>
 
         ${nonEmptyUnits.length > 0 ? `
+          <div class="mc-setup-foot mc-setup-foot-top">
+            <button class="primary-btn wide" type="button" data-action="start" ${previewQueue.length === 0 ? 'disabled' : ''}>
+              开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）
+            </button>
+          </div>
+
           <div class="mc-unit-bar">
             <span class="mc-unit-summary">已选 ${chosen.length} / ${nonEmptyUnits.length} 个单元</span>
             <div class="mc-unit-ops">
@@ -463,10 +477,9 @@ export async function renderMemoryCheck(app) {
       state.timeoutSec = normalizeMemoryCheckSec(raw);
       persistPrefs({ memoryCheckSec: state.timeoutSec });
       syncTimeControlsInDom(syncInput);
-      const startBtn = app.root.querySelector('[data-action="start"]');
-      if (startBtn) {
+      app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
         startBtn.textContent = `开始检测（共 ${previewQueue.length} 词 · ${formatSecLabel(state.timeoutSec)}秒限时）`;
-      }
+      });
     };
 
     app.root.querySelectorAll('[data-time-preset]').forEach((btn) => {
@@ -523,7 +536,12 @@ export async function renderMemoryCheck(app) {
         toast(kind === 'hard-eliminate' ? '难词本还是空的' : '请至少选择一个包含单词的单元');
         return;
       }
-      if (btn) {
+      if (kind === 'units') {
+        app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
+          startBtn.disabled = true;
+          startBtn.textContent = '准备词库中…';
+        });
+      } else if (btn) {
         btn.disabled = true;
         btn.textContent = '准备词库中…';
       }
@@ -561,8 +579,10 @@ export async function renderMemoryCheck(app) {
       }
     }
 
-    app.root.querySelector('[data-action="start"]')?.addEventListener('click', (e) => {
-      launchSession('units', getSelectedEntries(), e.currentTarget);
+    app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
+      startBtn.addEventListener('click', (e) => {
+        launchSession('units', getSelectedEntries(), e.currentTarget);
+      });
     });
 
     app.root.querySelector('[data-action="start-hard-eliminate"]')?.addEventListener('click', async (e) => {

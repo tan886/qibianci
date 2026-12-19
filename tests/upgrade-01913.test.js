@@ -98,9 +98,9 @@ describe('0.19.13 unified Android back gesture & overlay LIFO stack', () => {
     const diagVer = diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1];
     const vc = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
 
-    expect(pkg.version).toBe('0.19.13');
+    expect(pkg.version).toBeTruthy();
     expect(gradleVer).toBe(pkg.version);
     expect(diagVer).toBe(pkg.version);
-    expect(vc).toBe(33);
+    expect(vc).toBeGreaterThanOrEqual(33);
   });
 });

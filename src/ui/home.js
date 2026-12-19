@@ -57,6 +57,11 @@ async function loadHome() {
   const ts = now();
   const groups = calcUpcomingReviews(progress, ts);
   const trends = await getTrendPair(trendRange, ts);
+  const markedCount = (current?.words || []).filter((w) => progress[w.id]?.marked).length;
+  const freeCount = (current?.words || []).filter((w) => {
+    const p = progress[w.id];
+    return p && Number(p.stage) >= 7 && p.firstStudyAt;
+  }).length;
   return {
     banks,
     allBanks,
@@ -73,6 +78,8 @@ async function loadHome() {
     due: totalDueCount(progress, ts),
     groups,
     dueGroups: groups.filter((g) => g.due),
+    markedCount,
+    freeCount,
     hasProgress: Object.values(progress).some((p) => p && Number(p.stage) >= 2),
   };
 }
@@ -100,6 +107,22 @@ function dueBarText(data, unit = '词') {
       title: '暂无到期复习',
       sub: `第${next.part}份 · ${next.label} · ${formatRemaining(next.nextReviewAt - data.now)}后可开始`,
       cta: '提前复习 →',
+      cls: 'amber',
+    };
+  }
+  if (data.markedCount > 0) {
+    return {
+      title: '暂无到期复习',
+      sub: `本单元难词本有 ${data.markedCount} ${unit} · 可直接查看或复习`,
+      cta: '难词本 →',
+      cls: 'amber',
+    };
+  }
+  if (data.freeCount > 0) {
+    return {
+      title: '暂无到期复习',
+      sub: `已有 ${data.freeCount} ${unit} 可自主复习`,
+      cta: '更多复习 →',
       cls: 'amber',
     };
   }
@@ -430,8 +453,8 @@ function wireHome(bodyEl, data) {
   $('[data-action="selftest"]')?.addEventListener('click', () => app.navigate('self-test'));
   $('[data-action="memory-check"]')?.addEventListener('click', () => app.navigate('memory-check'));
   $('[data-action="due"]')?.addEventListener('click', () => {
-    if (!data.groups.length) {
-      toast('还没有需要复习的词');
+    if (!data.groups.length && !data.markedCount && !data.freeCount) {
+      toast('还没有需要复习的词或难词');
       return;
     }
     app.navigate('review-list');

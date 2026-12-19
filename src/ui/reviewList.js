@@ -43,6 +43,7 @@ function hardPanel(app, { bank, track, markedWords, sentence = false }) {
       <button class="wl-tab" type="button" data-sort="part">按份分开</button>
     </div>
     <div class="muted sort-note">标记时间倒序：最新标记的优先；按份分开：第 1 份 → 第 2 份，份内最新优先。</div>
+    <button class="action-row" type="button" data-view-hard-list><span>查看本单元难词列表（${markedWords.length} ${unit}）</span><span class="chev">›</span></button>
   `;
   const sheet = openSheet({
     title: '难词本',
@@ -59,6 +60,11 @@ function hardPanel(app, { bank, track, markedWords, sentence = false }) {
       sort = btn.dataset.sort;
       body.querySelectorAll('[data-sort]').forEach((b) => b.classList.toggle('active', b === btn));
     });
+  });
+
+  body.querySelector('[data-view-hard-list]')?.addEventListener('click', () => {
+    sheet.close();
+    app.navigate('wordlist?tab=marked');
   });
 
   sheet.footer.querySelector('[data-start]').addEventListener('click', () => {
@@ -180,7 +186,12 @@ export async function renderReviewList(app) {
 
   const summary = dueGroups.length
     ? `${dueGroups.length} 份待复习 · 共 ${dueWords} ${unit}`
-    : '暂无到期 · 下面是要等的';
+    : waitingGroups.length
+      ? '暂无到期 · 下面是要等的'
+      : markedWords.length
+        ? `本单元难词本有 ${markedWords.length} ${unit} · 可直接查看或复习`
+        : '暂无到期复习';
+  const autoOpenMore = !groups.length && (markedWords.length > 0 || freeCount > 0);
 
   let content = '';
   if (!plan || !hasStarted) {
@@ -226,9 +237,9 @@ export async function renderReviewList(app) {
         <button class="more-toggle" type="button" data-more>
           <span>更多复习方式</span>
           <span class="more-nums">难词本 ${markedWords.length} · 自主复习 ${freeCount}</span>
-          <span class="chev" data-more-chev>▾</span>
+          <span class="chev" data-more-chev>${autoOpenMore ? '▴' : '▾'}</span>
         </button>
-        <div class="more-panel" hidden>
+        <div class="more-panel" ${autoOpenMore ? '' : 'hidden'}>
           <button class="action-row" type="button" data-hard><span>难词本 · ${markedWords.length} ${unit}</span><span class="chev">›</span></button>
           <button class="action-row" type="button" data-free><span>自主复习 · ${freeCount} ${unit}</span><span class="chev">›</span></button>
         </div>

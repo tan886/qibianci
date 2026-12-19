@@ -89,8 +89,9 @@ export async function renderWordList(app) {
   const displayMap = sentence ? null : await enrichWords(track.words);
   const partCount = plan?.partCount || Math.max(0, ...track.words.map((w) => Number(w.part) || 0));
   const order = new Map(track.words.map((w, i) => [w.id, i]));
+  const reqTab = app.getQuery?.()?.get('tab');
   const state = {
-    tab: 'all',
+    tab: (reqTab === 'marked' || reqTab === 'known') ? reqTab : 'all',
     part: 0,
     search: '',
     showWord: true,
@@ -122,9 +123,9 @@ export async function renderWordList(app) {
       <input class="text-input wl-search" id="wl-search" placeholder="${sentence ? '输入句子或中文译文，搜整个句库' : '输入单词或中文释义，搜整个词库'}" />
 
       <div class="wl-tabs">
-        <button class="wl-tab active" type="button" data-tab="all">全部</button>
-        <button class="wl-tab" type="button" data-tab="marked">标记 <span data-count="marked">${markedCount()}</span></button>
-        <button class="wl-tab" type="button" data-tab="known">已认识 <span data-count="known">${knownCount()}</span></button>
+        <button class="wl-tab ${state.tab === 'all' ? 'active' : ''}" type="button" data-tab="all">全部</button>
+        <button class="wl-tab ${state.tab === 'marked' ? 'active' : ''}" type="button" data-tab="marked">标记 <span data-count="marked">${markedCount()}</span></button>
+        <button class="wl-tab ${state.tab === 'known' ? 'active' : ''}" type="button" data-tab="known">已认识 <span data-count="known">${knownCount()}</span></button>
         <button class="wl-quick" type="button" data-quick>速刷</button>
       </div>
 

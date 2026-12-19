@@ -542,7 +542,7 @@ function hardDetailSheet(app, track, markedWords) {
         <div class="prow">
           <span class="prow-word">${esc(w.word)}</span>
           <span class="prow-meaning">${esc(w.meaning)}</span>
-          <span class="badge">第${w.part || '?'}份</span>
+          <span class="badge">${w.part ? `第${w.part}份` : '未分份'}</span>
         </div>
       `).join('')}
     </div>
@@ -571,14 +571,13 @@ export async function renderReviewPage(app) {
 
   const trackId = await getCurrentTrackId(bankId);
   const track = await getTrack(trackId);
-  if (!track?.plan) {
-    simplePage(app, '还没有学习计划', '先在首页开始学习一份');
+  if (!track) {
+    simplePage(app, '还没有词库数据', '先在首页选择或导入一个词库');
     return;
   }
 
   const ts = now();
   const progress = track.progress || {};
-  const plan = track.plan;
   const settings = await getSettings();
   const free = query.get('free') === '1';
   const markedMode = query.get('marked') === '1';
@@ -659,6 +658,12 @@ export async function renderReviewPage(app) {
     });
     return;
   }
+
+  if (!track.plan) {
+    simplePage(app, '还没有学习计划', '先在首页开始学习一份');
+    return;
+  }
+  const plan = track.plan;
 
   if (free) {
     const part = Math.min(Number(query.get('part')) || plan.currentPart, plan.partCount);

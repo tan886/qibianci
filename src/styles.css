@@ -5095,6 +5095,12 @@ html[data-theme="light"] .cz-example {
   padding-top: 8px;
 }
 
+.mc-setup-foot-top {
+  margin-top: 0;
+  margin-bottom: 14px;
+  padding-top: 0;
+}
+
 .mc-hard-pill {
   padding: 4px 10px;
   border-radius: 999px;

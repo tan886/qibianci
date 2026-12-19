@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SystemTtsPlugin.class);
         registerPlugin(LocalLlmPlugin.class);
         registerPlugin(ModelManagerPlugin.class);
+        registerPlugin(WebDavPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

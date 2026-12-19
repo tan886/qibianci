@@ -14,6 +14,9 @@ import { countDict } from '../data/dict.js';
 import { THEMES, normalizeTheme, applyTheme, applyMotionPreference } from './themes.js';
 import { checkSvgHtml, enhanceLiquidSliders } from './motion.js';
 import { SOUND_PACKS, normalizeSoundPack, playFeedbackSound } from '../platform/soundEffects.js';
+import { getCloudBackupConfig, getCloudBackupState } from '../platform/cloudBackup.js';
+import { dateKey } from '../core/dates.js';
+import { now } from '../core/clock.js';
 
 export { applyTheme, applyMotionPreference };
 
@@ -53,6 +56,14 @@ export async function renderSettings(app) {
 
   const activeTheme = normalizeTheme(settings.theme);
   const activeSoundPack = normalizeSoundPack(settings.soundEffectPack);
+  const [cloudCfg, cloudState] = await Promise.all([getCloudBackupConfig(), getCloudBackupState()]);
+  const cloudSummary = !cloudCfg.username || !cloudCfg.password
+    ? '未配置'
+    : !cloudCfg.enabled
+      ? '已关闭'
+      : cloudState.lastSuccessDate === dateKey(now())
+        ? '今日已备'
+        : '待自动备';
 
   app.root.innerHTML = `
     <div class="page settings-page">
@@ -185,6 +196,7 @@ export async function renderSettings(app) {
       <div class="settings-group">
         <div class="settings-title">我的数据</div>
         <div class="card settings-card">
+          <button class="action-row" type="button" data-cloud-backup><span>云端自动备份（坚果云 / WebDAV）</span><span class="chev">${esc(cloudSummary)} ›</span></button>
           <button class="action-row" type="button" data-export><span>导出备份</span><span class="chev">›</span></button>
           <button class="action-row" type="button" data-import><span>导入备份</span><span class="chev">›</span></button>
           <button class="action-row" type="button" data-dict-import><span>导入词典</span><span class="chev">›</span></button>
@@ -328,6 +340,10 @@ export async function renderSettings(app) {
       return;
     }
     toast(enabled ? '已开启复习提醒（每天 20:00）' : '已关闭复习提醒');
+  });
+
+  app.root.querySelector('[data-cloud-backup]')?.addEventListener('click', () => {
+    app.navigate('cloud-backup');
   });
 
   app.root.querySelector('[data-export]').addEventListener('click', () => {

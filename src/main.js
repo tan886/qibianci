@@ -1,4 +1,6 @@
 import './styles.css';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { installFlushHooks, listBanks, kvGet, kvSet } from './data/db.js';
 import { getSettings } from './data/settings.js';
 import { setTimeOffset } from './core/clock.js';
@@ -19,6 +21,8 @@ import { renderModelCenter } from './ui/modelCenter.js';
 import { renderAiHistory } from './ui/aiHistoryPage.js';
 import { renderAiPerformance } from './ui/aiPerfPage.js';
 import { renderDiagnostics } from './ui/diagnosticsPage.js';
+import { renderCloudBackup } from './ui/cloudBackupPage.js';
+import { maybeAutoCloudBackup } from './platform/cloudBackup.js';
 import { syncReminder } from './platform/notifications.js';
 
 const root = document.querySelector('#app');
@@ -108,6 +112,8 @@ async function render() {
     await renderAiPerformance(app);
   } else if (route === 'diagnostics') {
     await renderDiagnostics(app);
+  } else if (route === 'cloud-backup') {
+    await renderCloudBackup(app);
   } else {
     await renderHome(app);
   }
@@ -126,6 +132,18 @@ async function boot() {
   window.addEventListener('hashchange', () => scheduleRender());
   if (!location.hash) history.replaceState(null, '', '#/home');
   scheduleRender();
+
+  // 启动 3 秒后静默检查当日云备份（不阻塞首屏）；回前台跨天时再次检查
+  setTimeout(() => {
+    maybeAutoCloudBackup({ reason: 'boot' }).catch(() => {});
+  }, 3000);
+  if (Capacitor.isNativePlatform()) {
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        maybeAutoCloudBackup({ reason: 'resume' }).catch(() => {});
+      }
+    }).catch(() => {});
+  }
 }
 
 boot();

@@ -37,7 +37,8 @@ export async function estimateBackupSize({ includeTts = true } = {}) {
   return bytes;
 }
 
-function blobToBase64(blob) {
+/** 把 Blob 转成纯 Base64 字符串（不带 data: 前缀） */
+export function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -116,12 +117,41 @@ async function buildZip(data, { onProgress } = {}) {
 }
 
 /**
+ * 生成完整 ZIP 备份 Blob（含词库、句库、学习进度、打卡、设置及全部发音缓存；默认不含任何密钥）。
+ */
+export async function buildBackupZipBlob({ includeTts = true, includeKeys = false, onProgress } = {}) {
+  const data = await exportAll({ includeKeys });
+  const bankCount = Array.isArray(data.banks) ? data.banks.length : 0;
+  const wordCount = Array.isArray(data.tracks)
+    ? data.tracks.filter((t) => t && !String(t.trackId || '').endsWith(':rnd'))
+      .reduce((sum, t) => sum + (Array.isArray(t.words) ? t.words.length : 0), 0)
+    : 0;
+
+  if (!includeTts) {
+    const zip = new JSZip();
+    zip.file('backup.json', JSON.stringify(data));
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+    return {
+      blob,
+      count: 0,
+      summary: { bankCount, wordCount, audioCount: 0 },
+    };
+  }
+
+  const { blob, count } = await buildZip(data, { onProgress });
+  return {
+    blob,
+    count,
+    summary: { bankCount, wordCount, audioCount: count },
+  };
+}
+
+/**
  * 导出备份。includeTts=false 时导出原来的纯 JSON；true 时导出 zip。
  */
 export async function exportBackup({ includeTts = true, includeKeys = false, onProgress } = {}) {
-  const data = await exportAll({ includeKeys });
-
   if (!includeTts) {
+    const data = await exportAll({ includeKeys });
     const json = JSON.stringify(data, null, 2);
     const name = jsonName();
     if (Capacitor.isNativePlatform()) {
@@ -132,7 +162,7 @@ export async function exportBackup({ includeTts = true, includeKeys = false, onP
     return { native: Capacitor.isNativePlatform(), fileName: name, json, count: 0 };
   }
 
-  const { blob, count } = await buildZip(data, { onProgress });
+  const { blob, count } = await buildBackupZipBlob({ includeTts: true, includeKeys, onProgress });
   const name = zipName();
   if (Capacitor.isNativePlatform()) {
     const base64 = await blobToBase64(blob);
@@ -158,12 +188,26 @@ async function importDataPreservingKeys(data) {
   const hadTencent = data.kv.some((row) => row?.key === 'tencentTtsKeys');
   const existingBaidu = hadBaidu ? null : await kvGet('baiduKeys', null);
   const existingTencent = hadTencent ? null : await kvGet('tencentTtsKeys', null);
-  await importAll(data);
+  const existingWebDav = await kvGet('webdavConfig', null);
+  const existingCloudState = await kvGet('cloudBackupState', null);
+
+  // 云端备份不包含本地凭据；即使导入旧包也保留当前本机的 WebDAV 配置
+  const sanitizedData = {
+    ...data,
+    kv: data.kv.filter((row) => row?.key !== 'webdavConfig' && row?.key !== 'cloudBackupState'),
+  };
+  await importAll(sanitizedData);
   if (!hadBaidu && existingBaidu) {
     await kvSet('baiduKeys', existingBaidu);
   }
   if (!hadTencent && existingTencent) {
     await kvSet('tencentTtsKeys', existingTencent);
+  }
+  if (existingWebDav) {
+    await kvSet('webdavConfig', existingWebDav);
+  }
+  if (existingCloudState) {
+    await kvSet('cloudBackupState', existingCloudState);
   }
 }
 
@@ -207,23 +251,30 @@ async function importZip(buffer, { onProgress } = {}) {
 }
 
 /**
- * 导入备份：同时接受旧版纯 JSON 和新版 zip。
+ * 从二进制缓冲区恢复备份（同时支持纯 JSON 与 ZIP），供本地文件导入与云端快照回滚复用。
  */
-export async function restoreBackupFromFile(file, { onProgress } = {}) {
-  const buffer = await file.arrayBuffer();
-  const head = new Uint8Array(buffer.slice(0, 2));
-  const isZip = (head[0] === 0x50 && head[1] === 0x4b) || /\.zip$/i.test(file.name || '');
-  if (isZip) return importZip(buffer, { onProgress });
+export async function restoreBackupFromBuffer(buffer, { fileName = '', onProgress } = {}) {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const isZip = (bytes[0] === 0x50 && bytes[1] === 0x4b) || /\.zip$/i.test(fileName || '');
+  if (isZip) return importZip(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), { onProgress });
 
   let data;
   try {
-    data = JSON.parse(new TextDecoder().decode(buffer));
+    data = JSON.parse(new TextDecoder().decode(bytes));
   } catch (err) {
     throw new Error('备份文件不是有效的 JSON');
   }
   validateBackup(data);
   await importDataPreservingKeys(data);
   return { kind: 'json', audio: { imported: 0, skipped: 0, total: 0 } };
+}
+
+/**
+ * 导入备份：同时接受旧版纯 JSON 和新版 zip。
+ */
+export async function restoreBackupFromFile(file, { onProgress } = {}) {
+  const buffer = await file.arrayBuffer();
+  return restoreBackupFromBuffer(buffer, { fileName: file.name || '', onProgress });
 }
 
 /** 兼容旧调用：纯 JSON 文本 */

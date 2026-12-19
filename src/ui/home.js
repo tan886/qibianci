@@ -24,6 +24,7 @@ import { fillTrackFromDict } from '../data/dict.js';
 import { esc, toast, openSheet, confirmDialog, formatRemaining } from './dom.js';
 import { openSplitDialog } from './splitDialog.js';
 import { mountLiquidTabBar } from './liquidGlass.js';
+import { maybeAutoCloudBackup } from '../platform/cloudBackup.js';
 
 let appRef = null;
 let trendRange = 7;
@@ -135,7 +136,7 @@ function trendChartHtml(buckets, range, unit = '词') {
     const h = total ? Math.max(3, Math.round((total / max) * 106)) : 0;
     const isToday = b.date === todayKey;
     const isSelected = b.date === selected;
-    const showValue = !dense || isSelected;
+    const showValue = total > 0 && (!dense || isSelected);
     const label = range === 7
       ? (isToday ? '今天' : weekdayShort(b.ts))
       : (isToday ? '今天' : (i % 5 === 0 ? monthDay(b.ts) : ''));
@@ -149,7 +150,7 @@ function trendChartHtml(buckets, range, unit = '词') {
                 </span>
               ` : ''}
               ${showValue ? `<span class="trend-value" style="bottom:${h + 3}px">${total}</span>` : ''}
-              <span class="trend-bar" style="height:${h}px"></span>
+              ${total > 0 ? `<span class="trend-bar" style="height:${h}px"></span>` : ''}
               <span class="trend-xlabel ${isToday ? 'today' : ''}">
                 ${isToday ? '<i class="trend-caret">▼</i>' : ''}${label}
               </span>
@@ -376,8 +377,10 @@ export async function renderHome(app) {
       </div>
     `;
     shellEl = app.root.querySelector('[data-home-shell]');
-    const navEl = shellEl.querySelector('[data-home-tabs]');
-    tabController?.destroy?.();
+  }
+
+  const navEl = shellEl.querySelector('[data-home-tabs]');
+  if (!tabController && navEl) {
     tabController = mountLiquidTabBar(navEl, {
       kind: data.kind,
       onSwitch: async (next) => {
@@ -404,6 +407,7 @@ export async function renderHome(app) {
   });
 
   renderHomeBody(shellEl.querySelector('[data-home-body]'), data, { animate: false });
+  maybeAutoCloudBackup({ reason: 'home' }).catch(() => {});
 }
 
 function wireHome(bodyEl, data) {

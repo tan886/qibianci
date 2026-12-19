@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.8 / R11.2.8 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.9 / R11.2.9 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已提交，待真机验证** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式因设备兼容性暂搁置）；`0.19.4–0.19.8` 新增学习/主题/动效/手势卡组/音效与词库删改体验修复均已完成 Vitest（37 文件 / 306 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.8.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式因设备兼容性暂搁置）；`0.19.4–0.19.9` 新增学习/主题/动效/手势卡组/音效、词库删改体验修复、首页底栏/趋势修复与坚果云 WebDAV 云备份均已完成 Vitest（38 文件 / 315 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.9.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -19,7 +19,8 @@
 | | 离线词典导入、查询与词条自动补全（音标/释义/词性） | 已实现 | 已通过（`dict.test.js` 11） | **未验证** | `src/data/dict.js`、`src/core/dictParser.js`、`src/ui/dictSettings.js` |
 | **句子与本地 NLP** | `wink-nlp` 分词、词性、词形还原、浅层句法解析与点击查词弹窗 | 已实现 | 已通过（`nlp.test.js` 14、`sentence-analysis.test.js` 12、`sentence.test.js` 7） | **未验证** | `src/nlp/*`、`src/core/sentenceAnalysis.js`、`src/ui/sentenceLookup.js` |
 | **数据安全与备份** | IndexedDB `qibianci` v3 兼容升级与防抖/切后台强制落盘 | 已实现 | 已通过（`db-migration.test.js` 1、`db.test.js` 27） | **未验证** | `src/data/db.js` |
-| | JSON 与 ZIP（含 TTS 音频）导出备份与恢复、密钥保护 | 已实现 | 已通过（`backup.test.js` 3） | **未验证** | `src/platform/backup.js`、`src/ui/settings.js` |
+| | JSON 与 ZIP（含 TTS 音频）导出备份与恢复、密钥保护 | 已实现 | 已通过（`backup.test.js` 3、`upgrade-0199.test.js` 9） | **未验证** | `src/platform/backup.js`、`src/ui/settings.js` |
+| | 坚果云 / 通用 WebDAV 每日自动全盘云备份（含发音、零密钥上云、默认流量可传、保留 30 次/自定义/永久、固定快照与一键回滚） | 已实现 | 已通过核心逻辑/隔离/XML/清理/ZIP 往返单测（`upgrade-0199.test.js` 9；真机连网待测） | **已提交，待真机验证** | `WebDavPlugin.java`、`src/platform/webdav.js`、`cloudBackup.js`、`src/ui/cloudBackupPage.js` |
 | **通知与触感** | 每日 20:00 本地复习提醒（`@capacitor/local-notifications`） | 已实现 | 未覆盖（原生插件依赖环境） | **未验证** | `src/platform/notifications.js` |
 | | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测/底栏滑动）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **已提交，待真机验证** | `src/platform/haptics.js` |
 | **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |

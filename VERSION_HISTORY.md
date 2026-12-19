@@ -1,11 +1,11 @@
 # 七遍词版本历史与历史成果档案
 
-> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.9`）及 14 个本机留存 APK 的实测元信息。
-> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.9）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
+> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.10`）及 15 个本机留存 APK 的实测元信息。
+> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.10）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
 
 ---
 
-## 一、迭代版本演进总表（R5 → R11.2.9）
+## 一、迭代版本演进总表（R5 → R11.2.10）
 
 > 早期重构阶段记录见 `docs/history/00-项目总览/进度日志.md`（包含阶段 2 `versionCode 1`、阶段 3 `0.3.0 / versionCode 3` 等）。以下为 R5 起完整可核实序列：
 
@@ -28,11 +28,12 @@
 | **R11.2.6** | `0.19.6` | `26` | v3 | 35 / 298 | 17 | `68464ec` | 修复词库弹窗/0% 进度/玻璃底栏错位/18 处紫色泄漏；重构 2×2 下半屏大方块自测+烟花、大牌面 3D 掀牌、Apple Liquid Glass 与透明滑动胶囊底栏 |
 | **R11.2.7** | `0.19.7` | `27` | v3 | 36 / 302 | 17 | `deefd04` | 复刻酷安满帧 GPU 透视放大玻璃底栏（常驻不重建）、学习/复习/速刷/记忆检测完整大小卡片堆叠+翻牌后左右滑卡（未翻牌防误划）+按钮划走、1:1 复刻视频自测对勾微光爆闪与错项继续排查、4 套离线可试听答对/答错音效 |
 | **R11.2.8** | `0.19.8` | `28` | v3 | 37 / 306 | 17 | `4743f5f` | 修复未学习/无计划词库无法直接删除的问题、修复清空词条后的空词库缺少加词与删除入口问题、`openBankSwitcher` 切换列表支持直删词库、导入文件默认自动读取文件名（去除扩展名）并保留实时改名 |
-| **R11.2.9**（当前） | **`0.19.9`** | **`29`** | **v3** | **38 / 315** | **17** | 本次提交 | 新增坚果云 / 通用 WebDAV 每日自动全盘云备份（含发音、排除全部语音/网盘密钥、默认流量可传、默认保留最近 30 次并支持 7/30/90/一年/永久/自定义、固定快照永不清理与一键回滚）；修复主页切词库后底栏「句子」失灵、「今天」趋势气泡与进度条底槽不随主题变色、7 天趋势 0 值显示 |
+| **R11.2.9** | `0.19.9` | `29` | v3 | 38 / 315 | 17 | `0a81e1d` | 新增坚果云 / 通用 WebDAV 每日自动全盘云备份（含发音、排除全部语音/网盘密钥、默认流量可传、默认保留最近 30 次并支持 7/30/90/一年/永久/自定义、固定快照永不清理与一键回滚）；修复主页切词库后底栏「句子」失灵、「今天」趋势气泡与进度条底槽不随主题变色、7 天趋势 0 值显示（已实机 Via 下载覆盖安装并配好坚果云） |
+| **R11.2.10**（当前） | **`0.19.10`** | **`30`** | **v3** | **39 / 319** | **17** | 本次提交 | 取消自测 30 秒倒计时强制交卷（改为真实答题进度条 + `5/10/20` 题量切换）；新增离线词典单独上传坚果云与换机一键恢复（`qibianci-dict.zip`，不随每日自动备份重复传）；显式开启 `v1/v2/v3` 签名配置（`apksigner` 验过 `v2+v3`） |
 
 ---
 
-## 二、0.18.0 → 0.19.9 历史版本逐版变更详录
+## 二、0.18.0 → 0.19.10 历史版本逐版变更详录
 
 > 以下系统整理自 `0.18.0` 之后所有可由 Git 提交、源码、测试文件与归档报告核实的变更，涵盖功能、UI、数据、AI/TTS、原生 JNI、构建与测试。
 
@@ -119,7 +120,7 @@
   - 选择文件导入时，若输入框仍为默认值（`我的词库`/`我的句库`）或上一次自动填充的文件名，自动填入推导出的文件名，不再死板默认叫「我的词库」；同时全程保留 `#bank-name` 输入框现场自由修改（手动改名或切换单词/句子 Tab 均不会覆盖用户自定义名称）。
 - **测试与验证**：新增 `tests/upgrade-0198.test.js`（4 项回归用例），Vitest **37 文件 / 306 用例全过**；Vite 206 模块构建与 `gradlew.bat assembleDebug` 通过（已发布 `v0.19.8` Release，待真机实测）。
 
-### 2.12 `0.19.9`（R11.2.9 / `vc29` · `2026-12-19`）
+### 2.12 `0.19.9`（R11.2.9 / `vc29`，Git Commit `0a81e1d` · `2026-12-19`）
 - **修复 3 项首页与主题 Bug（`src/ui/home.js`、`src/styles.css`）**：
   - **修复切词库/刷新首页后底栏「句子」点击与拖动失效**：拆分 `renderHome()` 中的壳层创建与 `tabController` 挂载逻辑，当 `app.refresh()` 触发 `cleanup()` 销毁旧监听器后，只要 `!tabController` 就自动重新挂载 `mountLiquidTabBar()`，彻底解决切换词库后底栏失灵；
   - **修复「今天」趋势数据与进度条底槽不随主题变色**：`.trend-bubble`（背景/边框/阴影/文字）、`.trend-xlabel.today`、`.trend-caret`、`.progress-track` 与 `.progress-text` 全部改为主题 CSS 变量，8 套深浅主题实时联动并叠加半透明毛玻璃质感；
@@ -132,11 +133,23 @@
     - 默认保留最近 **30 次**每日快照（支持快捷切换 `7 / 30 / 90 / 365（一年） / 永久保存` 及自定义输入）；
     - 每日首次启动 3 秒后、回首页或切回前台时静默检查当日是否已备份（失败 15 分钟冷却，上传成功后再清理超期旧 `daily` 包）；
     - 支持手动创建/转存「固定快照」（永不自动清理）、`manifest.json` + `PROPFIND` 双兜底列历史（换机重装同样可见）与一键回滚。
-- **测试与验证**：新增 `tests/upgrade-0199.test.js`（9 项回归用例），Vitest **38 文件 / 315 用例全过**；Vite 209 模块构建与 `gradlew.bat assembleDebug` 通过（**已提交，待真机实测**）。
+- **测试与验证**：新增 `tests/upgrade-0199.test.js`（9 项回归用例），Vitest **38 文件 / 315 用例全过**；已通过 Via 浏览器下载覆盖安装至手机并完成坚果云账号配置（注：Chrome 直下直装曾报“安装包异常”，换 Via 正常）。
+
+### 2.13 `0.19.10`（R11.2.10 / `vc30` · `2026-12-19`）
+- **彻底取消自测 30 秒倒计时强制交卷并增加题量切换（`src/core/selftest.js`、`src/data/settings.js`、`src/ui/selfTest.js`）**：
+  - 移除 `setInterval(tick, 100)` 与 `elapsed() >= SELFTEST_MS` 自动交卷逻辑，必须全部做完才会结算（结算页保留真实用时统计）；
+  - 顶部横条改为**真实答题进度条**（答对一题走一格，撤回同步回退）；
+  - 顶部新增题量切换按钮（`5题 / 10题 / 20题` 循环切换并持久化至 `settings.selfTestCount`）。
+- **新增离线词典单独上传坚果云与换机一键恢复（`src/data/dict.js`、`src/platform/cloudBackup.js`、`src/ui/cloudBackupPage.js`）**：
+  - 新增 `exportAllDictEntries()` 与分批写入 `importDictEntriesBatch()`（每批 800 条让出事件循环防 WebView 卡死）；
+  - 云端独立存储为 `qibianci-dict.zip` + `qibianci-dict-meta.json`，在 `classifyBackupFileName()` 显式排除（**永不混入每日快照、不随每日自动备份重复上传、也不参与自动清理**）；
+  - 云备份页新增「离线词典单独备份（换机专用）」卡片，支持查看本机/云端词典状态、「上传词典到坚果云」「从坚果云恢复词典」「删除云端词典」，恢复时不影响现有词库、进度与密钥。
+- **APK 签名配置显式启用全方案（`android/app/build.gradle`）**：在 `signingConfigs.debug` 显式开启 `enableV1Signing`、`enableV2Signing`、`enableV3Signing`（`apksigner` 实测 `v2: true`、`v3: true`、`zipalign -c -P 16 4` 通过，证书指纹保持 `738c7b68...` 不变）。
+- **测试与验证**：新增 `tests/upgrade-01910.test.js`（4 项回归用例），Vitest **39 文件 / 319 用例全过**；Vite 209 模块构建与 `gradlew.bat assembleDebug` 通过（**已提交，待真机实测**）。
 
 ---
 
-## 三、本机留存 APK 实测档案（14 个 APK 档案，R11–R11.2.9 十二个由工具链实测）
+## 三、本机留存 APK 实测档案（15 个 APK 档案，R11–R11.2.10 十三个由工具链实测）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -153,16 +166,17 @@
 | **R11.2.6** | `0.19.6` / `26` | `18,379,149` | `07b4388bb0fc2ff7b7143496a72d071fe0d13410e2c88af94ad2adf6ac1a327a` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.6.apk` |
 | **R11.2.7** | `0.19.7` / `27` | `18,387,005` | `733c6e9a961c839d4a281fe92d432689601579ff932b8d6fe0125bdeebbf101c` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.7.apk` |
 | **R11.2.8** | `0.19.8` / `28` | `18,388,053` | `5fb6f86d1934d88323cc2143b499a5d60e38540136b10e2c5214f2310457b6d6` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.8.apk` |
-| **R11.2.9**（当前） | **`0.19.9` / `29`** | **`18,954,045`** | **`90c7e87073cc9b9bb05643014bf67519366881f6ec6d38d458f8ffad0244a365`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.9.apk` |
+| **R11.2.9** | `0.19.9` / `29` | `18,954,045` | `90c7e87073cc9b9bb05643014bf67519366881f6ec6d38d458f8ffad0244a365` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.9.apk` |
+| **R11.2.10**（当前） | **`0.19.10` / `30`** | **`19,000,261`** | **`88ae41da95398a3859ea89c662614481f90d9123d0f473e5a9fe711773b3705d`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.10.apk` |
 
-- **共同签名信息（14 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
-- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.9 十二个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
+- **共同签名信息（15 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
+- 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.10 十三个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
 
 ---
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 29`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 30`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

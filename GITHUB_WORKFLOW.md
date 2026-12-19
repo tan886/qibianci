@@ -5,8 +5,8 @@
 | 项目 | 实测值 |
 |---|---|
 | 远程仓库 `origin` | `https://github.com/tan886/qibianci.git` |
-| 当前版本与分支 | `0.19.9` / `versionCode 29`｜`main` → `origin/main` |
-| 历史提交演进 | `ca9d967` / `7458829`（初始提交）→ `65a72db`（R11.2.2 基线）→ `1bb0d12`（合并）→ `f972d22`（接管文档）→ `1416d0e`（0.19.3）→ `562e489` / `da99303`（0.19.4）→ `48e352e`（0.19.5）→ `68464ec`（0.19.6）→ `bf66189` / `0f4c7ac`（文档审计与发版规则）→ `deefd04`（0.19.7）→ `4743f5f`（0.19.8）→ `0.19.9` |
+| 当前版本与分支 | `0.19.10` / `versionCode 30`｜`main` → `origin/main` |
+| 历史提交演进 | `ca9d967` / `7458829`（初始提交）→ `65a72db`（R11.2.2 基线）→ `1bb0d12`（合并）→ `f972d22`（接管文档）→ `1416d0e`（0.19.3）→ `562e489` / `da99303`（0.19.4）→ `48e352e`（0.19.5）→ `68464ec`（0.19.6）→ `bf66189` / `0f4c7ac`（文档审计与发版规则）→ `deefd04`（0.19.7）→ `4743f5f`（0.19.8）→ `0a81e1d`（0.19.9）→ `0.19.10` |
 | 线上仓库可见性 | **Private（已由用户确认设置，公开访问返回 404）** |
 
 > **历史安全警示**：本机原始备份 `qibianci-r11.2.2-source.zip` 与原开发目录内曾包含 `android/app/qibianci-debug.keystore` 和 `android/local.properties`，本次入库已剥离；日后严禁直接解压旧 ZIP 覆盖工作区并提交。
@@ -35,7 +35,7 @@
 1. **检查状态**：修改前执行 `git status -sb` 与 `git pull --ff-only`，确保工作区干净且与远程一致（禁止强制推送）。
 2. **登记改动范围**：明确需求、影响范围与具体拟修改文件清单，坚持最小必要修改。
 3. **实施代码修改**：同步检查版本约束（若升级版本，同步修改 `package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js`）。
-4. **运行测试**：至少跑相关单测；跨模块或核心修改执行全量 `npm.cmd test`（当前基线 38 文件 / 315 用例）与 Android JUnit（17 用例）。
+4. **运行测试**：至少跑相关单测；跨模块或核心修改执行全量 `npm.cmd test`（当前基线 39 文件 / 319 用例）与 Android JUnit（17 用例）。
 5. **检查构建**：运行 `npm.cmd run build`（或 `npm.cmd run sync:android`）；涉及原生 Java/C++ 时在具备签名与 `local.properties` 后运行 `gradlew.bat assembleDebug` 并核验 `aapt` / `apksigner` / SHA-256。
 6. **编写修改说明**：整理修改摘要、测试结果、未验证边界（特别是真机项）。
 7. **提交前敏感信息与大文件自检**（每次 `git commit` 前必跑）：

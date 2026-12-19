@@ -1,5 +1,7 @@
+import JSZip from 'jszip';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { kvGet, kvSet } from '../data/db.js';
+import { exportAllDictEntries, importDictEntriesBatch } from '../data/dict.js';
 import { dateKey } from '../core/dates.js';
 import { now } from '../core/clock.js';
 import { buildBackupZipBlob, blobToBase64, restoreBackupFromBuffer } from './backup.js';
@@ -17,6 +19,8 @@ import {
 export const WEBDAV_CONFIG_KEY = 'webdavConfig';
 export const CLOUD_BACKUP_STATE_KEY = 'cloudBackupState';
 export const MANIFEST_FILE_NAME = 'manifest.json';
+export const DICT_BACKUP_FILE_NAME = 'qibianci-dict.zip';
+export const DICT_META_FILE_NAME = 'qibianci-dict-meta.json';
 export const AUTO_RETRY_COOLDOWN_MS = 15 * 60 * 1000;
 
 export const DEFAULT_WEBDAV_CONFIG = {
@@ -67,6 +71,9 @@ export function pinnedBackupFileName(ts = now()) {
 
 export function classifyBackupFileName(fileName) {
   const name = String(fileName || '');
+  if (!name || name.toLowerCase() === DICT_BACKUP_FILE_NAME.toLowerCase()) {
+    return { kind: 'ignore', date: '' };
+  }
   const dailyMatch = name.match(/^qibianci-daily-(\d{4}-\d{2}-\d{2})\.zip$/i);
   if (dailyMatch) {
     return { kind: 'daily', date: dailyMatch[1] };
@@ -561,4 +568,196 @@ export async function maybeAutoCloudBackup({ reason = 'auto' } = {}) {
   } catch (err) {
     return { ran: false, reason: 'error', error: err?.message || '自动备份失败' };
   }
+}
+
+/* ---------------- 离线词典单独云端备份（换机专用，不随每日自动备份重复传） ---------------- */
+
+export async function buildDictZipBlob() {
+  const entries = await exportAllDictEntries();
+  if (!entries.length) {
+    throw new Error('当前还没有导入离线词典');
+  }
+  const exportedAt = now();
+  const zip = new JSZip();
+  zip.file('dict-meta.json', JSON.stringify({
+    version: 1,
+    count: entries.length,
+    exportedAt,
+  }));
+  zip.file('dict.json', JSON.stringify(entries));
+  const blob = await zip.generateAsync({
+    type: 'blob',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
+  return { blob, count: entries.length, exportedAt };
+}
+
+export async function restoreDictFromBuffer(buffer, { onProgress } = {}) {
+  const zip = await JSZip.loadAsync(buffer);
+  const dictFile = zip.file('dict.json');
+  if (!dictFile) {
+    throw new Error('云端词典包里缺少 dict.json');
+  }
+  let entries;
+  try {
+    entries = JSON.parse(await dictFile.async('string'));
+  } catch (err) {
+    throw new Error('云端词典数据已损坏，无法解析');
+  }
+  if (!Array.isArray(entries)) {
+    throw new Error('云端词典格式不正确');
+  }
+  return importDictEntriesBatch(entries, { onProgress });
+}
+
+export async function getCloudDictMeta(configOverride = null) {
+  const config = configOverride || (await getCloudBackupConfig());
+  const client = getWebDavClient();
+  let meta = null;
+  try {
+    const metaRes = await client.downloadText({
+      url: fileUrlOf(config, DICT_META_FILE_NAME),
+      username: config.username,
+      password: config.password,
+    });
+    if (metaRes?.exists && metaRes?.text) {
+      meta = JSON.parse(metaRes.text);
+    }
+  } catch (err) {
+    meta = null;
+  }
+
+  let remoteFile = null;
+  try {
+    const listRes = await client.listFiles(authParams(config));
+    const files = parseWebDavListXml(listRes?.xml || '');
+    remoteFile = files.find((f) => f.fileName.toLowerCase() === DICT_BACKUP_FILE_NAME.toLowerCase()) || null;
+  } catch (err) {
+    remoteFile = null;
+  }
+
+  if (!meta && !remoteFile) return null;
+  return {
+    fileName: DICT_BACKUP_FILE_NAME,
+    count: Number(meta?.count || 0),
+    size: Number(remoteFile?.size || meta?.size || 0),
+    uploadedAt: Number(meta?.uploadedAt || remoteFile?.lastModified || 0),
+  };
+}
+
+export async function uploadCloudDict({ onProgress } = {}) {
+  const config = await getCloudBackupConfig();
+  if (!config.username || !config.password) {
+    throw new Error('请先填写坚果云 / WebDAV 账号和应用专用密码');
+  }
+  if (!isWebDavSupported()) {
+    throw new Error('WebDAV 云端直连需在 Android 客户端内使用');
+  }
+
+  const client = getWebDavClient();
+  const cachePath = `cloud-backup/${DICT_BACKUP_FILE_NAME}`;
+  try {
+    onProgress?.({ phase: 'pack', label: '正在压缩本机离线词典…' });
+    const { blob, count, exportedAt } = await buildDictZipBlob();
+    const base64 = await blobToBase64(blob);
+    await Filesystem.writeFile({
+      path: cachePath,
+      data: base64,
+      directory: Directory.Cache,
+      recursive: true,
+    });
+
+    onProgress?.({ phase: 'dir', label: '正在连接坚果云备份目录…' });
+    await client.ensureDir(authParams(config));
+
+    onProgress?.({ phase: 'upload', label: `正在上传词典（${count} 条）…` });
+    await client.uploadCacheFile({
+      url: fileUrlOf(config, DICT_BACKUP_FILE_NAME),
+      cachePath,
+      contentType: 'application/zip',
+      username: config.username,
+      password: config.password,
+    });
+
+    const meta = {
+      version: 1,
+      fileName: DICT_BACKUP_FILE_NAME,
+      count,
+      size: blob.size,
+      uploadedAt: exportedAt,
+    };
+    await client.uploadText({
+      url: fileUrlOf(config, DICT_META_FILE_NAME),
+      text: JSON.stringify(meta, null, 2),
+      contentType: 'application/json; charset=utf-8',
+      username: config.username,
+      password: config.password,
+    });
+    return meta;
+  } finally {
+    try {
+      await Filesystem.deleteFile({ path: cachePath, directory: Directory.Cache });
+    } catch (err) {
+      // 忽略清理失败
+    }
+  }
+}
+
+export async function restoreCloudDict({ onProgress } = {}) {
+  const config = await getCloudBackupConfig();
+  if (!config.username || !config.password) {
+    throw new Error('请先填写坚果云 / WebDAV 账号和应用专用密码');
+  }
+  if (!isWebDavSupported()) {
+    throw new Error('WebDAV 云端直连需在 Android 客户端内使用');
+  }
+
+  const client = getWebDavClient();
+  const cachePath = `cloud-backup/restore-dict-${Date.now()}.zip`;
+  try {
+    onProgress?.({ phase: 'download', label: '正在从坚果云下载离线词典…' });
+    await client.downloadToCacheFile({
+      url: fileUrlOf(config, DICT_BACKUP_FILE_NAME),
+      cachePath,
+      username: config.username,
+      password: config.password,
+    });
+
+    onProgress?.({ phase: 'restore', label: '正在解压并写入本机词典…' });
+    const fileRes = await Filesystem.readFile({
+      path: cachePath,
+      directory: Directory.Cache,
+    });
+    const buffer = typeof fileRes.data === 'string'
+      ? base64ToBytes(fileRes.data)
+      : new Uint8Array(await fileRes.data.arrayBuffer());
+
+    return await restoreDictFromBuffer(buffer, {
+      onProgress: ({ done, total }) => {
+        onProgress?.({ phase: 'import', label: `正在恢复词典 ${done} / ${total}…` });
+      },
+    });
+  } finally {
+    try {
+      await Filesystem.deleteFile({ path: cachePath, directory: Directory.Cache });
+    } catch (err) {
+      // 忽略清理失败
+    }
+  }
+}
+
+export async function deleteCloudDict() {
+  const config = await getCloudBackupConfig();
+  const client = getWebDavClient();
+  await client.deleteFile({
+    url: fileUrlOf(config, DICT_BACKUP_FILE_NAME),
+    username: config.username,
+    password: config.password,
+  });
+  await client.deleteFile({
+    url: fileUrlOf(config, DICT_META_FILE_NAME),
+    username: config.username,
+    password: config.password,
+  });
 }

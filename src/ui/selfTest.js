@@ -1,8 +1,8 @@
 import { getBank, getCurrentTrackId, getTrack, toggleMark } from '../data/db.js';
 import { enrichWords } from '../data/dict.js';
-import { getSettings } from '../data/settings.js';
+import { getSettings, saveSettings } from '../data/settings.js';
 import { now } from '../core/clock.js';
-import { buildQuestions, scopeWords, SELFTEST_MS } from '../core/selftest.js';
+import { buildQuestions, scopeWords, SELFTEST_COUNT, SELFTEST_COUNTS } from '../core/selftest.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { stopPlaying } from '../platform/tts/engine.js';
@@ -50,9 +50,13 @@ export async function renderSelfTest(app) {
   const displayMap = await enrichWords(track.words);
   const displayOf = (word) => (word && displayMap.get(word.id)) || word;
   const query = app.getQuery();
+  const initialCount = SELFTEST_COUNTS.includes(Number(settings.selfTestCount))
+    ? Number(settings.selfTestCount)
+    : SELFTEST_COUNT;
   const state = {
     direction: 'en-cn',
     scope: query.get('scope') === 'today' ? 'today' : 'all',
+    count: initialCount,
     questions: [],
     index: 0,
     answers: [],
@@ -61,7 +65,6 @@ export async function renderSelfTest(app) {
     startedAt: 0,
     finished: false,
   };
-  let timer = 0;
   let nextTimer = 0;
   let ansSpeakTimer = 0;
 
@@ -78,10 +81,6 @@ export async function renderSelfTest(app) {
 
   function stopTimer() {
     stopNextTimer();
-    if (timer) {
-      clearInterval(timer);
-      timer = 0;
-    }
   }
 
   function cleanup() {
@@ -108,7 +107,7 @@ export async function renderSelfTest(app) {
     }
     state.questions = buildQuestions(candidates, usable, {
       direction: state.direction,
-      count: 5,
+      count: state.count,
     });
     if (!state.questions.length) {
       toast('词太少，至少需要 4 个词');
@@ -122,30 +121,31 @@ export async function renderSelfTest(app) {
     state.finished = false;
     state.startedAt = Date.now();
     renderQuestion();
-    timer = setInterval(tick, 100);
     return true;
   }
 
   function elapsed() {
-    return Math.min(SELFTEST_MS, Date.now() - state.startedAt);
+    return Math.max(0, Date.now() - state.startedAt);
   }
 
-  function tick() {
-    if (state.finished) return;
-    if (elapsed() >= SELFTEST_MS) {
-      finishRound();
-      return;
-    }
-    const fill = document.getElementById('st-fill');
-    if (fill) fill.style.width = `${(elapsed() / SELFTEST_MS) * 100}%`;
+  function progressPct() {
+    const total = state.questions.length;
+    if (!total) return 0;
+    return Math.min(100, Math.round(((state.index + (state.answered ? 1 : 0)) / total) * 100));
+  }
+
+  function syncProgressFill() {
+    const fill = app.root.querySelector('#st-fill');
+    if (fill) fill.style.width = `${progressPct()}%`;
   }
 
   function topRowHtml() {
     return `
       <div class="st-top">
         <button class="st-pill st-undo" type="button" data-undo-q ${state.index === 0 && !state.answered ? 'disabled' : ''}>↩ 上一题</button>
-        <div class="st-progress"><div class="st-progress-fill" id="st-fill" style="width:${(elapsed() / SELFTEST_MS) * 100}%"></div></div>
+        <div class="st-progress"><div class="st-progress-fill" id="st-fill" style="width:${progressPct()}%"></div></div>
         <span class="st-count">${Math.min(state.index + 1, state.questions.length)}/${state.questions.length}</span>
+        <button class="st-pill" type="button" data-count-pick>${state.count}题</button>
         <button class="st-pill" type="button" data-dir>${DIR_LABEL[state.direction]}</button>
         <button class="st-pill" type="button" data-scope>${SCOPE_LABEL[state.scope]}</button>
       </div>
@@ -154,6 +154,15 @@ export async function renderSelfTest(app) {
 
   function wireTop() {
     app.root.querySelector('[data-undo-q]')?.addEventListener('click', handleUndoQuestion);
+    app.root.querySelector('[data-count-pick]')?.addEventListener('click', async () => {
+      const idx = SELFTEST_COUNTS.indexOf(state.count);
+      const next = SELFTEST_COUNTS[(idx + 1) % SELFTEST_COUNTS.length];
+      state.count = next;
+      await saveSettings({ selfTestCount: next });
+      triggerRatingHaptic('fuzzy').catch(() => {});
+      toast(`已切换为每轮 ${next} 题`);
+      startRound();
+    });
     app.root.querySelector('[data-dir]')?.addEventListener('click', () => {
       state.direction = state.direction === 'cn-en' ? 'en-cn' : 'cn-en';
       triggerRatingHaptic('fuzzy').catch(() => {});
@@ -274,6 +283,7 @@ export async function renderSelfTest(app) {
     }
 
     state.answered = true;
+    syncProgressFill();
     const undoBtn = app.root.querySelector('[data-undo-q]');
     if (undoBtn) undoBtn.disabled = false;
 

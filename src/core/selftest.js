@@ -1,6 +1,7 @@
 import { addDays, dayStart } from './dates.js';
 
 export const SELFTEST_COUNT = 5;
+export const SELFTEST_COUNTS = [5, 10, 20];
 export const SELFTEST_MS = 30_000;
 
 export function eligibleWords(words) {

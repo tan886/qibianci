@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS = {
   haptics: true,
   soundEffectsEnabled: true,
   soundEffectPack: 'vocab-classic',
+  selfTestCount: 5,
   // 记忆强度检测
   memoryCheckMode: 'en-cn',
   memoryCheckSec: 3,

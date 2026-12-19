@@ -162,6 +162,48 @@ export async function countDict() {
   });
 }
 
+/** 导出全部离线词典词条（归一化紧凑格式，供单独云端备份） */
+export async function exportAllDictEntries() {
+  const db = await openDB();
+  const rows = await new Promise((resolve, reject) => {
+    const tx = db.transaction('dict', 'readonly');
+    const req = tx.objectStore('dict').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+  const out = [];
+  for (const row of rows) {
+    const word = keyOf(row?.word);
+    if (!word) continue;
+    const item = { word };
+    if (row.phonetic) item.phonetic = String(row.phonetic);
+    if (row.meaning) item.meaning = String(row.meaning);
+    if (row.pos) item.pos = String(row.pos);
+    out.push(item);
+  }
+  return out;
+}
+
+/** 分批导入离线词典词条（避免大词典一次事务阻塞 WebView），返回导入总数 */
+export async function importDictEntriesBatch(entries = [], { batchSize = 800, onProgress } = {}) {
+  const list = Array.isArray(entries) ? entries.filter((e) => e && keyOf(e.word)) : [];
+  const total = list.length;
+  if (!total) return { count: 0, total: 0 };
+  const step = Math.max(50, Math.floor(Number(batchSize) || 800));
+  let done = 0;
+  for (let start = 0; start < total; start += step) {
+    const slice = list.slice(start, start + step);
+    await putDictBatch(slice);
+    done = Math.min(total, start + slice.length);
+    onProgress?.({ done, total });
+    if (done < total) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+  clearDictCache();
+  return { count: done, total };
+}
+
 /** 所有词库（顺序轨 + 乱序轨）里出现过的单词，用于「只保留现有词库单词」 */
 export async function getExistingWordSet() {
   const banks = await listBanks();

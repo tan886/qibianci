@@ -1,18 +1,18 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-> **当前源码基线**：**`0.19.17`**（`R11.2.17` / `versionCode 37`）｜`applicationId`：`com.qibianci.app`
+> **当前源码基线**：**`0.19.18`**（`R11.2.18` / `versionCode 38`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，仓库可见性：**Private**）
 > **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-20** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
-| 应用版本 | `versionName = 0.19.17` / `versionCode = 37`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 应用版本 | `versionName = 0.19.18` / `versionCode = 38`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
 | 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（含 OkHttp WebDAV、AppIcon & 原生 AlarmClock 提醒插件）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.17 同证书可覆盖升级） |
-| 自动化测试 | 前端 Vitest **46 文件 / 366 用例通过**；Android JVM JUnit **17 用例** |
-| 最新测试包 | `qibianci-r11.2.17.apk`（`19,035,635` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.18 同证书可覆盖升级） |
+| 自动化测试 | 前端 Vitest **47 文件 / 371 用例通过**；Android JVM JUnit **17 用例** |
+| 最新测试包 | `qibianci-r11.2.18.apk`（`19,043,667` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
@@ -48,9 +48,9 @@
 
 ---
 
-## 2. 最近版本演进摘要（0.18.0 → 0.19.17）
+## 2. 最近版本演进摘要（0.18.0 → 0.19.18）
 
-> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.17` 由 Git `main` 逐提交追踪。
+> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.18` 由 Git `main` 逐提交追踪。
 
 | 版本 | `vc` | 核心里程碑 |
 |---|---:|---|
@@ -73,7 +73,8 @@
 | `0.19.14`（R11.2.14） | 34 | `2f08ee1` 未分份单元难词直达与免计划复习；记忆检测默认仅勾当前词库+顶/底双开始按钮；新学第 2 遍错词优先乱序巩固+组内 `smartRepeat` 近距插入去重+防小词表切碎+内存进度同步 |
 | `0.19.15`（R11.2.15） | 35 | `ff89551` 分份弹窗改造为清晰「打乱词顺序」开关，开启后 `shuffleParts` 执行真正洗牌重排词表（1 份也会打乱），关闭严格按原顺序切块分份 |
 | `0.19.16`（R11.2.16） | 36 | `23faaea` 修复清空学习记录/中途续学/撤回后不自动读单词、`selfTest`「中→英」选对后定时器互杀不读、速刷难词漏未学词与切卡串音；设置页秒开骨架渲染+`ttsCache` 轻量统计+按需加载音色与开发预览；词表搜索防抖与分批渲染；记忆检测难词同步与首页趋势局部刷新提速；切换词库列表新增同类型「↑/↓」上移下移排序 |
-| `0.19.17`（R11.2.17） | 37 | 底部「单词/句子」切换栏按新拟态 Vol.2（05 分段栏）重构（单层文字零重影零飘字、凹槽+凸滑块双光影、弹簧滑行与 8 套主题适配）；选词库列表移除箭头改为卡片拖拽排序（01 抬起让位 + 03 等高虚线占位 + 05 边缘自动滚动 + 06 无效区回弹归位）；主页待复习红标改为汇总可点击按钮，弹出待复习词库列表支持一键切换与直达复习 |
+| `0.19.17`（R11.2.17） | 37 | `695558d` 底部「单词/句子」切换栏按新拟态 Vol.2（05 分段栏）重构（单层文字零重影零飘字、凹槽+凸滑块双光影、弹簧滑行与 8 套主题适配）；选词库列表移除箭头改为卡片拖拽排序（01 抬起让位 + 03 等高虚线占位 + 05 边缘自动滚动 + 06 无效区回弹归位）；主页待复习红标改为汇总可点击按钮，弹出待复习词库列表支持一键切换与直达复习 |
+| `0.19.18`（R11.2.18） | 38 | 彻底修复词库拖拽下偏/滚到 Lesson 20+ 消失/边缘不滚（`.sheet` 固定头尾 + `.sheet-content` 独立滚动区、浮层 Portal 挂载至 `document.body` + 纯 GPU `translate3d` 去除常驻歪斜、安卓 `touchmove` 防断触锁、独立 Token 防打断 FLIP 与帧率无关非线性边缘自动滚动 $v = 90 + 960 \cdot t^{2.4}$ px/s）；1:1 复刻酷安 WebGL 液态玻璃底栏（左右留 `16px` 几乎通宽悬浮胶囊 + 底层真实毛玻璃透出 + 按住弹簧凸出大透镜 + 放大 `1.28×` / 边缘折射 `9px` / RGB 彩边 `1.6px` + 果冻拉长与过冲吸附 + 双态矢量图标零飘字 + 静止自动休眠/CSS 降级） |
 
 ---
 

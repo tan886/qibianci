@@ -250,13 +250,16 @@ function trendCardHtml(data) {
 
 function tabbarHtml(kind) {
   return `
-    <nav class="home-tabs neu-seg" data-home-tabs data-active-kind="${kind}" role="tablist" aria-label="学习模式切换">
+    <nav class="home-tabs coolapk-dock" data-home-tabs data-active-kind="${kind}" role="tablist" aria-label="学习模式切换">
+      <div class="home-dock-glass" aria-hidden="true"></div>
+      <div class="home-tab-lens-backdrop" data-lens-backdrop aria-hidden="true"></div>
+      <canvas class="home-dock-canvas" data-dock-canvas aria-hidden="true"></canvas>
       <div class="home-tab-thumb" data-tab-thumb aria-hidden="true"></div>
       <button class="home-tab ${kind === 'word' ? 'active' : ''}" type="button" role="tab" aria-selected="${kind === 'word' ? 'true' : 'false'}" data-home-kind="word">
-        <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
+        <span class="home-tab-label">单词</span>
       </button>
       <button class="home-tab ${kind === 'sentence' ? 'active' : ''}" type="button" role="tab" aria-selected="${kind === 'sentence' ? 'true' : 'false'}" data-home-kind="sentence">
-        <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
+        <span class="home-tab-label">句子</span>
       </button>
     </nav>
   `;

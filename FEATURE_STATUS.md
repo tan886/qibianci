@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.17 / R11.2.17 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.18 / R11.2.18 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已提交，待真机验证** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云；`0.19.17` 新增功能均已完成 Vitest（46 文件 / 366 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.17.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测反馈 **0.19.17 (`vc37`)** 拖拽偏移/滚到 Lesson 20+ 消失/边缘不滚及玻璃底栏差距；`0.19.18` 修复与酷安 WebGL 液态玻璃底栏均已完成 Vitest（47 文件 / 371 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.18.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -27,7 +27,8 @@
 | | 未分份单元难词直达与免计划复习；记忆检测默认仅勾当前词库+顶/底双开始按钮；新学第 2 遍错词优先乱序巩固+组内 `smartRepeat` 近距插入去重+防小词表切碎+内存进度同步 | 已实现 | 已通过纯算法与源码流程单测（`upgrade-01914.test.js` 9） | **已提交，待真机验证** | `src/core/studyOrder.js`、`src/ui/study.js`、`src/ui/home.js`、`src/ui/reviewList.js`、`src/ui/reviewPage.js`、`src/ui/wordlist.js`、`src/ui/memoryCheck.js` |
 | | 分份弹窗「打乱词顺序」真洗牌开关（开启后 Fisher-Yates 重排 `track.words`，1 份也会打乱；关闭按原顺序切块） | 已实现 | 已通过算法与 IndexedDB 单测（`upgrade-01915.test.js` 5） | **已提交，待真机验证** | `src/core/split.js`、`src/data/db.js`、`src/ui/splitDialog.js` |
 | | 自动发音/重置修复（清空记录/续学/撤回后正常自动读、`selfTest` 中→英选对自动读+上一题重读、切卡统一 `stopPlaying()`、速刷难词含未学词）、设置页秒开骨架渲染+`ttsCache` 轻量统计+按需加载、词表搜索防抖与分批渲染、首页趋势局部刷新 | 已实现 | 已通过单测与源码校验（`upgrade-01916.test.js` 10） | **已提交，待真机验证** | `src/ui/study.js`、`reviewPage.js`、`selfTest.js`、`quickbrush.js`、`settings.js`、`ttsSettings.js`、`ttsCache.js`、`dict.js`、`wordlist.js`、`home.js`、`db.js` |
-| | 新拟态 Vol.2（05 分段栏）单层文字底部切换栏（8 主题双光影、弹簧滑行无重影无飘字）、选词库列表完整 4 模式拖拽排序（抬起让位 / 等高虚线占位 / 边缘自动滚动 / 无效区回弹归位）及主页待复习红标弹窗（汇总同类待复习词库、点击切换与一键去复习） | 已实现 | 已通过单测与纯函数/源码校验（`upgrade-01917.test.js` 6） | **已提交，待真机验证** | `src/ui/liquidGlass.js`、`src/ui/dragReorder.js`、`src/ui/home.js`、`src/data/db.js`、`src/styles.css` |
+| | 新拟态 Vol.2 底栏与 4 模式拖拽排序初版（已由 `0.19.18` 升级修复） | 已实现 | 已通过单测与纯函数/源码校验（`upgrade-01917.test.js` 6） | 已由 `0.19.17` 实测发现偏移/滚屏与玻璃质感问题并在 `0.19.18` 修复 | `src/ui/liquidGlass.js`、`src/ui/dragReorder.js`、`src/ui/home.js`、`src/data/db.js`、`src/styles.css` |
+| | 词库拖拽 Portal 零偏移 + GPU `translate3d` + 非线性边缘自动滚动（`.sheet` 固定头尾与 `.sheet-content` 独立滚动区、去歪斜、安卓 `touchmove` 锁、防打断 FLIP）及 1:1 复刻酷安 WebGL 液态玻璃底栏（左右 16px 几乎通宽、真实毛玻璃透出、按住凸出大透镜、放大 `1.28×`/SDF 折射 `9px`/RGB 彩边 `1.6px`、果冻拉长过冲吸附、双态矢量图标零飘字、自动休眠与 CSS 降级） | 已实现 | 已通过单测、物理仿真与源码校验（`upgrade-01918.test.js` 5） | **已提交，待真机验证** | `src/ui/dragReorder.js`、`src/ui/liquidGlass.js`、`src/ui/home.js`、`src/styles.css` |
 | | 自定义桌面图标（6 套 `<activity-alias>` 预设主图标 + 上传相册任意图片固定桌面快捷图标） | 已实现 | 已通过图标常量与 manifest 别名验证（`aapt2`） | **已提交，待真机验证** | `AppIconPlugin.java`、`AndroidManifest.xml`、`src/platform/appIcon.js` |
 | | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测/底栏滑动）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **已提交，待真机验证** | `src/platform/haptics.js` |
 | **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |

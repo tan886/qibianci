@@ -70,21 +70,19 @@ describe('0.19.17 Neumorphism segmented tab bar, drag-to-reorder banks & clickab
     expect(isOutsideDropZone(180, 560, box)).toBe(true);
   });
 
-  it('uses single-layer text Neumorphism segmented tab bar without duplicate floating lens text', () => {
+  it('uses single-layer text tab bar without duplicate floating lens text', () => {
     const homeJs = readFileSync(resolve('src/ui/home.js'), 'utf8');
     const lgJs = readFileSync(resolve('src/ui/liquidGlass.js'), 'utf8');
     const css = readFileSync(resolve('src/styles.css'), 'utf8');
 
-    expect(homeJs).toContain('neu-seg');
     expect(homeJs).toContain('data-tab-thumb');
     expect(homeJs).not.toContain('home-tab-lens-inner');
     expect(homeJs).not.toContain('lens-copy');
 
     expect(lgJs).toContain('data-tab-thumb');
-    expect(lgJs).not.toContain('data-tab-lens-inner');
-    expect(css).toContain('--neu-seg-well');
+    expect(lgJs).not.toContain('home-tab-lens-inner');
     expect(css).toContain('.home-tab-thumb');
-    expect(css).toContain('.home-tabs.is-pressed .home-tab-thumb');
+    expect(css).toContain('.home-tabs.is-gl-active .home-tab');
   });
 
   it('replaces arrow reorder buttons with drag-to-reorder handle + placeholder/auto-scroll/snap-back', () => {

@@ -1,6 +1,6 @@
 # 七遍词（Qibianci）项目总览
 
-> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-20** 实测源码（`0.19.17`）与本地构建产物为准。
+> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-20** 实测源码（`0.19.18`）与本地构建产物为准。
 
 ## 一、项目身份与基线
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.17`（**R11.2.17**，新拟态 Vol.2 分段底栏 + 词库 4 模式拖拽排序 + 主页待复习红标直达弹窗 + 完整包含 `0.19.12–0.19.16`） |
-| `versionCode` | `37` |
+| `versionName` | `0.19.18`（**R11.2.18**，Portal 零偏移词库拖拽+非线性边缘自动滚动 + 酷安 WebGL 液态玻璃底栏（左右 16px 通宽） + 完整包含 `0.19.12–0.19.17`） |
+| `versionCode` | `38` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |

@@ -3576,6 +3576,41 @@ html[data-theme="light"] .cz-example {
   padding-bottom: calc(104px + env(safe-area-inset-bottom));
 }
 
+/* 原生 ViewPager 式双页横向滑轨（与底栏酷安液态玻璃同一根弹簧 1:1 联动） */
+.home-pager-viewport {
+  margin: 0 -16px;
+  width: calc(100% + 32px);
+  overflow-x: hidden;
+  touch-action: pan-y;
+}
+
+.home-pager-viewport.is-scrubbing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.home-pager-track {
+  display: flex;
+  width: 200%;
+  align-items: flex-start;
+  will-change: transform;
+}
+
+.home-pane {
+  flex: 0 0 50%;
+  width: 50%;
+  min-width: 0;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.home-pager-viewport:not(.is-sliding) .home-pane:not(.is-active) {
+  max-height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+
 @keyframes homeBodyEnter {
   from {
     opacity: 0.35;

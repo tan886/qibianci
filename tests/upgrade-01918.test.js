@@ -106,7 +106,7 @@ describe('0.19.18 portal drag-reorder, nonlinear edge auto-scroll & CoolApk WebG
     expect(css).not.toContain('url(#qibianci-lg-lens)');
   });
 
-  it('keeps version synced at 0.19.18 / versionCode 38 across all 3 locations', () => {
+  it('keeps version synced at >= 0.19.18 / versionCode >= 38 across all 3 locations', () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const gradle = readFileSync(resolve('android/app/build.gradle'), 'utf8');
     const diag = readFileSync(resolve('src/ui/diagnosticsPage.js'), 'utf8');
@@ -115,9 +115,8 @@ describe('0.19.18 portal drag-reorder, nonlinear edge auto-scroll & CoolApk WebG
     const diagVer = diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1];
     const vc = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
 
-    expect(pkg.version).toBe('0.19.18');
-    expect(gradleVer).toBe('0.19.18');
-    expect(diagVer).toBe('0.19.18');
-    expect(vc).toBe(38);
+    expect(gradleVer).toBe(pkg.version);
+    expect(diagVer).toBe(pkg.version);
+    expect(vc).toBeGreaterThanOrEqual(38);
   });
 });

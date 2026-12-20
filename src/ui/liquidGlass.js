@@ -61,11 +61,44 @@ export class CoolApkDockSim {
       amt: 0,
       amtV: 0,
       down: false,
+      externalScrub: false,
       fx: this.slotX(idx),
       vel: 0,
       tapPulse: 0,
       sw: idx === 0 ? [1, 0] : [0, 1],
     };
+  }
+
+  getProgress() {
+    const span = this.slotX(1) - this.slotX(0);
+    return span > 0 ? (this.S.x - this.slotX(0)) / span : this.S.idx;
+  }
+
+  startExternalScrub() {
+    this.S.externalScrub = true;
+    this.S.down = true;
+    this.S.tapPulse = 0;
+    this.S.fx = this.S.x;
+    this.S.vel = 0;
+  }
+
+  setExternalProgress(progress) {
+    const clamped = Math.max(-0.14, Math.min(1.14, Number(progress) || 0));
+    const x0 = this.slotX(0);
+    const span = this.slotX(1) - x0;
+    this.S.fx = x0 + clamped * span;
+  }
+
+  endExternalScrub(targetIdx, progressVelocity = 0) {
+    this.S.externalScrub = false;
+    this.S.down = false;
+    const next = targetIdx === 1 ? 1 : 0;
+    this.S.idx = next;
+    const span = this.slotX(1) - this.slotX(0);
+    const maxV = span * 6;
+    const rawV = (Number(progressVelocity) || 0) * span * 0.45;
+    this.S.v = Math.max(-maxV, Math.min(maxV, rawV));
+    return next;
   }
 
   get slotW() {
@@ -103,6 +136,7 @@ export class CoolApkDockSim {
   }
 
   press(localX) {
+    this.S.externalScrub = false;
     this.S.down = true;
     this.S.tapPulse = 0;
     this.S.fx = localX;
@@ -115,6 +149,7 @@ export class CoolApkDockSim {
 
   release() {
     if (!this.S.down) return this.S.idx;
+    this.S.externalScrub = false;
     this.S.down = false;
     const projected = this.S.x + this.S.vel * 0.065;
     this.S.idx = this.nearest(projected);
@@ -126,6 +161,7 @@ export class CoolApkDockSim {
     const next = i === 1 ? 1 : 0;
     const changed = next !== this.S.idx;
     this.S.idx = next;
+    this.S.externalScrub = false;
     if (!animate) {
       this.S.x = this.slotX(next);
       this.S.v = 0;
@@ -137,7 +173,7 @@ export class CoolApkDockSim {
       return changed;
     }
     if (changed) {
-      this.S.tapPulse = 0.24;
+      this.S.tapPulse = 0.28;
     }
     return changed;
   }
@@ -145,8 +181,11 @@ export class CoolApkDockSim {
   step(dt) {
     const clampedDt = Math.min(0.05, Math.max(0.001, Number(dt) || 1 / 60));
     const { P, S } = this;
-    const lo = Math.min(this.barW * 0.5, this.lensW * 0.36);
-    const hi = Math.max(lo, this.barW - lo);
+    const x0 = this.slotX(0);
+    const x1 = this.slotX(1);
+    const span = x1 - x0;
+    const lo = S.externalScrub ? x0 - span * 0.14 : Math.min(this.barW * 0.5, this.lensW * 0.36);
+    const hi = S.externalScrub ? x1 + span * 0.14 : Math.max(lo, this.barW - lo);
     const tx = this.slotX(S.idx);
 
     if (S.tapPulse > 0) {
@@ -225,6 +264,7 @@ export class CoolApkDockSim {
       refr: P.refr,
       disp: P.disp,
       sw: S.sw.slice(),
+      progress: this.getProgress(),
     };
   }
 }
@@ -689,7 +729,7 @@ class CoolApkDockGL {
  * - 无 WebGL 环境自动无缝降级到同套物理驱动的 CSS 液态玻璃滑块
  * - 静止后自动休眠 rAF（待机 0 GPU 占用），主题切换自动重绘
  */
-export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch } = {}) {
+export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch, onProgress } = {}) {
   if (!navEl) return null;
   const buttons = Array.from(navEl.querySelectorAll('[data-home-kind]'));
   const canvasEl = navEl.querySelector('[data-dock-canvas]');
@@ -702,6 +742,7 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch } = {}) {
   let lastFrameAt = 0;
   let activeKind = kind === 'sentence' ? 'sentence' : 'word';
   let dragging = false;
+  let dragEngaged = false;
   let moved = false;
   let startX = 0;
   let downBtn = null;
@@ -743,11 +784,8 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch } = {}) {
 
     if (glRenderer) {
       glRenderer.render(v);
-      return;
-    }
-
-    // CSS 降级路径（无 WebGL 时同样具备凸出透镜 + 果冻拉长 + 过冲回弹）
-    if (thumbEl) {
+    } else if (thumbEl) {
+      // CSS 降级路径（无 WebGL 时同样具备凸出透镜 + 果冻拉长 + 过冲回弹）
       const w = v.lensA > 0.04 ? v.lensW : v.selW;
       const h = v.lensA > 0.04 ? v.lensH : v.selH;
       thumbEl.style.width = `${w.toFixed(1)}px`;
@@ -755,6 +793,8 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch } = {}) {
       thumbEl.style.transform = `translate3d(${(v.lensX - w * 0.5).toFixed(2)}px, -50%, 0)`;
       navEl.classList.toggle('is-lens-open', v.lensA > 0.08);
     }
+
+    onProgress?.(v.progress, v);
   };
 
   const ensureLoop = () => {
@@ -788,53 +828,74 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch } = {}) {
     if (disposed || (e.button !== undefined && e.button !== 0)) return;
     downBtn = e.target.closest?.('[data-home-kind]') || null;
     dragging = true;
+    dragEngaged = false;
     moved = false;
     pointerId = e.pointerId;
     startX = e.clientX;
     sim.setWidth(getBarW());
     glRenderer?.syncSize(sim.barW);
-    sim.press(getLocalX(e.clientX));
-    navEl.classList.add('is-pressed');
+    const localX = getLocalX(e.clientX);
+    const activeIdx = activeKind === 'sentence' ? 1 : 0;
+    // 只有按在当前已选中栏上才立即弹出透镜；按在另一侧先不瞬移，等确认点击后平滑滑过去
+    if (sim.nearest(localX) === activeIdx) {
+      dragEngaged = true;
+      sim.press(sim.slotX(activeIdx));
+      navEl.classList.add('is-pressed');
+      ensureLoop();
+    }
     try {
       navEl.setPointerCapture?.(e.pointerId);
     } catch {
       // 忽略
     }
-    ensureLoop();
   };
 
   const onPointerMove = (e) => {
     if (!dragging || disposed) return;
     if (pointerId != null && e.pointerId !== pointerId) return;
+    const localX = getLocalX(e.clientX);
     if (Math.abs(e.clientX - startX) > 6) moved = true;
-    sim.move(getLocalX(e.clientX));
-    ensureLoop();
+    if (moved) {
+      if (!dragEngaged) {
+        dragEngaged = true;
+        sim.press(localX);
+        navEl.classList.add('is-pressed');
+      } else {
+        sim.move(localX);
+      }
+      ensureLoop();
+    }
   };
 
   const finishDrag = (cancelled = false) => {
     if (!dragging) return;
     dragging = false;
+    const wasEngaged = dragEngaged;
+    dragEngaged = false;
     pointerId = null;
     navEl.classList.remove('is-pressed');
 
     if (cancelled) {
       sim.S.down = false;
+      sim.S.externalScrub = false;
       sim.select(activeKind === 'sentence' ? 1 : 0, { animate: true });
       ensureLoop();
       return;
     }
 
+    const activeIdx = activeKind === 'sentence' ? 1 : 0;
     let targetIdx;
-    if (moved) {
+    if (moved && wasEngaged) {
       targetIdx = sim.release();
     } else {
       sim.S.down = false;
+      sim.S.externalScrub = false;
       if (downBtn) {
         targetIdx = downBtn.dataset.homeKind === 'sentence' ? 1 : 0;
       } else {
-        targetIdx = activeKind === 'sentence' ? 1 : 0;
+        targetIdx = activeIdx;
       }
-      sim.select(targetIdx, { animate: targetIdx !== (activeKind === 'sentence' ? 1 : 0) });
+      sim.select(targetIdx, { animate: targetIdx !== activeIdx });
     }
 
     const nextKind = targetIdx === 1 ? 'sentence' : 'word';
@@ -888,6 +949,34 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch } = {}) {
   window.addEventListener('resize', onResize);
 
   return {
+    getProgress() {
+      return sim.getProgress();
+    },
+    beginExternalScrub() {
+      if (disposed || dragging) return;
+      sim.setWidth(getBarW());
+      glRenderer?.syncSize(sim.barW);
+      sim.startExternalScrub();
+      navEl.classList.add('is-pressed');
+      ensureLoop();
+    },
+    updateExternalScrub(progress) {
+      if (disposed || dragging) return;
+      sim.setExternalProgress(progress);
+      ensureLoop();
+    },
+    commitExternalScrub(nextKind, progressVelocity = 0) {
+      if (disposed || dragging) return;
+      const normalized = nextKind === 'sentence' ? 'sentence' : 'word';
+      const targetIdx = normalized === 'sentence' ? 1 : 0;
+      const changed = normalized !== activeKind;
+      activeKind = normalized;
+      navEl.classList.remove('is-pressed');
+      setActiveClasses(normalized);
+      sim.endExternalScrub(targetIdx, progressVelocity);
+      ensureLoop();
+      return changed;
+    },
     setKind(nextKind, { animate = true } = {}) {
       const normalized = nextKind === 'sentence' ? 'sentence' : 'word';
       const changed = normalized !== activeKind;

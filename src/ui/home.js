@@ -31,10 +31,13 @@ import { maybeAutoCloudBackup } from '../platform/cloudBackup.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 
 let appRef = null;
-let trendRange = 7;
-let trendSelected = null;
-let trendView = null;
+const trendRangeByKind = { word: 7, sentence: 7 };
+const trendSelectedByKind = { word: null, sentence: null };
+const trendViewByKind = { word: null, sentence: null };
 let tabController = null;
+let pagerSwipeCtrl = null;
+let activeHomeKind = 'word';
+let latestHomePair = { word: null, sentence: null };
 let homeSwitchSeq = 0;
 
 async function collectDueBanks(banks, ts) {
@@ -53,31 +56,30 @@ async function collectDueBanks(banks, ts) {
   return { totalDueAll, dueBanks };
 }
 
-async function loadHome() {
-  const [allBanks, rawKind, savedCurrentId, savedWordId, savedSentenceId] = await Promise.all([
-    listBanks(),
-    kvGet('homeKind', 'word'),
-    kvGet('currentBankId', ''),
-    kvGet('currentBankId:word', ''),
-    kvGet('currentBankId:sentence', ''),
-  ]);
-  const kind = rawKind === 'sentence' ? 'sentence' : 'word';
+async function buildHomeDataForKind(kind, shared) {
+  const {
+    allBanks,
+    savedCurrentId,
+    savedWordId,
+    savedSentenceId,
+    ts,
+    trends,
+    isActiveKind,
+  } = shared;
   const banks = allBanks.filter((b) => (b.kind || 'word') === kind);
-  if (!banks.length) return { banks: [], allBanks, kind };
+  if (!banks.length) return { banks: [], allBanks, kind, trends };
   const kindKey = `currentBankId:${kind}`;
   const rememberedId = kind === 'sentence' ? savedSentenceId : savedWordId;
   let bank = rememberedId ? banks.find((b) => b.id === rememberedId) : null;
   if (!bank) {
-    bank = banks.find((b) => b.id === savedCurrentId) || banks[0];
+    bank = (isActiveKind ? banks.find((b) => b.id === savedCurrentId) : null) || banks[0];
   }
   const syncWrites = [];
-  if (savedCurrentId !== bank.id) syncWrites.push(appRef.setCurrentBankId(bank.id));
+  if (isActiveKind && savedCurrentId !== bank.id) syncWrites.push(appRef.setCurrentBankId(bank.id));
   if (rememberedId !== bank.id) syncWrites.push(kvSet(kindKey, bank.id));
-  const ts = now();
-  const [overview, current, trends, dueSummary] = await Promise.all([
+  const [overview, current, dueSummary] = await Promise.all([
     getTrackOverview(bank.id),
     getCurrentTrack(bank.id),
-    getTrendPair(trendRange, ts),
     collectDueBanks(banks, ts),
     ...syncWrites,
   ]);
@@ -113,6 +115,38 @@ async function loadHome() {
     freeCount,
     hasProgress: Object.values(progress).some((p) => p && Number(p.stage) >= 2),
   };
+}
+
+async function loadHomePair() {
+  const [allBanks, rawKind, savedCurrentId, savedWordId, savedSentenceId] = await Promise.all([
+    listBanks(),
+    kvGet('homeKind', 'word'),
+    kvGet('currentBankId', ''),
+    kvGet('currentBankId:word', ''),
+    kvGet('currentBankId:sentence', ''),
+  ]);
+  const activeKind = rawKind === 'sentence' ? 'sentence' : 'word';
+  const ts = now();
+  const [wordTrends, sentenceTrends] = await Promise.all([
+    getTrendPair(trendRangeByKind.word, ts),
+    trendRangeByKind.sentence === trendRangeByKind.word
+      ? Promise.resolve(null)
+      : getTrendPair(trendRangeByKind.sentence, ts),
+  ]);
+  const sharedBase = { allBanks, savedCurrentId, savedWordId, savedSentenceId, ts };
+  const [word, sentence] = await Promise.all([
+    buildHomeDataForKind('word', {
+      ...sharedBase,
+      trends: wordTrends,
+      isActiveKind: activeKind === 'word',
+    }),
+    buildHomeDataForKind('sentence', {
+      ...sharedBase,
+      trends: sentenceTrends || wordTrends,
+      isActiveKind: activeKind === 'sentence',
+    }),
+  ]);
+  return { kind: activeKind, word, sentence };
 }
 
 function statusChip(data) {
@@ -173,10 +207,11 @@ function trendScale(buckets) {
   };
 }
 
-function trendChartHtml(buckets, range, unit = '词') {
+function trendChartHtml(buckets, range, unit = '词', paneKind = 'word') {
   const { max, ticks } = trendScale(buckets);
   const todayKey = dateKey(now());
-  const selected = trendSelected == null ? todayKey : trendSelected;
+  const selectedVal = trendSelectedByKind[paneKind];
+  const selected = selectedVal == null ? todayKey : selectedVal;
   const current = buckets.find((b) => b.date === selected) || null;
   const dense = range === 30;
   return `
@@ -221,13 +256,15 @@ function trendChartHtml(buckets, range, unit = '词') {
   `;
 }
 
-function trendCardHtml(data) {
-  const activeKind = trendView || data.kind || 'word';
+function trendCardHtml(data, paneKind = 'word') {
+  const pk = paneKind === 'sentence' ? 'sentence' : 'word';
+  const activeKind = trendViewByKind[pk] || data.kind || pk;
+  const range = trendRangeByKind[pk] || 7;
   const buckets = data.trends?.[activeKind] || [];
   const has = hasTrendData(buckets);
   const unit = activeKind === 'sentence' ? '句' : '词';
   return `
-    <div class="card trend-card" id="trend-card">
+    <div class="card trend-card" data-trend-card>
       <div class="trend-head">
         <span class="trend-title">学习趋势</span>
         <div class="trend-head-tools">
@@ -236,14 +273,14 @@ function trendCardHtml(data) {
             <button class="${activeKind === 'sentence' ? 'active' : ''}" type="button" data-trend-kind="sentence">句子</button>
           </div>
           <div class="trend-tabs">
-            <button class="${trendRange === 7 ? 'active' : ''}" type="button" data-trend="7">7天</button>
-            <button class="${trendRange === 30 ? 'active' : ''}" type="button" data-trend="30">30天</button>
+            <button class="${range === 7 ? 'active' : ''}" type="button" data-trend="7">7天</button>
+            <button class="${range === 30 ? 'active' : ''}" type="button" data-trend="30">30天</button>
           </div>
         </div>
       </div>
       ${has
-        ? trendChartHtml(buckets, trendRange, unit)
-        : `<div class="trend-empty">最近 ${trendRange} 天还没有${unit === '句' ? '句子' : '单词'}学习记录</div>`}
+        ? trendChartHtml(buckets, range, unit, pk)
+        : `<div class="trend-empty">最近 ${range} 天还没有${unit === '句' ? '句子' : '单词'}学习记录</div>`}
     </div>
   `;
 }
@@ -360,7 +397,7 @@ function homeHtml(data) {
         </button>
       </div>
 
-      ${trendCardHtml(data)}
+      ${trendCardHtml(data, kind)}
   `;
 }
 
@@ -386,41 +423,215 @@ function emptyHtml(kind) {
   `;
 }
 
-function renderHomeBody(bodyEl, data, { animate = false } = {}) {
-  if (!bodyEl) return;
+function renderHomePane(paneEl, data, { animateNum = false } = {}) {
+  if (!paneEl || !data) return;
   if (!data.banks.length) {
-    bodyEl.innerHTML = emptyHtml(data.kind);
-    bodyEl.querySelector('[data-action="settings"]')?.addEventListener('click', () => appRef.navigate('settings'));
-    bodyEl.querySelector('[data-action="import"]')?.addEventListener('click', () => appRef.navigate('import'));
+    paneEl.innerHTML = emptyHtml(data.kind);
+    paneEl.querySelector('[data-action="settings"]')?.addEventListener('click', () => appRef.navigate('settings'));
+    paneEl.querySelector('[data-action="import"]')?.addEventListener('click', () => appRef.navigate('import'));
   } else {
-    bodyEl.innerHTML = homeHtml(data);
+    paneEl.innerHTML = homeHtml(data);
+    const pctEl = paneEl.querySelector('.mc-percent');
     const pctTarget = Number(data.stats.totalPercent) || 0;
-    animateNumber(bodyEl.querySelector('.mc-percent'), pctTarget, { suffix: '%', duration: 760 });
-    wireHome(bodyEl, data);
+    if (animateNum) {
+      animateNumber(pctEl, pctTarget, { suffix: '%', duration: 760 });
+    } else if (pctEl) {
+      pctEl.textContent = `${pctTarget}%`;
+    }
+    wireHome(paneEl, data);
   }
-  if (animate) {
-    bodyEl.classList.remove('home-body-enter');
-    void bodyEl.offsetWidth;
-    bodyEl.classList.add('home-body-enter');
-  }
+}
+
+function setActivePaneClass(shellEl, kind) {
+  if (!shellEl) return;
+  shellEl.querySelectorAll('[data-home-pane]').forEach((pane) => {
+    pane.classList.toggle('is-active', pane.dataset.homePane === kind);
+  });
+}
+
+function applyPagerProgress(shellEl, progress) {
+  const viewportEl = shellEl?.querySelector('[data-home-body]');
+  const trackEl = shellEl?.querySelector('[data-home-pager-track]');
+  if (!viewportEl || !trackEl) return;
+  const p = Math.max(-0.08, Math.min(1.08, Number(progress) || 0));
+  trackEl.style.transform = `translate3d(${(-p * 50).toFixed(3)}%, 0, 0)`;
+  const isSliding = Math.abs(p - Math.round(p)) > 0.002;
+  viewportEl.classList.toggle('is-sliding', isSliding);
+}
+
+function persistActiveKindSwitch(nextKind) {
+  const seq = ++homeSwitchSeq;
+  activeHomeKind = nextKind === 'sentence' ? 'sentence' : 'word';
+  Promise.resolve().then(async () => {
+    await kvSet('homeKind', activeHomeKind);
+    if (seq !== homeSwitchSeq) return;
+    const nextData = latestHomePair[activeHomeKind];
+    if (nextData?.bank?.id) {
+      await appRef?.setCurrentBankId(nextData.bank.id);
+    } else {
+      const all = await listBanks();
+      const savedId = await kvGet(`currentBankId:${activeHomeKind}`, '');
+      const target = (savedId ? all.find((b) => b.id === savedId && (b.kind || 'word') === activeHomeKind) : null)
+        || all.find((b) => (b.kind || 'word') === activeHomeKind);
+      if (target && seq === homeSwitchSeq) await appRef?.setCurrentBankId(target.id);
+    }
+  }).catch(() => {});
+}
+
+function attachHomePagerSwipe(viewportEl, shellEl) {
+  if (!viewportEl) return null;
+  let pointerId = null;
+  let startX = 0;
+  let startY = 0;
+  let startProgress = 0;
+  let lastX = 0;
+  let lastTs = 0;
+  let velocity = 0; // progress / s
+  let currentProgress = 0;
+  let lock = null; // null | 'horizontal' | 'vertical'
+  let scrubbing = false;
+
+  const isEdgeStart = (clientX) => {
+    const vw = (typeof window !== 'undefined' && window.innerWidth) || viewportEl.clientWidth || 360;
+    return clientX < 24 || clientX > vw - 24;
+  };
+
+  const reset = () => {
+    pointerId = null;
+    lock = null;
+    scrubbing = false;
+    viewportEl.classList.remove('is-scrubbing');
+  };
+
+  const onPointerDown = (e) => {
+    if (!tabController || e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.isPrimary === false) return;
+    if (isEdgeStart(e.clientX)) return; // 左右边缘 24px 留给安卓系统侧滑返回手势
+    if (e.target.closest?.('.sheet-backdrop, .trend-plot')) return;
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    lastX = e.clientX;
+    lastTs = performance.now();
+    velocity = 0;
+    startProgress = activeHomeKind === 'sentence' ? 1 : 0;
+    currentProgress = startProgress;
+    lock = null;
+    scrubbing = false;
+  };
+
+  const onPointerMove = (e) => {
+    if (pointerId == null || e.pointerId !== pointerId || !tabController) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+
+    if (!lock) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+        lock = 'horizontal';
+        scrubbing = true;
+        viewportEl.classList.add('is-scrubbing', 'is-sliding');
+        tabController.beginExternalScrub();
+      } else {
+        lock = 'vertical';
+        return;
+      }
+    }
+
+    if (lock !== 'horizontal') return;
+    e.preventDefault();
+
+    const width = Math.max(220, viewportEl.clientWidth || 360);
+    const nowMs = performance.now();
+    const dt = Math.max(0.008, (nowMs - lastTs) / 1000);
+    const rawProgress = startProgress - dx / width;
+    // 超界边缘增加柔和橡皮筋阻尼
+    let damped = rawProgress;
+    if (rawProgress < 0) damped = rawProgress * 0.25;
+    else if (rawProgress > 1) damped = 1 + (rawProgress - 1) * 0.25;
+    velocity = Math.max(-6, Math.min(6, (rawProgress - currentProgress) / dt));
+    currentProgress = Math.max(-0.14, Math.min(1.14, damped));
+    lastX = e.clientX;
+    lastTs = nowMs;
+
+    tabController.updateExternalScrub(currentProgress);
+    applyPagerProgress(shellEl, currentProgress);
+  };
+
+  const finish = (cancelled = false) => {
+    if (pointerId == null) return;
+    const wasScrubbing = scrubbing;
+    const finalProgress = currentProgress;
+    const finalVel = velocity;
+    reset();
+    if (!wasScrubbing || !tabController) return;
+
+    if (cancelled) {
+      tabController.commitExternalScrub(activeHomeKind, 0);
+      return;
+    }
+
+    const projected = finalProgress + finalVel * 0.12;
+    const nextKind = projected >= 0.5 ? 'sentence' : 'word';
+    const changed = tabController.commitExternalScrub(nextKind, finalVel);
+    if (changed) {
+      setActivePaneClass(shellEl, nextKind);
+      triggerRatingHaptic('fuzzy').catch(() => {});
+      persistActiveKindSwitch(nextKind);
+    }
+  };
+
+  const onPointerUp = (e) => {
+    if (pointerId != null && e.pointerId !== pointerId) return;
+    finish(false);
+  };
+  const onPointerCancel = (e) => {
+    if (pointerId != null && e.pointerId !== pointerId) return;
+    finish(true);
+  };
+
+  viewportEl.addEventListener('pointerdown', onPointerDown);
+  viewportEl.addEventListener('pointermove', onPointerMove, { passive: false });
+  viewportEl.addEventListener('pointerup', onPointerUp);
+  viewportEl.addEventListener('pointercancel', onPointerCancel);
+
+  return {
+    destroy() {
+      reset();
+      viewportEl.removeEventListener('pointerdown', onPointerDown);
+      viewportEl.removeEventListener('pointermove', onPointerMove);
+      viewportEl.removeEventListener('pointerup', onPointerUp);
+      viewportEl.removeEventListener('pointercancel', onPointerCancel);
+    },
+  };
 }
 
 export async function renderHome(app) {
   appRef = app;
-  let data;
+  let pair;
   try {
-    data = await loadHome();
+    pair = await loadHomePair();
   } catch (err) {
     app.root.innerHTML = `<div class="page"><div class="empty-state"><div class="empty-title">读取失败</div><div class="empty-sub">${esc(err.message || '')}</div></div></div>`;
     return;
   }
 
+  latestHomePair = { word: pair.word, sentence: pair.sentence };
+  activeHomeKind = pair.kind;
+
   let shellEl = app.root.querySelector('[data-home-shell]');
+  let isFreshShell = false;
   if (!shellEl) {
+    isFreshShell = true;
     app.root.innerHTML = `
       <div class="page home-page has-tabbar" data-home-shell>
-        <div class="home-body" data-home-body></div>
-        ${tabbarHtml(data.kind)}
+        <div class="home-body home-pager-viewport" data-home-body>
+          <div class="home-pager-track" data-home-pager-track>
+            <section class="home-pane" data-home-pane="word"></section>
+            <section class="home-pane" data-home-pane="sentence"></section>
+          </div>
+        </div>
+        ${tabbarHtml(pair.kind)}
       </div>
     `;
     shellEl = app.root.querySelector('[data-home-shell]');
@@ -429,33 +640,37 @@ export async function renderHome(app) {
   const navEl = shellEl.querySelector('[data-home-tabs]');
   if (!tabController && navEl) {
     tabController = mountLiquidTabBar(navEl, {
-      kind: data.kind,
-      onSwitch: async (next) => {
-        const seq = ++homeSwitchSeq;
-        trendView = null;
-        trendSelected = null;
-        await kvSet('homeKind', next);
-        const all = await listBanks();
-        const savedId = await kvGet(`currentBankId:${next}`, '');
-        const target = (savedId ? all.find((b) => b.id === savedId && (b.kind || 'word') === next) : null)
-          || all.find((b) => (b.kind || 'word') === next);
-        if (target) await app.setCurrentBankId(target.id);
-        const nextData = await loadHome();
-        if (seq !== homeSwitchSeq) return;
-        const body = app.root.querySelector('[data-home-body]');
-        if (body) renderHomeBody(body, nextData, { animate: true });
+      kind: pair.kind,
+      onProgress: (progress) => {
+        applyPagerProgress(shellEl, progress);
+      },
+      onSwitch: (nextKind) => {
+        setActivePaneClass(shellEl, nextKind);
+        persistActiveKindSwitch(nextKind);
       },
     });
   } else {
-    tabController?.setKind(data.kind, { animate: false });
+    tabController?.setKind(pair.kind, { animate: false });
+  }
+
+  const wordPane = shellEl.querySelector('[data-home-pane="word"]');
+  const sentencePane = shellEl.querySelector('[data-home-pane="sentence"]');
+  renderHomePane(wordPane, pair.word, { animateNum: isFreshShell && pair.kind === 'word' });
+  renderHomePane(sentencePane, pair.sentence, { animateNum: isFreshShell && pair.kind === 'sentence' });
+  setActivePaneClass(shellEl, pair.kind);
+  applyPagerProgress(shellEl, pair.kind === 'sentence' ? 1 : 0);
+
+  if (!pagerSwipeCtrl) {
+    pagerSwipeCtrl = attachHomePagerSwipe(shellEl.querySelector('[data-home-body]'), shellEl);
   }
 
   app.setCleanup(() => {
+    pagerSwipeCtrl?.destroy?.();
+    pagerSwipeCtrl = null;
     tabController?.destroy?.();
     tabController = null;
   });
 
-  renderHomeBody(shellEl.querySelector('[data-home-body]'), data, { animate: false });
   maybeAutoCloudBackup({ reason: 'home' }).catch(() => {});
 }
 
@@ -485,54 +700,56 @@ function wireHome(bodyEl, data) {
     el.addEventListener('click', () => handleTrack(data, el.dataset.track));
   });
 
-  wireTrend(data);
+  wireTrend(bodyEl, data, data.kind || 'word');
 }
 
-function wireTrend(data) {
-  const app = appRef;
+function wireTrend(paneEl, data, paneKind = 'word') {
+  const pk = paneKind === 'sentence' ? 'sentence' : 'word';
   const renderCard = () => {
-    const card = app.root.querySelector('#trend-card');
+    const card = paneEl.querySelector('[data-trend-card]');
     if (!card) return;
-    card.outerHTML = trendCardHtml(data);
-    wireTrend(data);
+    card.outerHTML = trendCardHtml(data, pk);
+    wireTrend(paneEl, data, pk);
   };
 
-  app.root.querySelectorAll('[data-trend-kind]').forEach((btn) => {
+  paneEl.querySelectorAll('[data-trend-kind]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.dataset.trendKind === 'sentence' ? 'sentence' : 'word';
-      if (next === (trendView || data.kind || 'word')) return;
-      trendView = next;
-      trendSelected = null;
+      if (next === (trendViewByKind[pk] || data.kind || pk)) return;
+      trendViewByKind[pk] = next;
+      trendSelectedByKind[pk] = null;
       renderCard();
     });
   });
 
-  app.root.querySelectorAll('[data-trend]').forEach((btn) => {
+  paneEl.querySelectorAll('[data-trend]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const next = Number(btn.dataset.trend) === 30 ? 30 : 7;
-      if (next === trendRange) return;
-      trendRange = next;
-      trendSelected = null;
-      data.trends = await getTrendPair(trendRange, now());
+      if (next === (trendRangeByKind[pk] || 7)) return;
+      trendRangeByKind[pk] = next;
+      trendSelectedByKind[pk] = null;
+      data.trends = await getTrendPair(next, now());
       renderCard();
     });
   });
 
-  app.root.querySelectorAll('[data-trend-day]').forEach((col) => {
+  paneEl.querySelectorAll('[data-trend-day]').forEach((col) => {
     col.addEventListener('click', (e) => {
       e.stopPropagation();
       const day = col.dataset.trendDay;
-      const currentSelected = trendSelected == null ? dateKey(now()) : trendSelected;
-      trendSelected = currentSelected === day ? '' : day;
+      const sel = trendSelectedByKind[pk];
+      const currentSelected = sel == null ? dateKey(now()) : sel;
+      trendSelectedByKind[pk] = currentSelected === day ? '' : day;
       renderCard();
     });
   });
 
-  app.root.querySelector('#trend-card')?.addEventListener('click', (e) => {
+  paneEl.querySelector('[data-trend-card]')?.addEventListener('click', (e) => {
     if (e.target.closest('[data-trend-day]') || e.target.closest('[data-trend]') || e.target.closest('[data-trend-kind]')) return;
-    const currentSelected = trendSelected == null ? dateKey(now()) : trendSelected;
+    const sel = trendSelectedByKind[pk];
+    const currentSelected = sel == null ? dateKey(now()) : sel;
     if (!currentSelected) return;
-    trendSelected = '';
+    trendSelectedByKind[pk] = '';
     renderCard();
   });
 }

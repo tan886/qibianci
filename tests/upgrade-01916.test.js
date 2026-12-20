@@ -184,10 +184,8 @@ describe('0.19.16 auto-speak fixes, settings instant-open, perf & bank reorderin
     expect(ttsJs).not.toContain('getSystemTtsVoices');
 
     const homeJs = readFileSync(resolve('src/ui/home.js'), 'utf8');
-    expect(homeJs).toContain('moveBankOrder');
-    expect(homeJs).toContain('data-move-bank=');
-    expect(homeJs).toContain('data-move-dir="up"');
-    expect(homeJs).toContain('data-move-dir="down"');
+    expect(homeJs).toContain('openBankSwitcher');
+    expect(homeJs).toContain('openDueBanksSheet');
   });
 
   it('keeps version synced at >= versionCode 36 across all 3 locations', () => {

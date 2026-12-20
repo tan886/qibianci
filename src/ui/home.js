@@ -6,7 +6,7 @@ import {
   createPlan,
   resplitPlan,
   deleteBank,
-  moveBankOrder,
+  reorderBanks,
   resetBankProgress,
   removeShuffleTrack,
   isUnifiedHardBank,
@@ -26,6 +26,7 @@ import { fillTrackFromDict } from '../data/dict.js';
 import { esc, toast, openSheet, confirmDialog, formatRemaining } from './dom.js';
 import { openSplitDialog } from './splitDialog.js';
 import { mountLiquidTabBar } from './liquidGlass.js';
+import { attachDragReorder } from './dragReorder.js';
 import { maybeAutoCloudBackup } from '../platform/cloudBackup.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 
@@ -35,6 +36,22 @@ let trendSelected = null;
 let trendView = null;
 let tabController = null;
 let homeSwitchSeq = 0;
+
+async function collectDueBanks(banks, ts) {
+  const entries = await Promise.all((banks || []).map(async (bank) => {
+    const track = await getCurrentTrack(bank.id);
+    const progress = track?.progress || {};
+    const groups = calcUpcomingReviews(progress, ts);
+    const dueGroups = groups.filter((g) => g.due);
+    const dueCount = totalDueCount(progress, ts);
+    return { bank, dueCount, dueGroups, firstDue: dueGroups[0] || null };
+  }));
+  const dueBanks = entries
+    .filter((item) => item.dueCount > 0)
+    .sort((a, b) => b.dueCount - a.dueCount);
+  const totalDueAll = dueBanks.reduce((sum, item) => sum + item.dueCount, 0);
+  return { totalDueAll, dueBanks };
+}
 
 async function loadHome() {
   const [allBanks, rawKind, savedCurrentId, savedWordId, savedSentenceId] = await Promise.all([
@@ -57,10 +74,11 @@ async function loadHome() {
   if (savedCurrentId !== bank.id) syncWrites.push(appRef.setCurrentBankId(bank.id));
   if (rememberedId !== bank.id) syncWrites.push(kvSet(kindKey, bank.id));
   const ts = now();
-  const [overview, current, trends] = await Promise.all([
+  const [overview, current, trends, dueSummary] = await Promise.all([
     getTrackOverview(bank.id),
     getCurrentTrack(bank.id),
     getTrendPair(trendRange, ts),
+    collectDueBanks(banks, ts),
     ...syncWrites,
   ]);
   const mode = overview.mode;
@@ -87,6 +105,8 @@ async function loadHome() {
     now: ts,
     trends,
     due: totalDueCount(progress, ts),
+    totalDueAll: dueSummary.totalDueAll,
+    dueBanks: dueSummary.dueBanks,
     groups,
     dueGroups: groups.filter((g) => g.due),
     markedCount,
@@ -230,28 +250,14 @@ function trendCardHtml(data) {
 
 function tabbarHtml(kind) {
   return `
-    <nav class="home-tabs" data-home-tabs data-active-kind="${kind}">
-      <div class="home-tab-base">
-        <button class="home-tab ${kind === 'word' ? 'active' : ''}" type="button" data-home-kind="word">
-          <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
-        </button>
-        <button class="home-tab ${kind === 'sentence' ? 'active' : ''}" type="button" data-home-kind="sentence">
-          <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
-        </button>
-      </div>
-      <span class="home-tab-lens" data-tab-lens aria-hidden="true">
-        <span class="home-tab-lens-track" data-tab-lens-track>
-          <span class="home-tab-lens-inner" data-tab-lens-inner>
-            <span class="home-tab lens-copy ${kind === 'word' ? 'active' : ''}" data-lens-tab="word">
-              <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
-            </span>
-            <span class="home-tab lens-copy ${kind === 'sentence' ? 'active' : ''}" data-lens-tab="sentence">
-              <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
-            </span>
-          </span>
-        </span>
-        <span class="home-tab-lens-glass"></span>
-      </span>
+    <nav class="home-tabs neu-seg" data-home-tabs data-active-kind="${kind}" role="tablist" aria-label="学习模式切换">
+      <div class="home-tab-thumb" data-tab-thumb aria-hidden="true"></div>
+      <button class="home-tab ${kind === 'word' ? 'active' : ''}" type="button" role="tab" aria-selected="${kind === 'word' ? 'true' : 'false'}" data-home-kind="word">
+        <span class="home-tab-icon">📖</span><span class="home-tab-label">单词</span>
+      </button>
+      <button class="home-tab ${kind === 'sentence' ? 'active' : ''}" type="button" role="tab" aria-selected="${kind === 'sentence' ? 'true' : 'false'}" data-home-kind="sentence">
+        <span class="home-tab-icon">💬</span><span class="home-tab-label">句子</span>
+      </button>
     </nav>
   `;
 }
@@ -300,7 +306,7 @@ function homeHtml(data) {
             <span class="bank-name">${esc(data.bank.name)}</span>
             <span class="chev">▾</span>
           </button>
-          ${data.due > 0 ? `<span class="due-badge">${data.due}</span>` : ''}
+          ${data.totalDueAll > 0 ? `<button class="due-badge" type="button" data-action="due-banks" aria-label="查看待复习${bankWord}（共 ${data.totalDueAll} ${unit}）">${data.totalDueAll}</button>` : ''}
           <button class="add-btn" type="button" data-action="import" aria-label="导入${bankWord}">+</button>
         </div>
       </div>
@@ -457,6 +463,7 @@ function wireHome(bodyEl, data) {
   $('[data-action="settings"]')?.addEventListener('click', () => app.navigate('settings'));
   $('[data-action="import"]')?.addEventListener('click', () => app.navigate('import'));
   $('[data-action="banks"]')?.addEventListener('click', () => openBankSwitcher(data));
+  $('[data-action="due-banks"]')?.addEventListener('click', () => openDueBanksSheet(data));
   $('[data-action="main"]')?.addEventListener('click', () => handleMain(data));
   $('[data-action="plan"]')?.addEventListener('click', () => openPlanSheet(data));
   $('[data-action="quickbrush"]')?.addEventListener('click', () => app.navigate('quickbrush'));
@@ -611,6 +618,62 @@ async function handleTrack(data, mode) {
   }
 }
 
+async function openDueBanksSheet(data) {
+  const app = appRef;
+  const sentence = (data.kind || 'word') === 'sentence';
+  const unit = sentence ? '句' : '词';
+  const bankWord = sentence ? '句库' : '词库';
+  const dueBanks = data.dueBanks || [];
+  if (!dueBanks.length) {
+    toast(`暂无待复习的${bankWord}`);
+    return;
+  }
+
+  const body = document.createElement('div');
+  body.className = 'bank-list due-bank-list';
+  body.innerHTML = dueBanks.map(({ bank, dueCount, dueGroups, firstDue }) => {
+    const isCurrent = bank.id === data.bank.id;
+    const partHint = firstDue
+      ? `第 ${firstDue.part} 份 · ${firstDue.label}${dueGroups.length > 1 ? ` 等 ${dueGroups.length} 份` : ''}`
+      : '';
+    return `
+      <div class="bank-item-row due-bank-row ${isCurrent ? 'is-current' : ''}">
+        <button class="bank-item" type="button" data-due-switch="${bank.id}">
+          <span class="bank-item-main">
+            <span class="bank-item-name">${esc(bank.name)}${isCurrent ? ' <span class="tiny-tag">当前</span>' : ''}</span>
+            <span class="bank-item-sub amber">${dueCount} ${unit}待复习${partHint ? ` · ${esc(partHint)}` : ''}</span>
+          </span>
+        </button>
+        <button class="pill-btn amber due-go-btn" type="button" data-due-go-review="${bank.id}">去复习 →</button>
+      </div>
+    `;
+  }).join('');
+
+  const sheet = openSheet({
+    title: `待复习${bankWord}`,
+    subtitle: `共 ${dueBanks.length} 个${bankWord} · ${data.totalDueAll} ${unit}待复习，点击直接切换`,
+    body,
+    footer: '<button class="ghost-btn wide" type="button" data-cancel>关闭</button>',
+  });
+
+  body.addEventListener('click', async (e) => {
+    const goBtn = e.target.closest('[data-due-go-review]');
+    if (goBtn) {
+      e.stopPropagation();
+      await app.setCurrentBankId(goBtn.dataset.dueGoReview);
+      sheet.close();
+      app.navigate('review-list');
+      return;
+    }
+    const switchBtn = e.target.closest('[data-due-switch]');
+    if (!switchBtn) return;
+    await app.setCurrentBankId(switchBtn.dataset.dueSwitch);
+    sheet.close();
+    await app.refresh();
+  });
+  sheet.footer.querySelector('[data-cancel]')?.addEventListener('click', () => sheet.close());
+}
+
 async function openBankSwitcher(data) {
   const app = appRef;
   const sentence = (data.kind || 'word') === 'sentence';
@@ -623,24 +686,26 @@ async function openBankSwitcher(data) {
     return { bank, count, due };
   }));
 
-  const body = document.createElement('div');
-  body.className = 'bank-list';
+  const wrap = document.createElement('div');
+  wrap.className = 'bank-switcher-wrap';
+  const listEl = document.createElement('div');
+  listEl.className = 'bank-list';
+  const statusEl = document.createElement('div');
+  statusEl.className = 'drag-status-bar';
+  statusEl.hidden = true;
+  wrap.appendChild(listEl);
+  wrap.appendChild(statusEl);
 
+  const canReorder = rows.length >= 2;
   const renderRows = () => {
-    body.innerHTML = rows.map(({ bank, count, due }, i) => {
+    listEl.innerHTML = rows.map(({ bank, count, due }) => {
       const subText = count === 0
         ? `空${bankWord}（0 ${unit}）`
         : due
           ? `${count} ${unit} · ${due} ${unit}待复习`
           : `${count} ${unit} · 暂无待复习`;
-      const orderBtns = rows.length >= 2 ? `
-        <div class="bank-order-btns">
-          <button class="bank-move-btn" type="button" data-move-bank="${bank.id}" data-move-dir="up" ${i === 0 ? 'disabled' : ''} aria-label="上移${esc(bank.name)}">↑</button>
-          <button class="bank-move-btn" type="button" data-move-bank="${bank.id}" data-move-dir="down" ${i === rows.length - 1 ? 'disabled' : ''} aria-label="下移${esc(bank.name)}">↓</button>
-        </div>
-      ` : '';
       return `
-        <div class="bank-item-row">
+        <div class="bank-item-row" data-drag-item data-drag-id="${bank.id}">
           <button class="bank-item ${bank.id === data.bank.id ? 'current' : ''}" type="button" data-bank="${bank.id}">
             <span class="bank-item-main">
               <span class="bank-item-name">${esc(bank.name)}${isUnifiedHardBank(bank) ? ' <span class="tiny-tag">难词汇总</span>' : ''}</span>
@@ -648,7 +713,7 @@ async function openBankSwitcher(data) {
             </span>
             ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
           </button>
-          ${orderBtns}
+          ${canReorder ? `<button class="bank-drag-handle" type="button" data-drag-handle aria-label="拖动排序${esc(bank.name)}">⠿</button>` : ''}
           <button class="bank-del-btn" type="button" data-delete-bank="${bank.id}" aria-label="删除${esc(bank.name)}">删除</button>
         </div>
       `;
@@ -656,34 +721,52 @@ async function openBankSwitcher(data) {
   };
   renderRows();
 
+  let dragCtrl = null;
   const sheet = openSheet({
     title: `切换${bankWord}`,
-    body,
-    footer: data.banks.length >= 2
+    subtitle: canReorder ? '按住右侧 ⠿ 或长按卡片拖动排序' : '',
+    body: wrap,
+    footer: canReorder
       ? `<button class="btn-primary" type="button" data-merge>合并${bankWord}</button><button class="btn-ghost" type="button" data-cancel>取消</button>`
       : '<button class="ghost-btn wide" type="button" data-cancel>取消</button>',
+    onClose: () => {
+      dragCtrl?.destroy();
+      dragCtrl = null;
+    },
   });
 
-  body.addEventListener('click', async (e) => {
-    const moveBtn = e.target.closest('[data-move-bank]');
-    if (moveBtn) {
+  if (canReorder) {
+    dragCtrl = attachDragReorder({
+      listEl,
+      scrollEl: sheet.content,
+      statusEl,
+      onCommit: async (orderedIds) => {
+        const res = await reorderBanks(orderedIds, data.kind || 'word');
+        const rowMap = new Map(rows.map((r) => [r.bank.id, r]));
+        const nextRows = res.banks.map((b) => {
+          const existing = rowMap.get(b.id);
+          return existing ? { ...existing, bank: b } : null;
+        }).filter(Boolean);
+        if (nextRows.length === rows.length) {
+          rows.splice(0, rows.length, ...nextRows);
+          data.banks = rows.map((r) => r.bank);
+        }
+        toast('顺序已更新');
+      },
+      onCancel: ({ reason }) => {
+        if (reason === 'outside') toast('已回弹到原位，顺序未变化');
+      },
+    });
+  }
+
+  listEl.addEventListener('click', async (e) => {
+    if (dragCtrl?.wasRecentlyDragging() || dragCtrl?.isDragging()) {
+      e.preventDefault();
       e.stopPropagation();
-      if (moveBtn.disabled) return;
-      const targetId = moveBtn.dataset.moveBank;
-      const dir = moveBtn.dataset.moveDir === 'up' ? 'up' : 'down';
-      const res = await moveBankOrder(targetId, dir);
-      if (!res.moved) return;
-      triggerRatingHaptic('fuzzy').catch(() => {});
-      const rowMap = new Map(rows.map((r) => [r.bank.id, r]));
-      const nextRows = res.banks.map((b) => {
-        const existing = rowMap.get(b.id);
-        return existing ? { ...existing, bank: b } : null;
-      }).filter(Boolean);
-      if (nextRows.length === rows.length) {
-        rows.splice(0, rows.length, ...nextRows);
-        data.banks = rows.map((r) => r.bank);
-      }
-      renderRows();
+      return;
+    }
+    if (e.target.closest('[data-drag-handle]')) {
+      e.stopPropagation();
       return;
     }
     const delBtn = e.target.closest('[data-delete-bank]');

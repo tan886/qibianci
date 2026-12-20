@@ -4,6 +4,7 @@
 
 | 文件 | versionName | versionCode | 大小（字节） | SHA-256 |
 |---|---|---:|---:|---|
+| `qibianci-r11.2.17.apk` | 0.19.17 | 37 | 19,035,635 | `591b97c8af7ea4b39d0a161f7d6b6235692de275acac3ea31bcc91589909aafd` |
 | `qibianci-r11.2.16.apk` | 0.19.16 | 36 | 19,031,418 | `f9de910b478cb36ab41bece1d6e2de61dd1511cd4c182a2485cb5f092eb74f88` |
 | `qibianci-r11.2.15.apk` | 0.19.15 | 35 | 19,027,498 | `5fb68e5d29ae0aa47ad9d1a0fccd648d3d452e9dc8dbc602f6cf1846ea2afab3` |
 | `qibianci-r11.2.14.apk` | 0.19.14 | 34 | 20,287,825 | `7cc28da25d838c66c1ec4712f85848ccce4a0ca35a98f88037169aec9cbc8269` |
@@ -23,12 +24,12 @@
 | `qibianci-r11.2.apk` | 0.19.0 | 20 | 30,400,688 | `8472a245de23886f0967b00b524c43e71dd0e47201626c80cacd7101b943cb7c` |
 | `qibianci-r11.apk` | 0.18.1 | 19 | 8,727,521 | `dc21868b837babb39b7e775de777a81c0766944f663b3875f759391bdb77ea7a` |
 
-- 九个 R11 系列 APK（连同 R9/R10 共 11 个，及后续 R11.2.7–R11.2.16 合计 21 个）使用同一证书：`CN=Android Debug`，SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
-- 当前测试版为 `qibianci-r11.2.16.apk`（0.19.16 / versionCode 36，修复清空记录/撤回/续学后不自动读单词、`selfTest`「中→英」选对不读（上一题重读）、速刷难词漏未学词与切卡串音；设置页首帧秒开+轻量音频统计+全应用多处提速优化；词库切换列表新增同类型「↑/↓」上移下移排序）；上一版为 `qibianci-r11.2.15.apk`（0.19.15 / versionCode 35）。
+- 九个 R11 系列 APK（连同 R9/R10 共 11 个，及后续 R11.2.7–R11.2.17 合计 22 个）使用同一证书：`CN=Android Debug`，SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
+- 当前测试版为 `qibianci-r11.2.17.apk`（0.19.17 / versionCode 37，底部切换栏按新拟态 Vol.2 05 分段栏重构解决飘字重影、选词库列表升级 4 模式拖拽排序取代箭头、主页红标点击弹出待复习词库列表）；上一版为 `qibianci-r11.2.16.apk`（0.19.16 / versionCode 36）。
 - **安装与升级规则**：
-  - 所有版本共享 `com.qibianci.app` 与同一调试签名，满足 `versionCode` 单调递增时（如从 `vc35` 升至 `vc36`）可直接覆盖安装，IndexedDB 学习数据、词库与 TTS 缓存保留不丢失。
+  - 所有版本共享 `com.qibianci.app` 与同一调试签名，满足 `versionCode` 单调递增时（如从 `vc36` 升至 `vc37`）可直接覆盖安装，IndexedDB 学习数据、词库与 TTS 缓存保留不丢失。
   - **严禁直接安装低 `versionCode` 旧包或卸载重装**：Android 拒绝覆盖降级，卸载会永久清空本地 IndexedDB 与 `files/models/`；如需回退请先在 APP 设置页导出 ZIP 备份或云端备份。
 - 校验：`sha256sum -c SHA256SUMS.txt` 或 PowerShell `Get-FileHash`。
 - **在线分发与归档（GitHub Releases）**：
-  - 全系列安装包（`0.16.0` R9 至 `0.19.16` R11.2.16，共 21 个 APK）托管于 `https://github.com/tan886/qibianci/releases`（`v0.19.16` 标记为 `Latest`；`0.16.0–0.19.1` 归档于 `archive-r9-to-r11.2.1`），方便跨设备直接下载。
+  - 全系列安装包（`0.16.0` R9 至 `0.19.17` R11.2.17，共 22 个 APK）托管于 `https://github.com/tan886/qibianci/releases`（`v0.19.17` 标记为 `Latest`；`0.16.0–0.19.1` 归档于 `archive-r9-to-r11.2.1`），方便跨设备直接下载。
   - **长期发版规范**：今后每次改动代码并构建新版本后，必须同步创建 `v<versionName>` Tag 并将最新 APK、更新后的 `SHA256SUMS.txt` 及**全部细节改动**上传至 GitHub Releases（严禁上传签名私钥）。

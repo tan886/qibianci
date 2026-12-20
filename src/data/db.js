@@ -188,6 +188,48 @@ export async function moveBankOrder(bankId, direction) {
   return { moved: true, banks: updated };
 }
 
+/** 按指定 ID 顺序批量重排同类型词库 / 句库（单事务持久化，兼容未列出的库顺延在末尾） */
+export async function reorderBanks(orderedIds = [], kind = 'word') {
+  const targetKind = kind === 'sentence' ? 'sentence' : 'word';
+  const all = await listBanks();
+  const sameKind = all.filter((b) => (b.kind === 'sentence' ? 'sentence' : 'word') === targetKind);
+  if (sameKind.length <= 1) return { changed: false, banks: sameKind };
+
+  const byId = new Map(sameKind.map((b) => [b.id, b]));
+  const seen = new Set();
+  const ordered = [];
+  for (const rawId of orderedIds || []) {
+    const id = stripTrackId(rawId);
+    if (seen.has(id)) continue;
+    const found = byId.get(id);
+    if (!found) continue;
+    seen.add(id);
+    ordered.push(found);
+  }
+  for (const b of sameKind) {
+    if (!seen.has(b.id)) ordered.push(b);
+  }
+
+  const prevIds = sameKind.map((b) => b.id);
+  const nextIds = ordered.map((b) => b.id);
+  const orderChanged = prevIds.some((id, i) => id !== nextIds[i]);
+  const updated = ordered.map((b, i) => ({ ...b, sortOrder: i }));
+  if (!orderChanged && sameKind.every((b, i) => b.sortOrder === i)) {
+    return { changed: false, banks: updated };
+  }
+
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('banks', 'readwrite');
+    const store = tx.objectStore('banks');
+    for (const item of updated) store.put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('调整词库顺序失败'));
+  });
+  return { changed: orderChanged, banks: updated };
+}
+
 export function getBank(bankId) {
   return get('banks', bankId).then(normalizeBank);
 }

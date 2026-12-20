@@ -98,7 +98,12 @@ export async function renderWordList(app) {
     showMeaning: true,
     showSyllable: true,
     expandedMeanings: new Set(),
+    visibleLimit: 120,
   };
+  const BATCH_SIZE = 120;
+  let searchTimer = 0;
+  let loadMoreObserver = null;
+  let currentList = [];
 
   const markedCount = () => track.words.filter((w) => progress[w.id]?.marked).length;
   const knownCount = () => track.words.filter((w) => progress[w.id]?.known).length;
@@ -196,14 +201,53 @@ export async function renderWordList(app) {
     `;
   }
 
-  function renderRows() {
+  function disconnectLoadMore() {
+    if (loadMoreObserver) {
+      loadMoreObserver.disconnect();
+      loadMoreObserver = null;
+    }
+  }
+
+  function appendMoreRows() {
+    const moreBtn = rowsEl.querySelector('[data-load-more]');
+    if (!moreBtn) return;
+    const prev = state.visibleLimit;
+    state.visibleLimit = Math.min(currentList.length, prev + BATCH_SIZE);
+    const sliceHtml = currentList.slice(prev, state.visibleLimit).map(rowHtml).join('');
+    moreBtn.insertAdjacentHTML('beforebegin', sliceHtml);
+    const remain = currentList.length - state.visibleLimit;
+    if (remain > 0) {
+      moreBtn.textContent = `加载更多（剩余 ${remain} ${unit}）`;
+    } else {
+      disconnectLoadMore();
+      moreBtn.remove();
+    }
+  }
+
+  function renderRows({ resetLimit = false } = {}) {
+    if (resetLimit) state.visibleLimit = BATCH_SIZE;
+    disconnectLoadMore();
     const list = filteredWords();
+    currentList = list;
+    const shown = list.slice(0, state.visibleLimit);
+    const remain = list.length - shown.length;
+    const moreHtml = remain > 0
+      ? `<button class="ghost-btn wide" type="button" data-load-more>加载更多（剩余 ${remain} ${unit}）</button>`
+      : '';
     rowsEl.innerHTML = list.length
-      ? list.map(rowHtml).join('')
+      ? `${shown.map(rowHtml).join('')}${moreHtml}`
       : `<div class="mini-empty">${state.search ? '没有找到匹配的单词' : '这里还没有单词'}</div>`;
     app.root.querySelectorAll('[data-count="marked"]').forEach((el) => { el.textContent = markedCount(); });
     app.root.querySelectorAll('[data-count="known"]').forEach((el) => { el.textContent = knownCount(); });
     clearBtn.hidden = state.tab !== 'known';
+
+    const moreBtn = rowsEl.querySelector('[data-load-more]');
+    if (moreBtn && typeof IntersectionObserver !== 'undefined') {
+      loadMoreObserver = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) appendMoreRows();
+      }, { rootMargin: '200px 0px' });
+      loadMoreObserver.observe(moreBtn);
+    }
   }
 
   function renderParts() {
@@ -234,7 +278,7 @@ export async function renderWordList(app) {
       state.part = Number(btn.dataset.part);
       sheet.close();
       renderParts();
-      renderRows();
+      renderRows({ resetLimit: true });
     });
   }
 
@@ -247,14 +291,14 @@ export async function renderWordList(app) {
     if (!btn) return;
     state.part = Number(btn.dataset.part);
     renderParts();
-    renderRows();
+    renderRows({ resetLimit: true });
   });
 
   app.root.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.tab = btn.dataset.tab;
       app.root.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-      renderRows();
+      renderRows({ resetLimit: true });
     });
   });
 
@@ -270,8 +314,12 @@ export async function renderWordList(app) {
   });
 
   searchEl.addEventListener('input', () => {
-    state.search = searchEl.value;
-    renderRows();
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchTimer = 0;
+      state.search = searchEl.value;
+      renderRows({ resetLimit: true });
+    }, 150);
   });
 
   $('[data-quick]').addEventListener('click', () => app.navigate('quickbrush'));
@@ -292,6 +340,10 @@ export async function renderWordList(app) {
   });
 
   rowsEl.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-load-more]')) {
+      appendMoreRows();
+      return;
+    }
     const expandBtn = e.target.closest('[data-expand]');
     if (expandBtn) {
       const id = expandBtn.dataset.expand;
@@ -334,9 +386,15 @@ export async function renderWordList(app) {
   });
 
   app.root.querySelector('[data-action="back"]').addEventListener('click', () => app.navigate('home'));
-  app.setCleanup(null);
+  app.setCleanup(() => {
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = 0;
+    }
+    disconnectLoadMore();
+  });
   renderParts();
-  renderRows();
+  renderRows({ resetLimit: true });
 
   function openEditWord(word) {
     const body = document.createElement('div');

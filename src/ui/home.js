@@ -6,6 +6,7 @@ import {
   createPlan,
   resplitPlan,
   deleteBank,
+  moveBankOrder,
   resetBankProgress,
   removeShuffleTrack,
   isUnifiedHardBank,
@@ -26,6 +27,7 @@ import { esc, toast, openSheet, confirmDialog, formatRemaining } from './dom.js'
 import { openSplitDialog } from './splitDialog.js';
 import { mountLiquidTabBar } from './liquidGlass.js';
 import { maybeAutoCloudBackup } from '../platform/cloudBackup.js';
+import { triggerRatingHaptic } from '../platform/haptics.js';
 
 let appRef = null;
 let trendRange = 7;
@@ -35,28 +37,37 @@ let tabController = null;
 let homeSwitchSeq = 0;
 
 async function loadHome() {
-  const allBanks = await listBanks();
-  const kind = (await kvGet('homeKind', 'word')) === 'sentence' ? 'sentence' : 'word';
+  const [allBanks, rawKind, savedCurrentId, savedWordId, savedSentenceId] = await Promise.all([
+    listBanks(),
+    kvGet('homeKind', 'word'),
+    kvGet('currentBankId', ''),
+    kvGet('currentBankId:word', ''),
+    kvGet('currentBankId:sentence', ''),
+  ]);
+  const kind = rawKind === 'sentence' ? 'sentence' : 'word';
   const banks = allBanks.filter((b) => (b.kind || 'word') === kind);
   if (!banks.length) return { banks: [], allBanks, kind };
   const kindKey = `currentBankId:${kind}`;
-  const rememberedId = await kvGet(kindKey, '');
+  const rememberedId = kind === 'sentence' ? savedSentenceId : savedWordId;
   let bank = rememberedId ? banks.find((b) => b.id === rememberedId) : null;
   if (!bank) {
-    const fallbackId = await appRef.getCurrentBankId();
-    bank = banks.find((b) => b.id === fallbackId) || banks[0];
+    bank = banks.find((b) => b.id === savedCurrentId) || banks[0];
   }
-  await appRef.setCurrentBankId(bank.id);
-  await kvSet(kindKey, bank.id);
-  const overview = await getTrackOverview(bank.id);
-  const current = await getCurrentTrack(bank.id);
+  const syncWrites = [];
+  if (savedCurrentId !== bank.id) syncWrites.push(appRef.setCurrentBankId(bank.id));
+  if (rememberedId !== bank.id) syncWrites.push(kvSet(kindKey, bank.id));
+  const ts = now();
+  const [overview, current, trends] = await Promise.all([
+    getTrackOverview(bank.id),
+    getCurrentTrack(bank.id),
+    getTrendPair(trendRange, ts),
+    ...syncWrites,
+  ]);
   const mode = overview.mode;
   const stats = (mode === 'rnd' ? overview.rnd : overview.seq) || overview.seq;
   const plan = mode === 'rnd' ? overview.rndPlan : overview.seqPlan;
   const progress = current?.progress || {};
-  const ts = now();
   const groups = calcUpcomingReviews(progress, ts);
-  const trends = await getTrendPair(trendRange, ts);
   const markedCount = (current?.words || []).filter((w) => progress[w.id]?.marked).length;
   const freeCount = (current?.words || []).filter((w) => {
     const p = progress[w.id];
@@ -487,12 +498,13 @@ function wireTrend(data) {
   });
 
   app.root.querySelectorAll('[data-trend]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const next = Number(btn.dataset.trend) === 30 ? 30 : 7;
       if (next === trendRange) return;
       trendRange = next;
       trendSelected = null;
-      app.refresh();
+      data.trends = await getTrendPair(trendRange, now());
+      renderCard();
     });
   });
 
@@ -613,25 +625,36 @@ async function openBankSwitcher(data) {
 
   const body = document.createElement('div');
   body.className = 'bank-list';
-  body.innerHTML = rows.map(({ bank, count, due }) => {
-    const subText = count === 0
-      ? `空${bankWord}（0 ${unit}）`
-      : due
-        ? `${count} ${unit} · ${due} ${unit}待复习`
-        : `${count} ${unit} · 暂无待复习`;
-    return `
-      <div class="bank-item-row">
-        <button class="bank-item ${bank.id === data.bank.id ? 'current' : ''}" type="button" data-bank="${bank.id}">
-          <span class="bank-item-main">
-            <span class="bank-item-name">${esc(bank.name)}${isUnifiedHardBank(bank) ? ' <span class="tiny-tag">难词汇总</span>' : ''}</span>
-            <span class="bank-item-sub ${due ? 'amber' : ''}">${subText}</span>
-          </span>
-          ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
-        </button>
-        <button class="bank-del-btn" type="button" data-delete-bank="${bank.id}" aria-label="删除${esc(bank.name)}">删除</button>
-      </div>
-    `;
-  }).join('');
+
+  const renderRows = () => {
+    body.innerHTML = rows.map(({ bank, count, due }, i) => {
+      const subText = count === 0
+        ? `空${bankWord}（0 ${unit}）`
+        : due
+          ? `${count} ${unit} · ${due} ${unit}待复习`
+          : `${count} ${unit} · 暂无待复习`;
+      const orderBtns = rows.length >= 2 ? `
+        <div class="bank-order-btns">
+          <button class="bank-move-btn" type="button" data-move-bank="${bank.id}" data-move-dir="up" ${i === 0 ? 'disabled' : ''} aria-label="上移${esc(bank.name)}">↑</button>
+          <button class="bank-move-btn" type="button" data-move-bank="${bank.id}" data-move-dir="down" ${i === rows.length - 1 ? 'disabled' : ''} aria-label="下移${esc(bank.name)}">↓</button>
+        </div>
+      ` : '';
+      return `
+        <div class="bank-item-row">
+          <button class="bank-item ${bank.id === data.bank.id ? 'current' : ''}" type="button" data-bank="${bank.id}">
+            <span class="bank-item-main">
+              <span class="bank-item-name">${esc(bank.name)}${isUnifiedHardBank(bank) ? ' <span class="tiny-tag">难词汇总</span>' : ''}</span>
+              <span class="bank-item-sub ${due ? 'amber' : ''}">${subText}</span>
+            </span>
+            ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
+          </button>
+          ${orderBtns}
+          <button class="bank-del-btn" type="button" data-delete-bank="${bank.id}" aria-label="删除${esc(bank.name)}">删除</button>
+        </div>
+      `;
+    }).join('');
+  };
+  renderRows();
 
   const sheet = openSheet({
     title: `切换${bankWord}`,
@@ -642,6 +665,27 @@ async function openBankSwitcher(data) {
   });
 
   body.addEventListener('click', async (e) => {
+    const moveBtn = e.target.closest('[data-move-bank]');
+    if (moveBtn) {
+      e.stopPropagation();
+      if (moveBtn.disabled) return;
+      const targetId = moveBtn.dataset.moveBank;
+      const dir = moveBtn.dataset.moveDir === 'up' ? 'up' : 'down';
+      const res = await moveBankOrder(targetId, dir);
+      if (!res.moved) return;
+      triggerRatingHaptic('fuzzy').catch(() => {});
+      const rowMap = new Map(rows.map((r) => [r.bank.id, r]));
+      const nextRows = res.banks.map((b) => {
+        const existing = rowMap.get(b.id);
+        return existing ? { ...existing, bank: b } : null;
+      }).filter(Boolean);
+      if (nextRows.length === rows.length) {
+        rows.splice(0, rows.length, ...nextRows);
+        data.banks = rows.map((r) => r.bank);
+      }
+      renderRows();
+      return;
+    }
     const delBtn = e.target.closest('[data-delete-bank]');
     if (delBtn) {
       e.stopPropagation();

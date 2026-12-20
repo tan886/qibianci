@@ -76,7 +76,7 @@ describe('0.19.15 Plan A genuine shuffle mode in split dialog & plan creation', 
     expect(dlg).not.toContain('不打乱${unit}顺序');
   });
 
-  it('keeps version synced at 0.19.15 / versionCode 35 across all 3 locations', () => {
+  it('keeps version synced across all 3 locations (at least versionCode 35)', () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const gradle = readFileSync(resolve('android/app/build.gradle'), 'utf8');
     const diag = readFileSync(resolve('src/ui/diagnosticsPage.js'), 'utf8');
@@ -85,9 +85,8 @@ describe('0.19.15 Plan A genuine shuffle mode in split dialog & plan creation', 
     const diagVer = diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1];
     const vc = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
 
-    expect(pkg.version).toBe('0.19.15');
     expect(gradleVer).toBe(pkg.version);
     expect(diagVer).toBe(pkg.version);
-    expect(vc).toBe(35);
+    expect(vc).toBeGreaterThanOrEqual(35);
   });
 });

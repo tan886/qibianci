@@ -18,7 +18,6 @@ import {
 } from '../platform/tts/engine.js';
 import {
   getSystemTtsStatus,
-  getSystemTtsVoices,
   openSystemTtsSettings,
 } from '../platform/tts/system.js';
 import { collectAllTexts, collectBankTexts } from '../platform/ttsBulk.js';
@@ -32,6 +31,32 @@ const BAIDU_PER_OPTIONS = [
 ];
 
 const TENCENT_VOICE_LIST_URL = 'https://cloud.tencent.com/document/product/1073/92668';
+let cachedSystemTts = null;
+
+function formatSystemStatusText(status, voices) {
+  if (!status) return '展开「发音」或切换到手机本地语音时自动检测音色';
+  const available = !!status?.available;
+  const hasVoice = !!status?.hasEnglishVoice || voices.length > 0;
+  const offlineCount = Number(status?.offlineVoiceCount ?? voices.filter((v) => !v.networkRequired).length);
+  return available
+    ? `可用 · ${status.engine || '系统 TTS'} · ${voices.length} 个英语音色${offlineCount ? `（其中 ${offlineCount} 个可离线）` : '（均需联网）'}`
+    : (status?.error || (hasVoice ? '等待系统 TTS 初始化' : '缺少英语语音数据，请前往系统设置安装'));
+}
+
+function systemVoiceOptionsHtml(voices, selectedVoice) {
+  const base = `<option value="" ${!selectedVoice ? 'selected' : ''}>系统默认英语音色</option>`;
+  return base + (voices || []).map((v) => (
+    `<option value="${esc(v.name)}" ${selectedVoice === v.name ? 'selected' : ''}>${esc(v.name)}（${esc(v.locale || v.language || 'en')}${v.networkRequired ? ' · 需联网' : ''}）</option>`
+  )).join('');
+}
+
+async function fetchSystemTtsOnce({ force = false } = {}) {
+  if (!force && cachedSystemTts) return cachedSystemTts;
+  const status = await getSystemTtsStatus().catch(() => null);
+  const voices = Array.isArray(status?.voices) ? status.voices : [];
+  if (status) cachedSystemTts = { status, voices };
+  return { status, voices };
+}
 
 function formatMb(bytes) {
   return (Number(bytes || 0) / 1024 / 1024).toFixed(1);
@@ -67,15 +92,8 @@ function providerSwitch(provider) {
 }
 
 function systemPanel(settings, status, voices) {
-  const available = !!status?.available;
-  const hasVoice = !!status?.hasEnglishVoice || voices.length > 0;
-  const offlineCount = Number(status?.offlineVoiceCount ?? voices.filter((v) => !v.networkRequired).length);
-  const stateText = available
-    ? `可用 · ${status.engine || '系统 TTS'} · ${voices.length} 个英语音色${offlineCount ? `（其中 ${offlineCount} 个可离线）` : '（均需联网）'}`
-    : (status?.error || (hasVoice ? '等待系统 TTS 初始化' : '缺少英语语音数据，请前往系统设置安装'));
-  const options = voices.map((v) => (
-    `<option value="${esc(v.name)}" ${settings.systemVoice === v.name ? 'selected' : ''}>${esc(v.name)}（${esc(v.locale || v.language || 'en')}${v.networkRequired ? ' · 需联网' : ''}）</option>`
-  )).join('');
+  const stateText = formatSystemStatusText(status, voices || []);
+  const options = systemVoiceOptionsHtml(voices || [], settings.systemVoice || '');
   return `
     <div class="tts-provider-panel" data-tts-panel="system">
       <div class="tts-hint">
@@ -85,7 +103,6 @@ function systemPanel(settings, status, voices) {
       <div class="key-warn" data-system-status>${esc(stateText)}</div>
       <label class="tts-label">英语音色</label>
       <select class="tts-select" data-system-voice>
-        <option value="" ${!settings.systemVoice ? 'selected' : ''}>系统默认英语音色</option>
         ${options}
       </select>
       ${sliderRow({ key: 'systemRate', label: '语速 Rate', value: settings.systemRate ?? 0.9, min: 0.5, max: 1.5, step: 0.05, attr: 'data-system-range' })}
@@ -203,14 +220,14 @@ function tencentPanel(settings, keys) {
   `;
 }
 
-export async function ttsSettingsHtml(settings, options = {}) {
-  const [baiduKeys, tencentKeys, stats, systemStatus, systemVoices] = await Promise.all([
-    getBaiduKeys(),
-    getTencentKeys(),
-    getTtsStats(),
-    getSystemTtsStatus(),
-    getSystemTtsVoices(),
-  ]);
+function buildTtsSection(settings, {
+  baiduKeys = { apiKey: '', secretKey: '' },
+  tencentKeys = { appId: '', secretId: '', secretKey: '' },
+  stats = null,
+  systemStatus = null,
+  systemVoices = [],
+  options = {},
+} = {}) {
   const provider = settings.ttsProvider === 'tencent'
     ? 'tencent'
     : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
@@ -218,9 +235,11 @@ export async function ttsSettingsHtml(settings, options = {}) {
     ? '腾讯云语音'
     : (provider === 'system' ? '手机本地语音' : '百度语音');
   const providerLabel = `当前：${providerName}`;
+  const countStr = stats ? String(stats.count) : '—';
+  const sizeStr = stats ? formatMb(stats.bytes) : '—';
   const summary = provider === 'system'
     ? providerName
-    : `${providerName} · 已缓存 ${stats.count} 条`;
+    : (stats ? `${providerName} · 已缓存 ${stats.count} 条` : providerName);
   const innerHtml = `
       <div class="card settings-card tts-card">
         <div class="tts-key-head">
@@ -235,7 +254,7 @@ export async function ttsSettingsHtml(settings, options = {}) {
         ${provider === 'system' ? '' : `
         <div class="tts-divider"></div>
         <div class="tts-cache-line">
-          <span>已缓存发音 <b data-tts-count>${stats.count}</b> 个 · 占用 <b data-tts-size>${formatMb(stats.bytes)}</b> MB</span>
+          <span>已缓存发音 <b data-tts-count>${countStr}</b> 个 · 占用 <b data-tts-size>${sizeStr}</b> MB</span>
         </div>
         <div class="tts-inline-btns">
           <button class="mini-chip" type="button" data-tts-clear>清理发音缓存</button>
@@ -262,6 +281,77 @@ export async function ttsSettingsHtml(settings, options = {}) {
       <div class="muted settings-note">${note}</div>
     </div>
   `;
+}
+
+/** 同步骨架渲染：不等待任何密钥、音频缓存或原生 TTS IPC，用于设置页首帧秒开 */
+export function ttsSettingsSkeleton(settings, options = {}) {
+  return buildTtsSection(settings, {
+    systemStatus: cachedSystemTts?.status || null,
+    systemVoices: cachedSystemTts?.voices || [],
+    options,
+  });
+}
+
+export async function ttsSettingsHtml(settings, options = {}) {
+  const [baiduKeys, tencentKeys, stats, sys] = await Promise.all([
+    getBaiduKeys(),
+    getTencentKeys(),
+    getTtsStats(),
+    fetchSystemTtsOnce(),
+  ]);
+  return buildTtsSection(settings, {
+    baiduKeys,
+    tencentKeys,
+    stats,
+    systemStatus: sys.status,
+    systemVoices: sys.voices,
+    options,
+  });
+}
+
+export async function ensureSystemTtsLoaded(app, settings = null, { force = false, isDisposed = () => false } = {}) {
+  const statusEl = app.root.querySelector('[data-system-status]');
+  const selectEl = app.root.querySelector('[data-system-voice]');
+  if (force && statusEl) statusEl.textContent = '正在刷新系统语音…';
+  const { status, voices } = await fetchSystemTtsOnce({ force });
+  if (isDisposed()) return;
+  if (statusEl) statusEl.textContent = formatSystemStatusText(status, voices);
+  if (selectEl) {
+    const latestVoice = settings?.systemVoice ?? selectEl.value ?? '';
+    selectEl.innerHTML = systemVoiceOptionsHtml(voices, latestVoice);
+  }
+}
+
+export async function hydrateTtsSettings(app, settings, { isDisposed = () => false } = {}) {
+  const [baiduKeys, tencentKeys, stats] = await Promise.all([
+    getBaiduKeys().catch(() => ({ apiKey: '', secretKey: '' })),
+    getTencentKeys().catch(() => ({ appId: '', secretId: '', secretKey: '' })),
+    getTtsStats().catch(() => null),
+  ]);
+  if (isDisposed()) return;
+  const setVal = (sel, val) => {
+    const el = app.root.querySelector(sel);
+    if (el && document.activeElement !== el) el.value = val || '';
+  };
+  setVal('[data-baidu-key="apiKey"]', baiduKeys.apiKey);
+  setVal('[data-baidu-key="secretKey"]', baiduKeys.secretKey);
+  setVal('[data-tencent-key="appId"]', tencentKeys.appId);
+  setVal('[data-tencent-key="secretId"]', tencentKeys.secretId);
+  setVal('[data-tencent-key="secretKey"]', tencentKeys.secretKey);
+  if (stats) {
+    const count = app.root.querySelector('[data-tts-count]');
+    const size = app.root.querySelector('[data-tts-size]');
+    if (count) count.textContent = String(stats.count);
+    if (size) size.textContent = formatMb(stats.bytes);
+    const provider = settings.ttsProvider === 'tencent'
+      ? 'tencent'
+      : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
+    if (provider !== 'system') {
+      const providerName = provider === 'tencent' ? '腾讯云语音' : '百度语音';
+      const drawerSummary = app.root.querySelector('[data-drawer-summary="tts"]');
+      if (drawerSummary) drawerSummary.textContent = `${providerName} · 已缓存 ${stats.count} 条`;
+    }
+  }
 }
 
 function setPanelVisibility(app, provider) {
@@ -293,6 +383,12 @@ async function refreshStats(app) {
   const size = app.root.querySelector('[data-tts-size]');
   if (count) count.textContent = String(stats.count);
   if (size) size.textContent = formatMb(stats.bytes);
+  const current = app.__ttsSettings?.ttsProvider;
+  if (current !== 'system') {
+    const providerName = current === 'tencent' ? '腾讯云语音' : '百度语音';
+    const drawerSummary = app.root.querySelector('[data-drawer-summary="tts"]');
+    if (drawerSummary) drawerSummary.textContent = `${providerName} · 已缓存 ${stats.count} 条`;
+  }
 }
 
 function readBaiduForm(app) {
@@ -435,6 +531,9 @@ export async function wireTtsSettings(app) {
       settings = await getSettings();
       app.__ttsSettings = settings;
       setPanelVisibility(app, provider);
+      if (provider === 'system') {
+        ensureSystemTtsLoaded(app, settings).catch(() => {});
+      }
       toast(provider === 'tencent'
         ? '已切换到腾讯云语音'
         : (provider === 'system' ? '已切换到手机本地语音' : '已切换到百度语音'));
@@ -475,8 +574,10 @@ export async function wireTtsSettings(app) {
   });
 
   app.root.querySelector('[data-system-refresh]')?.addEventListener('click', async () => {
-    toast('正在刷新系统语音…');
-    await app.refresh();
+    settings = await getSettings();
+    app.__ttsSettings = settings;
+    await ensureSystemTtsLoaded(app, settings, { force: true });
+    toast('系统语音已刷新');
   });
 
   app.root.querySelector('[data-system-settings]')?.addEventListener('click', async () => {

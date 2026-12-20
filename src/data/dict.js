@@ -100,12 +100,16 @@ export async function enrichWord(word) {
   return applyDictEntry(word, await getDictEntry(word?.word));
 }
 
-/** 返回 Map<wordId, 补全后的词条副本> */
+/** 返回 Map<wordId, 补全后的词条副本>；跳过已同时具备音标和释义的词，避免无谓查库 */
 export async function enrichWords(words) {
-  const map = await getDictEntries(words);
+  const list = words || [];
+  const needLookup = list.filter((w) => w && (!w.phonetic || !w.meaning));
+  const map = needLookup.length ? await getDictEntries(needLookup) : new Map();
   const out = new Map();
-  for (const word of words || []) {
-    out.set(word.id, applyDictEntry(word, map.get(keyOf(word.word))));
+  for (const word of list) {
+    if (!word) continue;
+    const entry = (!word.phonetic || !word.meaning) ? map.get(keyOf(word.word)) : null;
+    out.set(word.id, entry ? applyDictEntry(word, entry) : word);
   }
   return out;
 }

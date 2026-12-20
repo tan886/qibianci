@@ -21,7 +21,7 @@ import {
   cropImageFileToSquareBase64,
 } from '../platform/appIcon.js';
 import { exportBackup, restoreBackupFromFile, estimateBackupSize } from '../platform/backup.js';
-import { ttsSettingsHtml, wireTtsSettings } from './ttsSettings.js';
+import { ttsSettingsSkeleton, hydrateTtsSettings, ensureSystemTtsLoaded, wireTtsSettings } from './ttsSettings.js';
 import { updateAiFabAppearance } from './aiFab.js';
 import { getModelSpec } from '../core/modelCatalog.js';
 import { wireDictImport } from './dictSettings.js';
@@ -103,42 +103,25 @@ function formatReminderBanner(status, enabled, reminderTime) {
 }
 
 export async function renderSettings(app) {
+  let disposed = false;
   const settings = await getSettings();
-  const bankId = await app.getCurrentBankId();
-  const banks = await listBanks();
-  const bank = banks.find((b) => b.id === bankId) || null;
-  const rndTrack = bank ? await getTrack(shuffleTrackId(bank.id)) : null;
-  const ttsSection = await ttsSettingsHtml(settings, { embedded: true });
-  const dictCount = await countDict();
+  const ttsSection = ttsSettingsSkeleton(settings, { embedded: true });
   const aiSpec = settings.aiModelId ? getModelSpec(settings.aiModelId) : null;
   const aiModelName = aiSpec ? `${aiSpec.shortName} · ${aiSpec.name}` : '未选择（模型中心可选择）';
   const fab = { enabled: true, size: 'medium', opacity: 0.9, showText: true, ...(settings.aiFab || {}) };
   const fabSizeLabel = fab.size === 'small' ? '小号' : (fab.size === 'large' ? '大号' : '中号');
 
-  const offsetChips = rndTrack
-    ? rndTrack.words.slice(0, 10).map((w, i) => `
-        <span class="order-chip"><em>${i + 1}</em>${esc(w.word)}<small>第${w.part}份</small></span>
-      `).join('')
-    : '<div class="muted">还没有乱序轨</div>';
-
   const activeTheme = normalizeTheme(settings.theme);
   const activeThemeMeta = THEMES.find((t) => t.id === activeTheme) || THEMES[0];
   const activeSoundPack = normalizeSoundPack(settings.soundEffectPack);
   const reminderTime = parseReminderTime(settings.reminderTime).formatted;
-  const reminderStatus = await getReminderStatus();
-  const reminderBanner = formatReminderBanner(reminderStatus, !!settings.reminder, reminderTime);
-  const iconState = await getAppIconState();
-  let currentIconId = normalizePresetIconId(iconState.iconId);
-  const currentIconMeta = PRESET_ICONS.find((ic) => ic.id === currentIconId) || PRESET_ICONS[0];
+  const reminderBanner = settings.reminder
+    ? { text: `每天 ${reminderTime} · 正在检测排程状态…`, warn: false }
+    : { text: '已关闭每日复习提醒', warn: false };
+  let currentIconId = 'default';
+  const currentIconMeta = PRESET_ICONS[0];
   let customIconDataUrl = '';
-  const [cloudCfg, cloudState] = await Promise.all([getCloudBackupConfig(), getCloudBackupState()]);
-  const cloudSummary = !cloudCfg.username || !cloudCfg.password
-    ? '未配置'
-    : !cloudCfg.enabled
-      ? '已关闭'
-      : cloudState.lastSuccessDate === dateKey(now())
-        ? '今日已备'
-        : '待自动备';
+  let devLoaded = false;
 
   const appearanceSummary = () => `${activeThemeMeta.name} · ${settings.animationsEnabled !== false ? '动效开' : '动效关'}`;
   const studySummary = (goal, soundOn) => `每日 ${goal} 词 · ${soundOn ? '音效开' : '音效关'}`;
@@ -374,18 +357,18 @@ export async function renderSettings(app) {
           id: 'data',
           icon: '☁️',
           title: '我的数据',
-          summary: esc(`云备份：${cloudSummary}${dictCount ? ` · 词典 ${dictCount} 条` : ''}`),
+          summary: '云备份与词典',
           open: activeDrawerId === 'data',
           bodyHtml: `
             <div class="card settings-card">
-              <button class="action-row" type="button" data-cloud-backup><span>云端自动备份（坚果云 / WebDAV）</span><span class="chev">${esc(cloudSummary)} ›</span></button>
+              <button class="action-row" type="button" data-cloud-backup><span>云端自动备份（坚果云 / WebDAV）</span><span class="chev" data-cloud-chev>›</span></button>
               <button class="action-row" type="button" data-export><span>导出备份</span><span class="chev">›</span></button>
               <button class="action-row" type="button" data-import><span>导入备份</span><span class="chev">›</span></button>
               <button class="action-row" type="button" data-dict-import><span>导入词典</span><span class="chev">›</span></button>
               <button class="action-row" type="button" data-dict-help><span>词典文件格式说明</span><span class="chev">›</span></button>
             </div>
           `,
-          noteHtml: `学习数据只存在本机，卸载或清数据会丢失，请定期导出备份。备份包含词库、句库、学习进度、复习记录、打卡、设置和可选发音缓存；不包含 AI 聊天记录、词典库和模型文件。${dictCount ? ` 已导入词典 ${dictCount} 条。` : ''}`,
+          noteHtml: '<span data-data-note>学习数据只存在本机，卸载或清数据会丢失，请定期导出备份。备份包含词库、句库、学习进度、复习记录、打卡、设置和可选发音缓存；不包含 AI 聊天记录、词典库和模型文件。</span>',
         })}
 
         ${settingsDrawer({
@@ -407,8 +390,8 @@ export async function renderSettings(app) {
               </div>
 
               <div class="dev-label">乱序顺序</div>
-              <div class="order-list">${offsetChips}</div>
-              <div class="muted">${bank ? esc(bank.name) : '还没有词库'} · 杀掉 App 再打开顺序应保持不变</div>
+              <div class="order-list" data-dev-order><div class="muted">展开时加载…</div></div>
+              <div class="muted" data-dev-bank>杀掉 App 再打开顺序应保持不变</div>
             </div>
           `,
         })}
@@ -424,6 +407,27 @@ export async function renderSettings(app) {
     app.navigate('home');
   });
 
+  const loadDevPreview = async () => {
+    if (devLoaded || disposed) return;
+    devLoaded = true;
+    const [bankId, banks] = await Promise.all([app.getCurrentBankId(), listBanks()]);
+    const bank = banks.find((b) => b.id === bankId) || null;
+    const rndTrack = bank ? await getTrack(shuffleTrackId(bank.id)) : null;
+    if (disposed) return;
+    const orderEl = app.root.querySelector('[data-dev-order]');
+    const bankEl = app.root.querySelector('[data-dev-bank]');
+    if (orderEl) {
+      orderEl.innerHTML = rndTrack
+        ? rndTrack.words.slice(0, 10).map((w, i) => `
+            <span class="order-chip"><em>${i + 1}</em>${esc(w.word)}<small>第${w.part}份</small></span>
+          `).join('')
+        : '<div class="muted">还没有乱序轨</div>';
+    }
+    if (bankEl) {
+      bankEl.textContent = `${bank ? bank.name : '还没有词库'} · 杀掉 App 再打开顺序应保持不变`;
+    }
+  };
+
   app.root.querySelectorAll('[data-drawer-toggle]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.drawerToggle;
@@ -435,19 +439,75 @@ export async function renderSettings(app) {
         const head = sec.querySelector('[data-drawer-toggle]');
         if (head) head.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       });
+      if (activeDrawerId === 'tts') {
+        ensureSystemTtsLoaded(app, app.__ttsSettings || settings, { isDisposed: () => disposed }).catch(() => {});
+      } else if (activeDrawerId === 'dev') {
+        loadDevPreview().catch(() => {});
+      }
     });
   });
 
   await wireTtsSettings(app);
   const prevCleanup = app.cleanup;
   app.setCleanup?.(async () => {
+    disposed = true;
     if (app.getRoute() !== 'settings') activeDrawerId = null;
     await prevCleanup?.();
   });
   wireAiSettings(app);
-  enhanceLiquidSliders(app.root);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (!disposed) enhanceLiquidSliders(app.root);
+    });
+  } else {
+    enhanceLiquidSliders(app.root);
+  }
   wireDictImport(app);
   app.root.querySelector('[data-dict-help]')?.addEventListener('click', () => openDictHelp());
+
+  // 首帧渲染完毕后并行异步补齐非关键状态，保证进设置页零阻塞
+  Promise.all([
+    getReminderStatus().catch(() => null),
+    getAppIconState().catch(() => ({ iconId: 'default' })),
+    countDict().catch(() => 0),
+    getCloudBackupConfig().catch(() => ({})),
+    getCloudBackupState().catch(() => ({})),
+    hydrateTtsSettings(app, settings, { isDisposed: () => disposed }).catch(() => {}),
+  ]).then(([rStatus, iconSt, dCount, cCfg, cState]) => {
+    if (disposed) return;
+    const banner = formatReminderBanner(rStatus, !!settings.reminder, reminderTime);
+    const statusEl = app.root.querySelector('[data-reminder-status]');
+    if (statusEl) {
+      statusEl.textContent = banner.text;
+      statusEl.classList.toggle('warn', !!banner.warn);
+    }
+    currentIconId = normalizePresetIconId(iconSt?.iconId);
+    const iconMeta = PRESET_ICONS.find((ic) => ic.id === currentIconId) || PRESET_ICONS[0];
+    setDrawerSummary(app.root, 'app-icon', `主图标：${iconMeta.name}`);
+    app.root.querySelectorAll('[data-icon-pick]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.iconPick === currentIconId);
+    });
+    const cSummary = !cCfg?.username || !cCfg?.password
+      ? '未配置'
+      : !cCfg.enabled
+        ? '已关闭'
+        : cState?.lastSuccessDate === dateKey(now())
+          ? '今日已备'
+          : '待自动备';
+    setDrawerSummary(app.root, 'data', `云备份：${cSummary}${dCount ? ` · 词典 ${dCount} 条` : ''}`);
+    const chev = app.root.querySelector('[data-cloud-chev]');
+    if (chev) chev.textContent = `${cSummary} ›`;
+    const noteEl = app.root.querySelector('[data-data-note]');
+    if (noteEl && dCount) {
+      noteEl.textContent = `学习数据只存在本机，卸载或清数据会丢失，请定期导出备份。备份包含词库、句库、学习进度、复习记录、打卡、设置和可选发音缓存；不包含 AI 聊天记录、词典库和模型文件。 已导入词典 ${dCount} 条。`;
+    }
+  }).catch(() => {});
+
+  if (activeDrawerId === 'tts') {
+    ensureSystemTtsLoaded(app, settings, { isDisposed: () => disposed }).catch(() => {});
+  } else if (activeDrawerId === 'dev') {
+    loadDevPreview().catch(() => {});
+  }
 
   const refreshReminderBanner = async (enabledOverride, timeOverride) => {
     const latest = await getSettings();

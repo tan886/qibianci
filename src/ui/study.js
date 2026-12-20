@@ -33,8 +33,7 @@ import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 
-/** 本次 APP 运行期间已自动发音过的卡片，防止重渲染/重新挂载时重复播放。 */
-const autoSpokenCards = new Set();
+/** 单次会话内防重；不跨会话残留。 */
 
 function simplePage(app, title, sub, actionText = '返回首页') {
   app.root.innerHTML = `
@@ -180,6 +179,7 @@ export async function renderStudy(app) {
   let timer = 0;
   let advancing = false;
   let peekIndex = -1;
+  let lastAutoSpokenKey = '';
   const undoStack = [];
 
   function syncUndoBtn() {
@@ -202,9 +202,9 @@ export async function renderStudy(app) {
     if (sentence) return;
     if (!session.settings.autoSpeakWord || !word?.word) return;
     const index = session.phase === 'review' ? session.reviewIndex : session.cursor;
-    const key = `${session.trackId}|${session.part}|${session.phase}|${index}|${word.id}`;
-    if (autoSpokenCards.has(key)) return;
-    autoSpokenCards.add(key);
+    const key = `${session.phase}|${index}|${word.id}`;
+    if (lastAutoSpokenKey === key) return;
+    lastAutoSpokenKey = key;
     speakText(word.word).catch(() => {});
   }
 
@@ -301,9 +301,9 @@ export async function renderStudy(app) {
     const groupEnd = Math.min(session.groupEnd, session.queue.length);
     const deckCount = Math.max(1, groupEnd - session.cursor);
     card.setWord(displayOf(word), progressOf(word), { expanded: false, deckCount, enterFrom });
-    // 切换句子时停止上一句的朗读，避免旧句继续播放。
+    // 切换卡片时停止上一词/上一句的朗读，避免串音。
+    stopPlaying();
     if (sentence) {
-      stopPlaying();
       sentenceSpeaking = false;
       updateSentenceSpeakLabel();
     }
@@ -330,8 +330,8 @@ export async function renderStudy(app) {
     }
     const deckCount = Math.max(1, session.reviewIds.length - session.reviewIndex);
     card.setWord(displayOf(word), progressOf(word), { expanded: false, deckCount, enterFrom });
+    stopPlaying();
     if (sentence) {
-      stopPlaying();
       sentenceSpeaking = false;
       updateSentenceSpeakLabel();
     }
@@ -650,6 +650,7 @@ export async function renderStudy(app) {
     syncUndoBtn();
     toast('已撤回上一个操作');
 
+    lastAutoSpokenKey = '';
     if (session.phase === 'study') showCurrentStudyWord({ enterFrom: 'left' });
     else showReviewCard({ enterFrom: 'left' });
   }

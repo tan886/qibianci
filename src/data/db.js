@@ -137,12 +137,55 @@ export function shuffleTrackId(bankId) {
 
 function normalizeBank(bank) {
   if (!bank) return bank;
-  return { ...bank, kind: bank.kind === 'sentence' ? 'sentence' : 'word' };
+  const out = { ...bank, kind: bank.kind === 'sentence' ? 'sentence' : 'word' };
+  if (bank.sortOrder != null && Number.isFinite(Number(bank.sortOrder))) {
+    out.sortOrder = Number(bank.sortOrder);
+  }
+  return out;
+}
+
+function compareBanks(a, b) {
+  const aHas = Number.isFinite(a?.sortOrder);
+  const bHas = Number.isFinite(b?.sortOrder);
+  if (aHas && bHas && a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+  if (aHas !== bHas) return aHas ? -1 : 1;
+  const dt = (a?.createdAt || 0) - (b?.createdAt || 0);
+  if (dt !== 0) return dt;
+  return String(a?.id || '').localeCompare(String(b?.id || ''));
 }
 
 export async function listBanks() {
   const banks = await getAll('banks');
-  return banks.map(normalizeBank).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  return banks.map(normalizeBank).sort(compareBanks);
+}
+
+/** 在同类型（单词库 / 句库）内将指定词库上移或下移一位 */
+export async function moveBankOrder(bankId, direction) {
+  const baseId = stripTrackId(bankId);
+  const dir = direction === 'up' ? -1 : (direction === 'down' ? 1 : 0);
+  const all = await listBanks();
+  const target = all.find((b) => b.id === baseId);
+  if (!target || !dir) return { moved: false, banks: [] };
+  const kind = target.kind === 'sentence' ? 'sentence' : 'word';
+  const sameKind = all.filter((b) => (b.kind === 'sentence' ? 'sentence' : 'word') === kind);
+  const idx = sameKind.findIndex((b) => b.id === baseId);
+  const swapIdx = idx + dir;
+  if (idx < 0 || swapIdx < 0 || swapIdx >= sameKind.length) {
+    return { moved: false, banks: sameKind };
+  }
+  const [movedItem] = sameKind.splice(idx, 1);
+  sameKind.splice(swapIdx, 0, movedItem);
+  const updated = sameKind.map((b, i) => ({ ...b, sortOrder: i }));
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('banks', 'readwrite');
+    const store = tx.objectStore('banks');
+    for (const item of updated) store.put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('调整词库顺序失败'));
+  });
+  return { moved: true, banks: updated };
 }
 
 export function getBank(bankId) {
@@ -283,12 +326,21 @@ export async function createBankFromItems(name, items, meta = {}) {
   const ts = now();
   const bankId = meta.id || makeId('bank');
   const bankName = String(name || '').trim() || '未命名词库';
+  const kind = meta.kind === 'sentence' ? 'sentence' : 'word';
+  const existingSameKind = (await listBanks()).filter((b) => (b.kind === 'sentence' ? 'sentence' : 'word') === kind);
+  const orderedValues = existingSameKind
+    .map((b) => b.sortOrder)
+    .filter((v) => Number.isFinite(v));
+  const nextSortOrder = orderedValues.length
+    ? Math.max(...orderedValues) + 1
+    : existingSameKind.length;
   const bank = {
     id: bankId,
     name: bankName,
     createdAt: ts,
+    sortOrder: Number.isFinite(Number(meta.sortOrder)) ? Number(meta.sortOrder) : nextSortOrder,
     trackMode: 'seq',
-    kind: meta.kind === 'sentence' ? 'sentence' : 'word',
+    kind,
     sourceBankId: meta.sourceBankId || null,
     isShuffleBank: !!meta.isShuffleBank,
     isUnifiedHardBank: !!meta.isUnifiedHardBank,
@@ -963,16 +1015,23 @@ export async function removeWordFromUnifiedHardBankByText(wordText) {
   return true;
 }
 
-/** 幂等扫描所有普通单词库已标难词，补齐到记忆检测「总难词本」 */
+/** 幂等扫描所有普通单词库已标难词，补齐到记忆检测「总难词本」（已同步词 0 次写入） */
 export async function syncUnitHardMarksToUnifiedBank() {
-  const banks = await listBanks();
+  const [banks, hardInfo] = await Promise.all([listBanks(), getUnifiedHardBank()]);
+  const existingHardKeys = new Set(
+    (hardInfo?.track?.words || []).map((w) => normalizeWordKey(w.word)).filter(Boolean),
+  );
+  const normalBanks = banks.filter(isNormalWordBank);
+  const tracks = await Promise.all(normalBanks.map((bank) => getTrack(bank.id)));
   let added = 0;
-  for (const bank of banks) {
-    if (!isNormalWordBank(bank)) continue;
-    const track = await getTrack(bank.id);
+  for (let i = 0; i < normalBanks.length; i += 1) {
+    const bank = normalBanks[i];
+    const track = tracks[i];
     if (!track?.progress) continue;
     for (const w of track.words || []) {
       if (!track.progress[w.id]?.marked) continue;
+      const key = normalizeWordKey(w.word);
+      if (!key || existingHardKeys.has(key)) continue;
       const res = await addWordToUnifiedHardBank({
         word: w.word,
         meaning: w.meaning || '',
@@ -984,6 +1043,7 @@ export async function syncUnitHardMarksToUnifiedBank() {
         exampleZh: w.exampleZh || '',
         sourceBankName: bank.name,
       });
+      existingHardKeys.add(key);
       if (res?.added) added += 1;
     }
   }
@@ -1299,6 +1359,9 @@ export async function resetBankProgress(bankId) {
         currentPart: 1,
         completed: false,
         completedAt: 0,
+        partCompletedAt: 0,
+        partCompletedPart: 0,
+        lastStudyTime: 0,
         totalWords: track.words.length,
       };
     }

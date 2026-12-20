@@ -245,14 +245,14 @@ export async function renderSelfTest(app) {
       state.answers.pop();
       state.answered = false;
       triggerRatingHaptic('unfamiliar').catch(() => {});
-      renderQuestion({ skipAutoSpeak: true });
+      renderQuestion();
       return;
     }
     if (state.index > 0) {
       state.index -= 1;
       state.answers.pop();
       triggerRatingHaptic('unfamiliar').catch(() => {});
-      renderQuestion({ skipAutoSpeak: true });
+      renderQuestion();
     }
   }
 
@@ -324,6 +324,8 @@ export async function renderSelfTest(app) {
     playFeedbackSound('correct').catch(() => {});
     burstCheckSparkle(badgeTarget);
 
+    stopNextTimer();
+
     // 看中想英：选对后错峰 110ms 自动读正确英文单词，避免与叮咚音效抢声
     if (q.direction === 'cn-en' && settings.autoSpeakWord !== false) {
       ansSpeakTimer = setTimeout(() => {
@@ -336,7 +338,6 @@ export async function renderSelfTest(app) {
       tipEl.querySelector('[data-replay-ans]')?.addEventListener('click', () => speakWord(q.word.word));
     }
 
-    stopNextTimer();
     nextTimer = setTimeout(() => {
       if (state.finished) return;
       if (state.index + 1 >= state.questions.length) {

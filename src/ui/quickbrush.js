@@ -60,10 +60,7 @@ export async function renderQuickBrush(app) {
   function buildQueue() {
     let list = track.words;
     if (state.range === 'marked') {
-      list = list.filter((w) => {
-        const p = progress[w.id];
-        return p && Number(p.stage) > 0 && p.marked;
-      });
+      list = list.filter((w) => !!progress[w.id]?.marked);
     }
     state.queue = list.slice();
     state.index = 0;

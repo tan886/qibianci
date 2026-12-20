@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.15 / R11.2.15 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.16 / R11.2.16 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已提交，待真机验证** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云；`0.19.15` 新增功能均已完成 Vitest（44 文件 / 350 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.15.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云；`0.19.16` 新增功能均已完成 Vitest（45 文件 / 360 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.16.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -26,6 +26,7 @@
 | | 全局 LIFO 返回栈与系统侧边返回手势统一拦截（所有弹窗/确认框/AI 面板逐层关闭、父级路由回退、首页双击回桌面） | 已实现 | 已通过 LIFO/路由解析/源码集成单测（`upgrade-01913.test.js` 5） | **已提交，待真机验证** | `src/ui/backStack.js`、`src/ui/dom.js`、`src/ui/aiAssistant.js`、`src/main.js`、`src/ui/memoryCheck.js` |
 | | 未分份单元难词直达与免计划复习；记忆检测默认仅勾当前词库+顶/底双开始按钮；新学第 2 遍错词优先乱序巩固+组内 `smartRepeat` 近距插入去重+防小词表切碎+内存进度同步 | 已实现 | 已通过纯算法与源码流程单测（`upgrade-01914.test.js` 9） | **已提交，待真机验证** | `src/core/studyOrder.js`、`src/ui/study.js`、`src/ui/home.js`、`src/ui/reviewList.js`、`src/ui/reviewPage.js`、`src/ui/wordlist.js`、`src/ui/memoryCheck.js` |
 | | 分份弹窗「打乱词顺序」真洗牌开关（开启后 Fisher-Yates 重排 `track.words`，1 份也会打乱；关闭按原顺序切块） | 已实现 | 已通过算法与 IndexedDB 单测（`upgrade-01915.test.js` 5） | **已提交，待真机验证** | `src/core/split.js`、`src/data/db.js`、`src/ui/splitDialog.js` |
+| | 自动发音/重置修复（清空记录/续学/撤回后正常自动读、`selfTest` 中→英选对自动读+上一题重读、切卡统一 `stopPlaying()`、速刷难词含未学词）、设置页秒开骨架渲染+`ttsCache` 轻量统计+按需加载、词表搜索防抖与分批渲染、首页趋势局部刷新及词库列表「↑/↓」上移下移排序 | 已实现 | 已通过单测与源码校验（`upgrade-01916.test.js` 10） | **已提交，待真机验证** | `src/ui/study.js`、`reviewPage.js`、`selfTest.js`、`quickbrush.js`、`settings.js`、`ttsSettings.js`、`ttsCache.js`、`dict.js`、`wordlist.js`、`home.js`、`db.js` |
 | | 自定义桌面图标（6 套 `<activity-alias>` 预设主图标 + 上传相册任意图片固定桌面快捷图标） | 已实现 | 已通过图标常量与 manifest 别名验证（`aapt2`） | **已提交，待真机验证** | `AppIconPlugin.java`、`AndroidManifest.xml`、`src/platform/appIcon.js` |
 | | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测/底栏滑动）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **已提交，待真机验证** | `src/platform/haptics.js` |
 | **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |

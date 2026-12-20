@@ -28,9 +28,6 @@ import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 
-const autoSpokenReviewCards = new Set();
-let reviewAutoScope = 0;
-
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
     <div class="page">
@@ -167,7 +164,7 @@ function runSession({
   onSpellSubmit,
   onSpellGiveUp,
 }) {
-  const autoScope = ++reviewAutoScope;
+  let lastAutoSpokenKey = '';
   const session = {
     queue: [...queue],
     index: 0,
@@ -246,9 +243,9 @@ function runSession({
   function autoSpeakCard(word) {
     if (sentence) return;
     if (!settings.autoSpeakWord || !word?.word) return;
-    const key = `${autoScope}|${session.index}|${word.id}`;
-    if (autoSpokenReviewCards.has(key)) return;
-    autoSpokenReviewCards.add(key);
+    const key = `${session.index}|${word.id}`;
+    if (lastAutoSpokenKey === key) return;
+    lastAutoSpokenKey = key;
     speakText(word.word).catch(() => {});
   }
 
@@ -313,9 +310,9 @@ function runSession({
     }
     const deckCount = Math.max(1, session.queue.length - session.index);
     card.setWord(displayOf(word), progressOf(word), { expanded: false, deckCount, enterFrom });
-    // 切换句子时停止上一句音频。
+    // 切换卡片时停止上一词/上一句音频，避免串音。
+    stopPlaying();
     if (sentence) {
-      stopPlaying();
       sentenceSpeaking = false;
       updateSentenceSpeakLabel();
     }
@@ -498,6 +495,7 @@ function runSession({
     session.index = snap.prevIndex;
     syncUndoBtn();
     toast('已撤回上一词');
+    lastAutoSpokenKey = '';
     showCard({ enterFrom: 'left' });
   }
 

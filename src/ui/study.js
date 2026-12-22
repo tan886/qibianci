@@ -32,6 +32,7 @@ import { syncReminder } from '../platform/notifications.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
+import { loadConfusableContext } from './confusableSheet.js';
 
 /** 单次会话内防重；不跨会话残留。 */
 
@@ -142,9 +143,11 @@ export async function renderStudy(app) {
   };
 
   let sentenceSpeaking = false;
+  let confusableCtx = null;
 
   const card = createCard({
     sentence,
+    getConfusableCtx: () => confusableCtx,
     onAnswer: (rating, _w, meta) => handleAnswer(rating, meta),
     onMark: (word) => handleMark(word),
     onEdit: (word) => handleEdit(word),
@@ -173,6 +176,14 @@ export async function renderStudy(app) {
   });
 
   app.root.innerHTML = '';
+  if (!sentence) {
+    loadConfusableContext()
+      .then((ctx) => {
+        confusableCtx = ctx;
+        card.refreshConfusables?.();
+      })
+      .catch(() => {});
+  }
   app.root.appendChild(card.el);
   mountAiFab(app);
 

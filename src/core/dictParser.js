@@ -2,6 +2,7 @@ const WORD_ALIASES = ['word', '单词', '词汇', 'headword', 'term', '英文', 
 const PHONETIC_ALIASES = ['phonetic', '音标', 'ipa', 'pronunciation'];
 const MEANING_ALIASES = ['translation', '释义', '中文', 'meaning', 'definition', '定义', 'trans'];
 const POS_ALIASES = ['pos', '词性', 'part of speech'];
+const FREQ_ALIASES = ['frq', 'freq', 'freqrank', 'bnc', 'rank', '考频', '词频'];
 
 function norm(value) {
   return String(value == null ? '' : value).replace(/^\uFEFF/, '').trim().toLowerCase();
@@ -25,6 +26,7 @@ export function detectDictColumns(header) {
   const phonetic = indexOfAlias(cells, PHONETIC_ALIASES);
   const meaning = indexOfAlias(cells, MEANING_ALIASES);
   const pos = indexOfAlias(cells, POS_ALIASES);
+  const freq = indexOfAlias(cells, FREQ_ALIASES);
   const fallbackMeaning = indexOfAlias(cells, ['definition', '定义']);
   const hasHeader = word >= 0 && (meaning >= 0 || phonetic >= 0);
   return {
@@ -32,6 +34,7 @@ export function detectDictColumns(header) {
     phonetic,
     meaning,
     pos,
+    freq,
     fallbackMeaning: fallbackMeaning !== meaning ? fallbackMeaning : -1,
     hasHeader,
   };
@@ -57,11 +60,14 @@ export function dictEntryFromRow(row, mapping) {
     .replace(/\s*\n\s*/g, '；')
     .trim();
   const pos = mapping.pos >= 0 ? String(row[mapping.pos] ?? '').trim() : '';
+  const freqRaw = mapping.freq >= 0 ? Number(row[mapping.freq]) : NaN;
+  const freq = Number.isFinite(freqRaw) && freqRaw > 0 ? Math.round(freqRaw) : 0;
   if (!phonetic && !meaning) return null;
   const entry = { word: key, original: word };
   if (phonetic) entry.phonetic = phonetic;
   if (meaning) entry.meaning = meaning;
   if (pos) entry.pos = pos;
+  if (freq > 0) entry.freq = freq;
   return entry;
 }
 
@@ -88,6 +94,8 @@ export function parseDictJson(text) {
     ).trim();
     meaning = meaning.replace(/\\n/g, '；').replace(/\s*\n\s*/g, '；');
     const pos = String(item.pos ?? item.词性 ?? '').trim();
+    const freqRaw = Number(item.frq ?? item.freq ?? item.freqRank ?? item.bnc ?? item.rank);
+    const freq = Number.isFinite(freqRaw) && freqRaw > 0 ? Math.round(freqRaw) : 0;
     if (!phonetic && !meaning) continue;
     out.push({
       word: word.toLowerCase(),
@@ -95,6 +103,7 @@ export function parseDictJson(text) {
       ...(phonetic ? { phonetic } : {}),
       ...(meaning ? { meaning } : {}),
       ...(pos ? { pos } : {}),
+      ...(freq > 0 ? { freq } : {}),
     });
   }
   return out;

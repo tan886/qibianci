@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.19 / R11.2.19 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.20 / R11.2.20 源码实测）
 
-> 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已提交，待真机验证** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.19` 首页双页 ViewPager 联动与底栏点选平滑滑行已完成 Vitest（48 文件 / 375 用例）与 `assembleDebug` 编译，**待真机安装 `qibianci-r11.2.19.apk` 实测**。
+> 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已完成单元测试与构建签名校验，待真机实测** 或 **未验证**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.20`（难词三阶过渡 + 5s/犹豫判定 + 易混词防串 + 专升本/四级考频分份）已完成 Vitest（49 文件 / 380 用例）与 `assembleDebug` 编译签名校验，**待真机安装 `qibianci-r11.2.20.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -30,6 +30,9 @@
 | | 新拟态 Vol.2 底栏与 4 模式拖拽排序初版（已由 `0.19.18` 升级修复） | 已实现 | 已通过单测与纯函数/源码校验（`upgrade-01917.test.js` 6） | 已由 `0.19.17` 实测发现偏移/滚屏与玻璃质感问题并在 `0.19.18` 修复 | `src/ui/liquidGlass.js`、`src/ui/dragReorder.js`、`src/ui/home.js`、`src/data/db.js`、`src/styles.css` |
 | | 词库拖拽 Portal 零偏移 + GPU `translate3d` + 非线性边缘自动滚动（`.sheet` 固定头尾与 `.sheet-content` 独立滚动区、去歪斜、安卓 `touchmove` 锁、防打断 FLIP）及 1:1 复刻酷安 WebGL 液态玻璃底栏（左右 16px 几乎通宽、真实毛玻璃透出、按住凸出大透镜、放大 `1.28×`/SDF 折射 `9px`/RGB 彩边 `1.6px`、果冻拉长过冲吸附、双态矢量图标零飘字、自动休眠与 CSS 降级） | 已实现 | 已通过单测、物理仿真与源码校验（`upgrade-01918.test.js` 5） | `0.19.18` 滑块实机已确认满意，拖拽待进一步反馈 | `src/ui/dragReorder.js`、`src/ui/liquidGlass.js`、`src/ui/home.js`、`src/styles.css` |
 | | 底栏点另一侧标签零瞬移平滑滑行 + 首页「单词 / 句子」原生 ViewPager 双页常驻横向滑轨（与底栏共用同一根弹簧进度 1:1 同帧联动、独立趋势图作用域、支持主页直接左右横滑切页并保留左右边缘 `24px` 系统返回手势保护） | 已实现 | 已通过单测、物理仿真与源码校验（`upgrade-01919.test.js` 4） | **已提交，待真机验证** | `src/ui/liquidGlass.js`、`src/ui/home.js`、`src/styles.css` |
+| | 难词本三阶过渡体系（`难词` → `观察中` 12h/72h/168h → `已毕业` + 拉回难词）、独立 5s 复测限时与 >70%/手动犹豫判定 | 已实现 | 已通过（`upgrade-01920.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/data/hardMeta.js`、`src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/ui/wordlist.js`、`src/data/settings.js` |
+| | 易混词防串系统（离线 Damerau-Levenshtein + 辅音骨架差异高亮 + 手动 `⚡ 串了` 双向绑定 + 检测队列自动穿插 + 学习/复习背面懒加载提示） | 已实现 | 已通过（`upgrade-01920.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/data/confusables.js`、`src/ui/confusableSheet.js`、`src/ui/card.js`、`src/ui/study.js`、`src/ui/reviewPage.js` |
+| | 分份弹窗离线考频分配（专升本+四级+扩展词频表 + CSV `frq/freq/考频` 覆盖 + `freq-front` 高频在前 / `freq-even` 蛇形均分 / `sequential` 原序） | 已实现 | 已通过（`upgrade-01920.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/core/wordFrequency.js`、`src/core/split.js`、`src/core/importer.js`、`src/core/dictParser.js`、`src/data/db.js`、`src/ui/splitDialog.js` |
 | | 自定义桌面图标（6 套 `<activity-alias>` 预设主图标 + 上传相册任意图片固定桌面快捷图标） | 已实现 | 已通过图标常量与 manifest 别名验证（`aapt2`） | **已提交，待真机验证** | `AppIconPlugin.java`、`AndroidManifest.xml`、`src/platform/appIcon.js` |
 | | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测/底栏滑动）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **已提交，待真机验证** | `src/platform/haptics.js` |
 | **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |

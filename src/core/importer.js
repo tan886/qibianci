@@ -273,7 +273,7 @@ export function parseCsv(text, { existingWords = [], splitBySpace = false } = {}
     || (first.some((c) => c === 'word' || c === '单词')
       && first.some((c) => c === 'meaning' || c === '释义' || c === '中文'));
 
-  let cols = { word: 0, meaning: 1, phonetic: 2, syllables: 3 };
+  let cols = { word: 0, meaning: 1, phonetic: 2, syllables: 3, freq: -1 };
   let body = rows;
   if (hasHeader) {
     const idx = (names, fallback) => {
@@ -285,6 +285,7 @@ export function parseCsv(text, { existingWords = [], splitBySpace = false } = {}
       meaning: idx(['meaning', '释义', '中文', '翻译'], 1),
       phonetic: idx(['phonetic', '音标'], 2),
       syllables: idx(['syllables', '音节'], 3),
+      freq: idx(['frq', 'freq', 'freqrank', 'bnc', 'rank', '考频', '词频'], -1),
     };
     body = rows.slice(1);
   }
@@ -305,6 +306,10 @@ export function parseCsv(text, { existingWords = [], splitBySpace = false } = {}
     const syllables = String(row[cols.syllables] || '').trim();
     if (phonetic) item.phonetic = phonetic;
     if (syllables) item.syllables = syllables;
+    if (cols.freq >= 0) {
+      const fv = Number(row[cols.freq]);
+      if (Number.isFinite(fv) && fv > 0) item.freq = Math.round(fv);
+    }
     items.push(item);
   }
   return finish(items, existingWords, splitBySpace);
@@ -338,6 +343,8 @@ export function parseJson(text, { existingWords = [], splitBySpace = false } = {
     if (entry.phonetic) item.phonetic = String(entry.phonetic);
     if (entry.syllables) item.syllables = String(entry.syllables);
     if (entry.etymology) item.etymology = entry.etymology;
+    const freqNum = Number(entry.freqRank ?? entry.frq ?? entry.freq ?? entry.bnc ?? entry.rank);
+    if (Number.isFinite(freqNum) && freqNum > 0) item.freq = Math.round(freqNum);
     items.push(item);
   }
   return finish(items, existingWords, splitBySpace);

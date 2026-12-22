@@ -1,24 +1,24 @@
 # 七遍词（Qibianci）长期项目交接与新 AI 工具接手总指南
 
 > **文档定位**：任何新接手的 AI 编码助手或人类维护者，**只需结合 GitHub 仓库与本文档**，即可完整掌握「七遍词」当前版本基线、架构边界、数据库规则、构建签名与开发提交流程，无需重新上传历史压缩包或冗长聊天记录。
-> **当前核准基线**：`2026-12-20`（基于 `0.19.19 / R11.2.19 / vc39` 源码与构建实测）。
+> **当前核准基线**：`2026-12-22`（基于 `0.19.20 / R11.2.20 / vc40` 源码与构建实测）。
 
 ---
 
 ## 1. 当前稳定版本与构建标识
 
-> **核对提示**：本仓库中 `0.19.18 (versionCode 38)` 为上一归档版本；**当前仓库最新源码与已构建验证包为 `0.19.19 (versionCode 39)`**。
+> **核对提示**：本仓库中 `0.19.19 (versionCode 39)` 为上一归档版本；**当前仓库最新源码与已构建验证包为 `0.19.20 (versionCode 40)`**。
 
 | 属性 | 当前实测值 | 事实来源 |
 |---|---|---|
 | 应用名称 | 七遍词（Qibianci） | `package.json` |
 | `applicationId` / `namespace` | `com.qibianci.app` | `android/app/build.gradle` |
-| 当前版本（`versionName`） | **`0.19.19`**（`R11.2.19`） | `package.json` / `build.gradle` / `src/ui/diagnosticsPage.js` |
-| 当前构建号（`versionCode`） | **`39`** | `android/app/build.gradle` |
+| 当前版本（`versionName`） | **`0.19.20`**（`R11.2.20`） | `package.json` / `build.gradle` / `src/ui/diagnosticsPage.js` |
+| 当前构建号（`versionCode`） | **`40`** | `android/app/build.gradle` |
 | SDK 与目标 ABI | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdk = 36` / **`arm64-v8a`** | `android/variables.gradle` / `build.gradle` |
 | 数据库版本 | IndexedDB `qibianci` **v3** | `src/data/db.js` |
-| 自动化测试基线 | 前端 Vitest **48 文件 / 375 用例通过**；Android JVM JUnit **17 用例** | `npm.cmd test` / `android/app/src/test/` |
-| 最新可安装 Debug APK | `qibianci-r11.2.19.apk`（`19,045,794` B，SHA-256 `5d26c1d0...`） | 仓外 `qibianci-android-github-artifacts/apk/` |
+| 自动化测试基线 | 前端 Vitest **49 文件 / 380 用例通过**；Android JVM JUnit **17 用例** | `npm.cmd test` / `android/app/src/test/` |
+| 最新可安装 Debug APK | `qibianci-r11.2.20.apk`（`19,084,749` B，SHA-256 `1c875401...`） | 仓外 `qibianci-android-github-artifacts/apk/` |
 
 - **版本同步铁律**：每次发版必须同步修改以下 **3 处**，不可遗漏：
   1. `package.json` → `"version"`
@@ -238,7 +238,7 @@ Set-Location android
 4. **归档与在线发布（长期强制规范）**：
    - 将新 APK 归档至仓外 `artifacts/apk/qibianci-r11.2.x.apk`，同步更新仓内 `RELEASES/README.md` 与 `RELEASES/SHA256SUMS.txt`（APK 本身与签名私钥绝不提交进 Git 仓库）。
    - **每次更改完最新版本并构建出新 APK 后，必须同步创建并推送 `v<versionName>` Tag，并将最新 APK 与 `SHA256SUMS.txt` 发布到 GitHub Releases（`https://github.com/tan886/qibianci/releases`），Release 正文必须写出本次全部细节改动与包体 SHA-256**。
-   - **在线历史全量归档**：`R9 (0.16.0)` 至 `R11.2.1 (0.19.1)` 归档于 Tag `archive-r9-to-r11.2.1`，`0.19.2` 至 `0.19.11` 各自拥有独立 Tag 与 Release（当前 `Latest` 为 `v0.19.11`）。
+   - **在线历史全量归档**：`R9 (0.16.0)` 至 `R11.2.1 (0.19.1)` 归档于 Tag `archive-r9-to-r11.2.1`，`0.19.2` 至 `0.19.20` 各自拥有独立 Tag 与 Release（当前 `Latest` 为 `v0.19.20`）。
 
 ---
 
@@ -246,7 +246,7 @@ Set-Location android
 
 | 类别 | 详情 | 状态 |
 |---|---|---|
-| `0.19.11` 真机验收 | 难词本双向同步 + 词库/句库分开记忆 + 翻牌去倒翻 + 高优通知/自定义时间/5s测试 + 6 套主图标/自定义图桌面快捷方式 + 单库清空学习记录 | **已提交并编译 APK，待真机实测** |
+| `0.19.20` 真机验收 | 难词三阶过渡（12h/72h/168h）+ 独立 5s/70% 犹豫判定 + 易混词防串（自动检测+手动绑定+穿插）+ 专升本/四级离线考频分份弹窗 | **已完成单元测试与构建签名校验，待真机实测** |
 | 混合推理模式 | `0.19.3` 真机测试确认 CPU+GPU 混合模式在当前设备报错，CPU/GPU/自动正常 | 已暂搁置，重心回归背单词 |
 | 系统 TTS 播完回调 | `SystemTtsPlugin.java` 未接 `UtteranceProgressListener`，朗读按钮状态瞬时跳回 | 未实现（P2-1） |
 | 离线云端 TTS 降级 | 已配云密钥但在离线且无缓存时直接报错，未自动回退系统 TTS | 未实现（P2-2） |
@@ -265,11 +265,13 @@ Set-Location android
 - **R11–R11.2.3 (`0.18.0–0.19.3 / vc18–23`)**：多模型目录与断点校验（R11-0）、R11.1（增量细节 **历史版本待确认**）、默认 Vulkan + `ModelOperationCoordinator`（R11.2）、JNI 异常捕获与显存预检（R11.2.1）、CPU 设备隔离与三端诊断中心（R11.2.2）、P1 诊断修复与真机常规验收（R11.2.3）。
 - **R11.2.4–R11.2.11 (`0.19.4–0.19.11 / vc24–31`)**：记忆强度检测与统一难词本（`0.19.4`）、连对 2 次剔除 + 全场景撤回 + Haptics + 自动发音 + 多表合并 + 8 主题 + 10 项微交互（`0.19.5`）、UI Bug 修复 + 2×2 自测 + Liquid Glass（`0.19.6`）、酷安风底栏 + 4 场景堆叠划卡 + 视频同款自测微光 + 4 套音效（`0.19.7`）、未学习/空词库直删与加词 + 导入文件命名（`0.19.8`）、坚果云/WebDAV 每日自动全盘备份与固定回滚 + 首页底栏/趋势修复（`0.19.9`）、取消自测 30 秒倒计时+题量切换 + 离线词典单独云备份 + `v1/v2/v3` 签名配置（`0.19.10`）、难词本双向同步 + 词库/句库记忆 + 翻牌去倒翻 + 通知修复/自定义时间 + 自定义桌面图标 + 单库清空学习记录（`0.19.11`）。
 
+- **R11.2.12–R11.2.20 (`0.19.12–0.19.20 / vc32–40`)**：原生 AlarmClock 提醒与设置抽屉（`0.19.12`）、全局 LIFO 返回栈（`0.19.13`）、免计划难词与第 2 遍错词优先（`0.19.14`）、真洗牌分份（`0.19.15`）、自动发音修复与设置秒开（`0.19.16`）、新拟态底栏与拖拽初版（`0.19.17`）、Portal 零偏移拖拽与酷安 WebGL 液态玻璃底栏（`0.19.18`）、双页 ViewPager 与底栏同源弹簧滑行（`0.19.19`）、难词三阶过渡 + 5s/犹豫判定 + 易混词防串 + 专升本/四级离线考频分份（`0.19.20`）。
+
 ---
 
 ## 12. 下一阶段开发计划（引自 `TODO.md`）
 
-1. **P0（最高优先）**：手机安装 `qibianci-r11.2.11.apk` 实测难词本双向同步、分开记住词库/句库、翻牌去倒翻、5 秒测试通知与自定义时间、6 套预设主图标/自定义图桌面图标及单库清空学习记录。
+1. **P0（最高优先）**：手机安装 `qibianci-r11.2.20.apk` 实测难词本三阶过渡（`观察中` 12h/72h/168h 与 `已毕业`）、5s 独立限时与 70% 犹豫提示、易混词自动检测与 `⚡ 串了` 绑定穿插、分份弹窗专升本/四级考频分布预览与三种分份模式。
 2. **P2（TTS 与体验）**：接入 `SystemTtsPlugin` 播完回调、离线未缓存自动降级系统 TTS、TTS 缓存清理、Android 13–15 通知与前台保活核验。
 3. **P3（工程与发布）**：按用户确认整理根级重复历史 `.md`、优化 NLP 模型加载分包、规范 Release 正式签名流程。
 
@@ -281,7 +283,7 @@ Set-Location android
 
 1. **建立上下文与红线意识**：先通读本文件 **`PROJECT_HANDOVER.md`**，再读 **`AGENTS.md`**（保护红线）、**`VERSION_HISTORY.md`** 与 **`KNOWN_ISSUES.md`**。
 2. **核查本地与远程 Git 状态**：运行 `git status -sb` 与 `git log -5 --oneline`，确认工作区干净且位于最新 `main`。
-3. **跑通零改动基线校验**：运行 `npm.cmd ci` → `npm.cmd test`（确认 `40 / 326` 通过）→ `npm.cmd run build`，切勿未验证先改代码。
+3. **跑通零改动基线校验**：运行 `npm.cmd ci` → `npm.cmd test`（确认 `49 / 380` 通过）→ `npm.cmd run build`，切勿未验证先改代码。
 4. **明确绝对禁忌**：
    - 不得重写工程、不得更改 `com.qibianci.app` 与调试签名、不得破坏性修改 IndexedDB `qibianci` v3。
    - 不得将单元测试通过说成真机验证通过；不得伪造 Vulkan/模型性能数据。

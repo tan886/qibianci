@@ -77,6 +77,8 @@ function hardPanel(app, { bank, track, markedWords, sentence = false }) {
     await openSplitDialog({
       bank,
       total: markedWords.length,
+      words: markedWords,
+      sentence,
       title: sentence ? '难句本组成句本' : '难词本组成词本',
       subtitle: `将难词本组成独立${sentence ? '句本' : '词本'}，从第 1 遍重新开始完整 7 遍复习`,
       confirmText: sentence ? '生成句本' : '生成词本',

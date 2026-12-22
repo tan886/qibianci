@@ -5,10 +5,22 @@ import {
   toggleMark,
   clearKnown,
   addWordToBank,
+  addWordToUnifiedHardBank,
   updateWordInBank,
   deleteWordFromBank,
   deleteBank,
+  isUnifiedHardBank,
 } from '../data/db.js';
+import {
+  getHardMetaMap,
+  summarizeHardTiers,
+  getWatchStageLabel,
+  formatDueRemaining,
+  isWatchDue,
+  normalizeWordKey,
+  reopenGraduatedWord,
+  WATCH_TOTAL_STAGES,
+} from '../data/hardMeta.js';
 import { enrichWords, getDictEntry, formatPos } from '../data/dict.js';
 import { invalidateSentenceAnalysis } from '../nlp/engine.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
@@ -86,6 +98,8 @@ export async function renderWordList(app) {
   const progress = track.progress || {};
   const plan = track.plan;
   const unit = sentence ? '句' : '词';
+  const unifiedHard = isUnifiedHardBank(bank);
+  let hardMetaMap = unifiedHard ? await getHardMetaMap() : {};
   const displayMap = sentence ? null : await enrichWords(track.words);
   const partCount = plan?.partCount || Math.max(0, ...track.words.map((w) => Number(w.part) || 0));
   const order = new Map(track.words.map((w, i) => [w.id, i]));
@@ -100,6 +114,9 @@ export async function renderWordList(app) {
     expandedMeanings: new Set(),
     visibleLimit: 120,
   };
+  if (unifiedHard && (reqTab === 'hard' || reqTab === 'watching' || reqTab === 'graduated')) {
+    state.tab = reqTab;
+  }
   const BATCH_SIZE = 120;
   let searchTimer = 0;
   let loadMoreObserver = null;
@@ -107,6 +124,7 @@ export async function renderWordList(app) {
 
   const markedCount = () => track.words.filter((w) => progress[w.id]?.marked).length;
   const knownCount = () => track.words.filter((w) => progress[w.id]?.known).length;
+  const tierCounts = () => summarizeHardTiers(track.words, hardMetaMap);
 
   app.root.innerHTML = `
     <div class="page wordlist-page">
@@ -128,10 +146,17 @@ export async function renderWordList(app) {
       <input class="text-input wl-search" id="wl-search" placeholder="${sentence ? '输入句子或中文译文，搜整个句库' : '输入单词或中文释义，搜整个词库'}" />
 
       <div class="wl-tabs">
-        <button class="wl-tab ${state.tab === 'all' ? 'active' : ''}" type="button" data-tab="all">全部</button>
-        <button class="wl-tab ${state.tab === 'marked' ? 'active' : ''}" type="button" data-tab="marked">标记 <span data-count="marked">${markedCount()}</span></button>
-        <button class="wl-tab ${state.tab === 'known' ? 'active' : ''}" type="button" data-tab="known">已认识 <span data-count="known">${knownCount()}</span></button>
-        <button class="wl-quick" type="button" data-quick>速刷</button>
+        ${unifiedHard ? `
+          <button class="wl-tab ${state.tab === 'all' ? 'active' : ''}" type="button" data-tab="all">全部</button>
+          <button class="wl-tab ${state.tab === 'hard' ? 'active' : ''}" type="button" data-tab="hard">难词 <span data-count="hard">${tierCounts().hardList.length}</span></button>
+          <button class="wl-tab ${state.tab === 'watching' ? 'active' : ''}" type="button" data-tab="watching">观察中 <span data-count="watching">${tierCounts().watchingList.length}</span></button>
+          <button class="wl-tab ${state.tab === 'graduated' ? 'active' : ''}" type="button" data-tab="graduated">已毕业 <span data-count="graduated">${tierCounts().graduatedList.length}</span></button>
+        ` : `
+          <button class="wl-tab ${state.tab === 'all' ? 'active' : ''}" type="button" data-tab="all">全部</button>
+          <button class="wl-tab ${state.tab === 'marked' ? 'active' : ''}" type="button" data-tab="marked">标记 <span data-count="marked">${markedCount()}</span></button>
+          <button class="wl-tab ${state.tab === 'known' ? 'active' : ''}" type="button" data-tab="known">已认识 <span data-count="known">${knownCount()}</span></button>
+          <button class="wl-quick" type="button" data-quick>速刷</button>
+        `}
       </div>
 
       <button class="wl-clear" type="button" data-clear hidden>移除已认识</button>
@@ -148,9 +173,26 @@ export async function renderWordList(app) {
 
   function filteredWords() {
     const q = state.search.trim().toLowerCase();
+    if (unifiedHard && state.tab === 'graduated') {
+      return tierCounts().graduatedList
+        .filter((m) => !q || m.word.toLowerCase().includes(q) || String(m.meaning || '').toLowerCase().includes(q))
+        .map((m) => ({
+          id: `grad_${normalizeWordKey(m.word)}`,
+          word: m.word,
+          meaning: m.meaning || '',
+          sourceBankName: m.sourceBankName || '',
+          _graduatedMeta: m,
+        }));
+    }
     let list = track.words;
-    if (state.tab === 'marked') list = list.filter((w) => progress[w.id]?.marked);
-    if (state.tab === 'known') list = list.filter((w) => progress[w.id]?.known);
+    if (unifiedHard && state.tab === 'hard') {
+      list = list.filter((w) => (hardMetaMap[normalizeWordKey(w.word)]?.tier || 'hard') !== 'watching');
+    } else if (unifiedHard && state.tab === 'watching') {
+      list = list.filter((w) => hardMetaMap[normalizeWordKey(w.word)]?.tier === 'watching');
+    } else {
+      if (state.tab === 'marked') list = list.filter((w) => progress[w.id]?.marked);
+      if (state.tab === 'known') list = list.filter((w) => progress[w.id]?.known);
+    }
     if (state.part) list = list.filter((w) => Number(w.part) === state.part);
     if (q) {
       list = list.filter((w) => {
@@ -166,9 +208,30 @@ export async function renderWordList(app) {
   }
 
   function rowHtml(word) {
+    if (word._graduatedMeta) {
+      const m = word._graduatedMeta;
+      return `
+        <div class="wl-row" data-row="${esc(word.id)}">
+          <div class="wl-left">
+            <span class="wl-part mc-tier-chip graduated">🎓 已毕业</span>
+            <span class="wl-word">${esc(m.word)}</span>
+            <div class="wl-phonetic">${esc(m.sourceBankName || '曾是难词')}${m.failCount ? ` · 历史卡壳 ${m.failCount} 次` : ''}</div>
+          </div>
+          <div class="wl-meaning">${esc(m.meaning || '—')}</div>
+          <div class="wl-row-actions">
+            <button class="mini-chip active" type="button" data-reopen-grad="${esc(m.word)}">拉回难词</button>
+          </div>
+        </div>
+      `;
+    }
     const p = progress[word.id] || {};
     const marked = !!p.marked;
-    const partTag = Number(word.part) ? `第${word.part}份` : '未分份';
+    const hMeta = unifiedHard ? hardMetaMap[normalizeWordKey(word.word)] : null;
+    const tierBadge = unifiedHard
+      ? (hMeta?.tier === 'watching'
+        ? `<span class="wl-part mc-tier-chip ${isWatchDue(hMeta) ? 'due' : 'watching'}">⏳ ${esc(getWatchStageLabel(hMeta).replace('复测', ''))} (${(Number(hMeta.watchStage) || 0) + 1}/${WATCH_TOTAL_STAGES}) · ${esc(formatDueRemaining(hMeta))}</span>`
+        : '<span class="wl-part mc-tier-chip hard">📕 难词本</span>')
+      : `<span class="wl-part">${Number(word.part) ? `第${word.part}份` : '未分份'}</span>`;
     const display = displayMap?.get(word.id) || word;
     const fullMeaning = String(display.meaning || '');
     const isLong = fullMeaning.length > 60;
@@ -177,7 +240,7 @@ export async function renderWordList(app) {
     return `
       <div class="wl-row" data-row="${word.id}">
         <div class="wl-left">
-          <span class="wl-part">${partTag}</span>
+          ${tierBadge}
           ${state.showWord ? `
             <button class="wl-word ${sentence ? 'sentence' : ''}" type="button" data-speak="${word.id}">${esc(display.word)}</button>
             ${!sentence && display.phonetic ? `<div class="wl-phonetic">${esc(display.phonetic)}</div>` : ''}
@@ -239,6 +302,12 @@ export async function renderWordList(app) {
       : `<div class="mini-empty">${state.search ? '没有找到匹配的单词' : '这里还没有单词'}</div>`;
     app.root.querySelectorAll('[data-count="marked"]').forEach((el) => { el.textContent = markedCount(); });
     app.root.querySelectorAll('[data-count="known"]').forEach((el) => { el.textContent = knownCount(); });
+    if (unifiedHard) {
+      const tc = tierCounts();
+      app.root.querySelectorAll('[data-count="hard"]').forEach((el) => { el.textContent = tc.hardList.length; });
+      app.root.querySelectorAll('[data-count="watching"]').forEach((el) => { el.textContent = tc.watchingList.length; });
+      app.root.querySelectorAll('[data-count="graduated"]').forEach((el) => { el.textContent = tc.graduatedList.length; });
+    }
     clearBtn.hidden = state.tab !== 'known';
 
     const moreBtn = rowsEl.querySelector('[data-load-more]');
@@ -322,7 +391,7 @@ export async function renderWordList(app) {
     }, 150);
   });
 
-  $('[data-quick]').addEventListener('click', () => app.navigate('quickbrush'));
+  $('[data-quick]')?.addEventListener('click', () => app.navigate('quickbrush'));
   $('[data-selftest]')?.addEventListener('click', () => app.navigate('self-test'));
   $('[data-add-word]').addEventListener('click', () => openAddWord());
 
@@ -340,6 +409,24 @@ export async function renderWordList(app) {
   });
 
   rowsEl.addEventListener('click', async (e) => {
+    const reopenBtn = e.target.closest('[data-reopen-grad]');
+    if (reopenBtn) {
+      const wordText = reopenBtn.dataset.reopenGrad;
+      const reopened = await reopenGraduatedWord(wordText);
+      if (reopened) {
+        await addWordToUnifiedHardBank({
+          word: reopened.word,
+          meaning: reopened.meaning || '',
+          sourceBankName: reopened.sourceBankName || '',
+        });
+        hardMetaMap = await getHardMetaMap();
+        const refreshed = await getTrack(trackId);
+        if (refreshed) track.words = refreshed.words;
+        toast(`已将「${wordText}」拉回难词本`);
+        renderRows({ resetLimit: true });
+      }
+      return;
+    }
     if (e.target.closest('[data-load-more]')) {
       appendMoreRows();
       return;

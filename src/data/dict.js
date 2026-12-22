@@ -145,6 +145,7 @@ export async function putDictBatch(entries) {
         if (!row.phonetic && entry.phonetic) row.phonetic = String(entry.phonetic);
         if (!row.meaning && entry.meaning) row.meaning = String(entry.meaning);
         if (!row.pos && entry.pos) row.pos = String(entry.pos);
+        if (!row.freq && Number(entry.freq) > 0) row.freq = Math.round(Number(entry.freq));
         store.put(row);
       };
     }

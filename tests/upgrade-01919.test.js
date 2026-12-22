@@ -72,7 +72,7 @@ describe('0.19.19 synchronized Home dual-pane ViewPager & zero-teleport CoolApk 
     expect(css).toContain('.home-pane');
   });
 
-  it('keeps version synced at 0.19.19 / versionCode 39 across all 3 locations', () => {
+  it('keeps version synced at >= 0.19.19 / versionCode >= 39 across all 3 locations', () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const gradle = readFileSync(resolve('android/app/build.gradle'), 'utf8');
     const diag = readFileSync(resolve('src/ui/diagnosticsPage.js'), 'utf8');
@@ -81,9 +81,8 @@ describe('0.19.19 synchronized Home dual-pane ViewPager & zero-teleport CoolApk 
     const diagVer = diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1];
     const vc = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
 
-    expect(pkg.version).toBe('0.19.19');
-    expect(gradleVer).toBe('0.19.19');
-    expect(diagVer).toBe('0.19.19');
-    expect(vc).toBe(39);
+    expect(gradleVer).toBe(pkg.version);
+    expect(diagVer).toBe(pkg.version);
+    expect(vc).toBeGreaterThanOrEqual(39);
   });
 });

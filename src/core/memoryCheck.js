@@ -2,6 +2,8 @@ export const MEMORY_CHECK_TIMEOUT_MS = 3000;
 export const MEMORY_CHECK_MIN_SEC = 1;
 export const MEMORY_CHECK_MAX_SEC = 30;
 export const MEMORY_CHECK_PRESET_SECS = [2, 3, 5, 8];
+export const HARD_CHECK_DEFAULT_SEC = 5;
+export const HARD_CHECK_PRESET_SECS = [3, 5, 8, 10];
 export const MEMORY_CHECK_MODES = ['en-cn', 'cn-en', 'mixed', 'audio'];
 export const HARD_ELIMINATION_TARGET_PASSES = 2;
 
@@ -218,25 +220,53 @@ export function summarizeMemoryCheck(records = []) {
 }
 
 /**
- * 难词本记忆检测状态转移：
- * - 限时内对上：连对 +1；满 2 次则移出难词本，仅 1 次则排到当前队列末尾等待二轮复核
- * - 超时或点不熟悉：连对清零，保留在难词本（本轮不再无限循环）
+ * 难词本 / 观察区记忆检测状态转移：
+ * - 兼容旧调用（未传 tier/speed/useTransition 时保持原 remove/requeue/keep 行为）
+ * - 三层过渡模式（useTransition=true）：
+ *   - hard 层：利落连对 2 次 → to-watching（隔天进入观察区）；勉强 → hesitate-requeue（不涨连对，排回队尾）；错/超时 → keep
+ *   - watching 层：利落 1 次 → watch-pass（晋升下一关或毕业）；勉强 → watch-hesitate（顺延 12h）；错/超时 → demote（退回难词本）
  */
 export function nextHardEliminationState({
   queue = [],
   index = 0,
   streakMap = new Map(),
   outcome = 'familiar',
+  tier = 'hard',
+  speed = 'crisp',
+  useTransition = false,
 } = {}) {
   const item = queue[index];
   if (!item) {
     return { action: 'keep', nextStreak: 0, requeuedItem: null };
   }
+
+  // 观察区词：同场 1 次利落过关即可晋级下一关（隔天 -> 第3天 -> 第7天 -> 毕业）
+  if (tier === 'watching') {
+    if (outcome === 'familiar') {
+      if (speed === 'hesitate') {
+        return { action: 'watch-hesitate', nextStreak: 0, requeuedItem: null };
+      }
+      return { action: 'watch-pass', nextStreak: 0, requeuedItem: null };
+    }
+    return { action: 'demote', nextStreak: 0, requeuedItem: null };
+  }
+
   const prevStreak = streakMap.get(item.key) || 0;
   if (outcome === 'familiar') {
+    if (speed === 'hesitate') {
+      return {
+        action: 'hesitate-requeue',
+        nextStreak: prevStreak,
+        requeuedItem: { ...item, passCount: prevStreak, hesitated: true },
+      };
+    }
     const nextStreak = prevStreak + 1;
     if (nextStreak >= HARD_ELIMINATION_TARGET_PASSES) {
-      return { action: 'remove', nextStreak, requeuedItem: null };
+      return {
+        action: useTransition ? 'to-watching' : 'remove',
+        nextStreak,
+        requeuedItem: null,
+      };
     }
     return {
       action: 'requeue',

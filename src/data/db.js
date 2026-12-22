@@ -357,6 +357,8 @@ function makeWord(entry, part = 0) {
   if (entry.phrases) word.phrases = entry.phrases;
   if (entry.synDiff) word.synDiff = entry.synDiff;
   if (entry.sourceBankName) word.sourceBankName = String(entry.sourceBankName);
+  const freqNum = Number(entry.freq ?? entry.frq ?? entry.freqRank);
+  if (Number.isFinite(freqNum) && freqNum > 0) word.freq = Math.round(freqNum);
   return word;
 }
 
@@ -430,9 +432,35 @@ function clampPartCount(partCount, total) {
   return Math.min(n, Math.max(1, total));
 }
 
+async function loadDictFreqMapForWords(words = []) {
+  const keys = [...new Set((words || []).map((w) => String(w?.word || '').trim().toLowerCase()).filter(Boolean))];
+  if (!keys.length) return null;
+  try {
+    const db = await openDB();
+    const map = new Map();
+    await new Promise((resolve) => {
+      const tx = db.transaction('dict', 'readonly');
+      const store = tx.objectStore('dict');
+      for (const k of keys) {
+        const req = store.get(k);
+        req.onsuccess = () => {
+          const f = Number(req.result?.freq);
+          if (Number.isFinite(f) && f > 0) map.set(k, Math.round(f));
+        };
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    });
+    return map.size ? map : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 首次「开始学习」时建立学习计划：按模式分份、写回每词的 part。
- * mode: "even"（原顺序轮询）| "sequential"（原顺序切块，不打乱）
+ * mode: "freq-front"（高频集中前几份）| "freq-even"（均匀分配到每份）| "shuffle"（真随机洗牌）| "even"（原顺序轮询）| "sequential"（原顺序切块，不打乱）
  */
 export async function createPlan(bankId, { partCount = 10, mode = 'even' } = {}) {
   const bank = await getBank(bankId);
@@ -444,13 +472,15 @@ export async function createPlan(bankId, { partCount = 10, mode = 'even' } = {})
   const total = track.words.length;
   if (!total) throw new Error('词库还没有单词');
   const parts = clampPartCount(partCount, total);
-  const buckets = splitIntoParts(track.words, parts, mode);
+  const useFreq = mode === 'freq-front' || mode === 'freq-even';
+  const dictFreqMap = useFreq ? await loadDictFreqMapForWords(track.words) : null;
+  const buckets = splitIntoParts(track.words, parts, mode, Math.random, { dictFreqMap });
 
-  // 只写 part；当显式选择 shuffle 时真正重排词表顺序（1 份也会打乱）
+  // 写回 part；考频分份与随机洗牌模式真正重排词表顺序
   buckets.forEach((bucket, i) => {
     for (const w of bucket) w.part = i + 1;
   });
-  if (mode === 'shuffle') {
+  if (mode === 'shuffle' || mode === 'freq-front' || mode === 'freq-even') {
     track.words = buckets.flat();
   }
 
@@ -465,6 +495,7 @@ export async function createPlan(bankId, { partCount = 10, mode = 'even' } = {})
     lastStudyTime: 0,
     sourceBankId: null,
     isShuffleBank: false,
+    splitMode: mode,
   };
   track.plan = plan;
   await persistTrackNow(track);
@@ -491,11 +522,13 @@ export async function resplitPlan(trackId, { partCount = 10, mode = 'even' } = {
   const total = track.words.length;
   if (!total) throw new Error('词库还没有单词');
   const parts = clampPartCount(partCount, total);
-  const buckets = splitIntoParts(track.words, parts, mode);
+  const useFreq = mode === 'freq-front' || mode === 'freq-even';
+  const dictFreqMap = useFreq ? await loadDictFreqMapForWords(track.words) : null;
+  const buckets = splitIntoParts(track.words, parts, mode, Math.random, { dictFreqMap });
   buckets.forEach((bucket, i) => {
     for (const w of bucket) w.part = i + 1;
   });
-  if (mode === 'shuffle') {
+  if (mode === 'shuffle' || mode === 'freq-front' || mode === 'freq-even') {
     track.words = buckets.flat();
   }
   track.plan = {
@@ -503,6 +536,7 @@ export async function resplitPlan(trackId, { partCount = 10, mode = 'even' } = {
     totalWords: total,
     partCount: buckets.length,
     currentPart: 1,
+    splitMode: mode,
   };
   await persistTrackNow(track);
   return { plan: track.plan, track };

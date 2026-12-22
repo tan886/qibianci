@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS = {
   // 记忆强度检测
   memoryCheckMode: 'en-cn',
   memoryCheckSec: 3,
+  hardMemoryCheckSec: 5,
   memoryCheckOrder: 'seq',
   // R11：AI 助手
   aiModelId: '',

@@ -2,6 +2,11 @@ import { esc, toast } from './dom.js';
 import { tokenizeSentence } from '../nlp/tokenizer.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { attachDeckController } from './deckCard.js';
+import {
+  resolveWordConfusables,
+  buildConfusableBoxHtml,
+  wireConfusableBox,
+} from './confusableSheet.js';
 
 const SPEAKER = `
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -243,6 +248,7 @@ export function createCard(options = {}) {
                       <div class="big-card-center cz-back-scroll">
                         <div class="cz-meaning big-card-meaning">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
                         ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
+                        <div class="cz-cf-slot" data-cz-cf-slot></div>
                         ${hasExamples(word) ? `
                           <button class="cz-ex-toggle" type="button" data-act="example">
                             例句与用法 <span class="cz-tri ${state.exampleOpen ? 'open' : ''}">▾</span>
@@ -277,8 +283,25 @@ export function createCard(options = {}) {
     `;
 
     bind();
+    updateConfusableSlot();
     updateInfo(state.info);
     if (state.spellMode) el.querySelector('.cz-spell-input')?.focus();
+  }
+
+  function updateConfusableSlot() {
+    if (options.sentence || state.peek || state.spellMode || !state.word?.word) return;
+    const slot = el.querySelector('[data-cz-cf-slot]');
+    if (!slot) return;
+    const ctx = typeof options.getConfusableCtx === 'function' ? options.getConfusableCtx() : null;
+    if (!ctx) {
+      slot.innerHTML = '';
+      return;
+    }
+    const cf = resolveWordConfusables(state.word, ctx, { autoLimit: 2 });
+    slot.innerHTML = buildConfusableBoxHtml(state.word.word, cf, { showBindBtn: true });
+    wireConfusableBox(slot, state.word.word, ctx, {
+      onChanged: () => updateConfusableSlot(),
+    });
   }
 
   function bind() {
@@ -509,6 +532,7 @@ export function createCard(options = {}) {
     showSpellResult,
     setSpell,
     updateInfo,
+    refreshConfusables: updateConfusableSlot,
     get word() { return state.word; },
     get progress() { return state.progress; },
     get isPeek() { return state.peek; },

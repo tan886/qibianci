@@ -7671,3 +7671,267 @@ html[data-motion="off"] .settings-drawer,
 html[data-motion="off"] .settings-drawer-head {
   transition: none !important;
 }
+
+/* ---------- 0.19.20 专升本考频分份 / 三层难词过渡 / 易混词防串 ---------- */
+
+.split-freq-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card-2);
+  border: 1.5px solid var(--border);
+  margin-bottom: 10px;
+  transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+}
+
+.split-freq-card.selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.split-freq-card.selected b {
+  color: var(--primary);
+}
+
+.split-freq-card.disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.split-switch-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  margin-top: 2px;
+}
+
+.split-freq-preview {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 11.5px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.split-freq-preview b {
+  color: var(--primary);
+}
+
+.amber-txt {
+  color: var(--amber);
+}
+
+.mc-pass-pill.watching {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.mc-pass-pill.companion {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.mc-tier-chip {
+  font-weight: 700;
+}
+
+.mc-tier-chip.hard {
+  color: var(--danger);
+}
+
+.mc-tier-chip.watching {
+  color: var(--amber);
+}
+
+.mc-tier-chip.due {
+  color: var(--primary);
+}
+
+.mc-tier-chip.graduated {
+  color: var(--green);
+}
+
+.mc-hesitate-tip {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mc-btn-hesitate {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.mc-cf-slot,
+.cz-cf-slot {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.mc-confusable-box {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mc-cf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mc-cf-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-2);
+}
+
+.mc-cf-add-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mc-cf-empty {
+  font-size: 11px;
+  color: var(--hint);
+}
+
+.mc-confusable-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--divider);
+}
+
+.mc-confusable-row.is-bound {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.mc-cf-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mc-cf-word-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mc-cf-word {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mc-diff-hl {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.mc-cf-tag {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--hint);
+}
+
+.mc-cf-tag.bound {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.mc-cf-meaning {
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-cf-ops {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.mc-cf-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text-2);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mc-cf-icon-btn.danger {
+  color: var(--danger);
+}
+
+.mc-cf-bind-btn {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cf-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cf-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.mc-outcome-tag.familiar {
+  background: var(--primary-soft);
+  color: var(--primary);
+}

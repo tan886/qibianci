@@ -68,12 +68,13 @@ describe('0.19.15 Plan A genuine shuffle mode in split dialog & plan creation', 
     expect(track.words.slice(5, 10).every((w) => w.part === 2)).toBe(true);
   });
 
-  it('updates splitDialog.js to clear 打乱顺序 toggle passing shuffle/sequential', () => {
+  it('updates splitDialog.js to support frequency front/even cards plus sequential override toggle', () => {
     const dlg = readFileSync(resolve('src/ui/splitDialog.js'), 'utf8');
-    expect(dlg).toContain('打乱${unit}顺序');
-    expect(dlg).toContain('data-shuffle');
-    expect(dlg).toContain("mode: shuffle ? 'shuffle' : 'sequential'");
-    expect(dlg).not.toContain('不打乱${unit}顺序');
+    expect(dlg).toContain('高频词集中前几份');
+    expect(dlg).toContain('均匀分配到每份');
+    expect(dlg).toContain('不打乱单词顺序');
+    expect(dlg).toContain('data-split-mode="freq-front"');
+    expect(dlg).toContain('data-split-mode="freq-even"');
   });
 
   it('keeps version synced across all 3 locations (at least versionCode 35)', () => {

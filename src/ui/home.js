@@ -768,6 +768,8 @@ async function handleMain(data) {
     await openSplitDialog({
       bank: data.bank,
       total: data.stats.totalWords,
+      words: data.current?.words || [],
+      sentence,
       title: '分几份？',
       subtitle: `共 ${data.stats.totalWords} 个${itemName}待学，你想分成几份？`,
       confirmText: '开始学习',
@@ -1172,6 +1174,8 @@ async function openPlanSheet(data) {
     await openSplitDialog({
       bank: data.bank,
       total: data.stats.totalWords,
+      words: data.current?.words || [],
+      sentence,
       title: '重新分份？',
       subtitle: `共 ${data.stats.totalWords} 个${itemName}，重新选择份数`,
       confirmText: '确认分份',

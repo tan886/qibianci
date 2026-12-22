@@ -27,6 +27,7 @@ import { burstFireworks, burstParticles } from './motion.js';
 import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
+import { loadConfusableContext } from './confusableSheet.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -177,10 +178,12 @@ function runSession({
   };
 
   let sentenceSpeaking = false;
+  let confusableCtx = null;
 
   const card = createCard({
     spell,
     sentence,
+    getConfusableCtx: () => confusableCtx,
     onAnswer: (rating, _w, meta) => handleAnswer(rating, meta),
     onKnown: () => handleKnown(),
     onUndo: () => handleUndo(),
@@ -213,6 +216,14 @@ function runSession({
   app.root.innerHTML = '';
   app.root.appendChild(card.el);
   mountAiFab(app);
+  if (!sentence) {
+    loadConfusableContext()
+      .then((ctx) => {
+        confusableCtx = ctx;
+        card.refreshConfusables?.();
+      })
+      .catch(() => {});
+  }
   app.setCleanup(() => { card.destroy(); stopPlaying(); unmountAiFab(); });
 
   let advancing = false;

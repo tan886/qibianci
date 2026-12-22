@@ -185,7 +185,7 @@ function buildBigBackHtml(cardMode, display) {
         ${noteHtml}
         ${cfSlot}
       </div>
-      <div class="big-card-foot">请在下方选择熟悉 / 犹豫 / 不熟悉</div>
+      <div class="big-card-foot" data-card-back-foot>左右滑卡或点下方按钮</div>
     `;
   }
   if (cardMode === 'audio') {
@@ -202,7 +202,7 @@ function buildBigBackHtml(cardMode, display) {
         ${noteHtml}
         ${cfSlot}
       </div>
-      <div class="big-card-foot">请在下方选择熟悉 / 犹豫 / 不熟悉</div>
+      <div class="big-card-foot" data-card-back-foot>左右滑卡或点下方按钮</div>
     `;
   }
   return `
@@ -216,7 +216,7 @@ function buildBigBackHtml(cardMode, display) {
       ${noteHtml}
       ${cfSlot}
     </div>
-    <div class="big-card-foot">请在下方选择熟悉 / 犹豫 / 不熟悉</div>
+    <div class="big-card-foot" data-card-back-foot>左右滑卡或点下方按钮</div>
   `;
 }
 
@@ -234,7 +234,7 @@ function snapFlipToFront(el) {
  * - 难词本 & 观察区复测（默认 5s）：
  *   - 难词层（hard）：同场利落连对 2 次 → 升入「观察中」第 1 关（隔天 12h 复测，不直接删）
  *   - 观察区（watching）：隔天(12h) → 第 3 天(72h) → 第 7 天(168h)，3 关全过才正式毕业；中途错/超时退回 hard
- *   - 勉强保护（耗时 > 70% 或手动点「有点犹豫」）：不涨连对/不晋级，排回队尾或顺延 12h
+ *   - 犹豫保护（耗时 > 70% 自动记为犹豫）：不涨连对/不晋级，排回队尾或顺延 12h
  * - 全程自动匹配相似拼写易混词 + 支持「⚡ 串了」手动绑定成对并在复测中前后挨着出题对比
  */
 export async function renderMemoryCheck(app) {
@@ -430,7 +430,7 @@ export async function renderMemoryCheck(app) {
         <div class="mc-check-tip card">
           <div class="mc-tip-title">${esc(modeMeta.label)} · 首轮 <span data-tip-sec="unit">${secText}</span>s / 复测 <span data-tip-sec="hard">${hardSecText}</span>s</div>
           <div class="mc-tip-line">• ${esc(modeMeta.desc)}。</div>
-          <div class="mc-tip-line">• <b>三层防回潮</b>：难词连对 2 次 → 进<b>观察中</b>（<b>隔天 / 第3天 / 第7天</b>）→ 3 关全过才毕业；耗时超 70% 自动记「勉强」再巩固一次。</div>
+          <div class="mc-tip-line">• <b>三层防回潮</b>：难词连对 2 次 → 进<b>观察中</b>（<b>隔天 / 第3天 / 第7天</b>）→ 3 关全过才毕业；耗时超 70% 自动判定犹豫再巩固一次。</div>
         </div>
 
         ${(hardWords.length > 0 || tiers.graduatedList.length > 0) ? `
@@ -1026,29 +1026,32 @@ export async function renderMemoryCheck(app) {
     let badgeHtml = '';
     if (hardElim) {
       if (item.isConfusableCompanion) {
-        badgeHtml = '<span class="mc-pass-pill companion">⚡ 易混陪考</span>';
+        badgeHtml = '<span class="mc-pass-pill companion">易混对比</span>';
       } else if (isWatching) {
-        badgeHtml = `<span class="mc-pass-pill watching">⏳ 观察中 · ${esc(getWatchStageLabel(meta))} (${(Number(meta?.watchStage) || 0) + 1}/${WATCH_TOTAL_STAGES})</span>`;
+        badgeHtml = `<span class="mc-pass-pill watching">观察 ${(Number(meta?.watchStage) || 0) + 1}/${WATCH_TOTAL_STAGES}</span>`;
       } else {
-        badgeHtml = `<span class="mc-pass-pill ${streak > 0 ? 'second' : ''}">${streak > 0 ? `二次确认 ${streak}/${HARD_ELIMINATION_TARGET_PASSES}` : '难词 · 首次验证'}</span>`;
+        badgeHtml = `<span class="mc-pass-pill ${streak > 0 ? 'second' : ''}">${streak > 0 ? `二次 ${streak}/${HARD_ELIMINATION_TARGET_PASSES}` : '首次'}</span>`;
       }
     }
+
+    const topBadgeText = hardElim
+      ? ((state.toWatchCount + state.graduatedCount) > 0
+        ? `晋级 ${state.toWatchCount + state.graduatedCount}`
+        : `待练 ${Math.max(0, state.queue.length - currentIndex)}`)
+      : `难词本 +${state.hardAddedCount}`;
 
     app.root.innerHTML = `
       <div class="page quick-page mc-check-page">
         <header class="topbar">
           <button class="icon-btn" type="button" data-action="quit" aria-label="退出检测">‹</button>
           <div class="topbar-title">${hardElim ? '难词复测' : '记忆检测'} ${currentIndex + 1} / ${state.queue.length}</div>
-          <span class="mc-hard-pill" data-hard-badge>
-            ${hardElim ? ((state.toWatchCount + state.graduatedCount) > 0 ? `晋级 ${state.toWatchCount + state.graduatedCount}` : '难词复测') : `难词本 +${state.hardAddedCount}`}
-          </span>
+          <span class="mc-hard-pill" data-hard-badge>${topBadgeText}</span>
         </header>
 
         <div class="mc-timer-card">
           <div class="mc-timer-head">
             <div class="mc-timer-meta">
               <span class="mc-unit-pill">${esc(unitPillText)}</span>
-              <span class="mc-dir-pill">${esc(copy.badge)}</span>
               ${badgeHtml}
             </div>
             <span class="mc-timer-secs" data-timer-label>${formatSeconds(remainingMs)}s</span>
@@ -1096,7 +1099,7 @@ export async function renderMemoryCheck(app) {
     const mountConfusableSlot = () => {
       const slot = app.root.querySelector('[data-mc-cf-slot]');
       if (!slot) return;
-      const cf = resolveWordConfusables(display.word, confusableCtx, { autoLimit: 3 });
+      const cf = resolveWordConfusables(display.word, confusableCtx, { autoLimit: 2 });
       slot.innerHTML = buildConfusableBoxHtml(display.word, cf, { showBindBtn: true });
       wireConfusableBox(slot, display.word, confusableCtx, {
         onChanged: () => mountConfusableSlot(),
@@ -1129,8 +1132,11 @@ export async function renderMemoryCheck(app) {
     }
 
     function renderPhase() {
+      const backFootEl = swipeWrapEl?.querySelector('[data-card-back-foot]');
+
       if (cardPhase === 'recalling') {
         snapFlipToFront(flipCardEl);
+        if (backFootEl) backFootEl.hidden = false;
         statusSlotEl.innerHTML = '';
         actionsEl.innerHTML = `
           ${undoBtnHtml()}
@@ -1144,33 +1150,34 @@ export async function renderMemoryCheck(app) {
       flipCardEl?.classList.add('flipped');
 
       if (cardPhase === 'revealed') {
+        if (backFootEl) backFootEl.hidden = false;
         const autoSpeed = classifyMemorySpeed({ elapsedMs: elapsedAtRevealMs, timeoutMs });
         const slowFlag = hardElim && !item.isConfusableCompanion && autoSpeed === 'hesitate';
         activeDeckCtrl?.setLabels(
           hardElim ? (isWatching ? '不熟 · 退回难词' : '不熟 · 留下') : '不熟 · 进难词本',
-          hardElim ? (slowFlag ? '勉强 · 再巩固' : '对上了 →') : '对上了 · 下一个 →',
+          hardElim ? (slowFlag ? '犹豫 · 再巩固' : '对上了 →') : '对上了 · 下一个 →',
         );
         if (timerLabelEl) {
-          timerLabelEl.textContent = `用时 ${formatSeconds(elapsedAtRevealMs)}s${slowFlag ? ' · 偏慢(勉强)' : ' · 已暂停'}`;
+          timerLabelEl.textContent = `${formatSeconds(elapsedAtRevealMs)}s${slowFlag ? ' · 偏慢' : ''}`;
           timerLabelEl.classList.toggle('warn', slowFlag);
           timerLabelEl.classList.remove('danger');
         }
         statusSlotEl.innerHTML = slowFlag
-          ? `<div class="mc-hesitate-tip">⏱ 用时 ${formatSeconds(elapsedAtRevealMs)}s（超过 ${Math.round(HESITATE_TIME_RATIO * 100)}%），本次记为「勉强」再巩固一次</div>`
+          ? `<div class="mc-hesitate-tip">⏱ 耗时 ${formatSeconds(elapsedAtRevealMs)}s 偏慢，记为犹豫再巩固一次</div>`
           : `<div class="mc-check-prompt">${esc(copy.prompt)}</div>`;
 
         let familiarLabel = '对上了 →';
         if (hardElim && !item.isConfusableCompanion) {
           if (slowFlag) {
-            familiarLabel = isWatching ? '勉强 · 明天再测' : '勉强 · 队尾再练';
+            familiarLabel = isWatching ? '犹豫 · 明天再测' : '犹豫 · 队尾再练';
           } else if (isWatching) {
             familiarLabel = (Number(meta?.watchStage) || 0) + 1 >= WATCH_TOTAL_STAGES
-              ? '通过 · 正式毕业 🎉'
-              : '通过 · 下一关 →';
+              ? '通过 · 毕业 🎉'
+              : '通过 →';
           } else {
             familiarLabel = streak + 1 >= HARD_ELIMINATION_TARGET_PASSES
-              ? '连对2次 · 进观察区 →'
-              : '对上了 · 队尾再确认';
+              ? '连对2次 · 观察 →'
+              : '对上了 →';
           }
         }
 
@@ -1179,12 +1186,12 @@ export async function renderMemoryCheck(app) {
           <button class="cz-btn no mc-btn-unfamiliar" type="button" data-action="unfamiliar">
             ${hardElim ? (isWatching ? '退回难词' : '不熟悉') : '不熟悉'}
           </button>
-          ${hardElim && !item.isConfusableCompanion ? '<button class="cz-btn fuzzy mc-btn-hesitate" type="button" data-action="hesitate">有点犹豫</button>' : ''}
           <button class="cz-btn yes mc-btn-familiar" type="button" data-action="familiar">${familiarLabel}</button>
         `;
         return;
       }
 
+      if (backFootEl) backFootEl.hidden = true;
       if (cardPhase === 'timeout') {
         activeDeckCtrl?.setLabels('下一张 →', '下一张 →');
       }
@@ -1194,19 +1201,21 @@ export async function renderMemoryCheck(app) {
         timerFillEl.classList.add('danger');
       }
       if (timerLabelEl) {
-        timerLabelEl.textContent = isWatching ? '0.0s · 退回难词本' : (hardElim ? '0.0s · 连对已归零' : '0.0s · 已加入难词本');
+        timerLabelEl.textContent = '已超时';
         timerLabelEl.classList.remove('warn');
         timerLabelEl.classList.add('danger');
       }
       statusSlotEl.innerHTML = `
         <div class="mc-timeout-banner">
           ${item.isConfusableCompanion
-            ? '⏱ 超时未想起 · 这是易混陪考词，请对比记住差异'
+            ? '⏱ 超时未想起 · 易混对比词，请记住差异'
             : (isWatching
-              ? `⏱ 超过 ${esc(secText)} 秒未想起 · 已退回「难词本」重新巩固`
+              ? `⏱ 超过 ${esc(secText)} 秒未想起 · 已退回难词本`
               : (hardElim
-                ? `⏱ 超过 ${esc(secText)} 秒未想起 · 连对归零，继续留在「难词本」`
-                : `⏱ 超过 ${esc(secText)} 秒未想起 · 已自动加入「难词本」`))}
+                ? (streak > 0
+                  ? `⏱ 超过 ${esc(secText)} 秒未想起 · 连对归零，继续留在难词本`
+                  : `⏱ 超过 ${esc(secText)} 秒未想起 · 继续留在难词本`)
+                : `⏱ 超过 ${esc(secText)} 秒未想起 · 已加入难词本`))}
         </div>
       `;
       actionsEl.innerHTML = `
@@ -1389,8 +1398,6 @@ export async function renderMemoryCheck(app) {
         triggerTimeout(true);
       } else if (act === 'familiar') {
         advanceWith('familiar', btn, { swipeDir: 'right', manualHesitate: false });
-      } else if (act === 'hesitate') {
-        advanceWith('familiar', btn, { swipeDir: 'right', manualHesitate: true });
       } else if (act === 'unfamiliar') {
         advanceWith('unfamiliar', btn, { swipeDir: 'left' });
       } else if (act === 'next-timeout') {

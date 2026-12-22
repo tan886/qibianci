@@ -1,11 +1,11 @@
 # 七遍词版本历史与历史成果档案
 
-> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.20`）及 25 个本机留存 APK 的实测元信息。
-> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.20）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
+> 本文档汇总自 `docs/history/**` 历史快照、Git `main` 提交记录（`ca9d967` → `0.19.21`）及 26 个本机留存 APK 的实测元信息。
+> **事实原则**：Git 初始化前（R5 → R11.2.2）以归档文档与实际源码/APK 校验为依据；Git 初始化后（R11.2.2 → R11.2.21）逐 Commit 精确映射；无法证实代码细节的增量构建明确标为「历史版本待确认」。
 
 ---
 
-## 一、迭代版本演进总表（R5 → R11.2.20）
+## 一、迭代版本演进总表（R5 → R11.2.21）
 
 > 早期重构阶段记录见 `docs/history/00-项目总览/进度日志.md`（包含阶段 2 `versionCode 1`、阶段 3 `0.3.0 / versionCode 3` 等）。以下为 R5 起完整可核实序列：
 
@@ -39,11 +39,12 @@
 | **R11.2.17** | `0.19.17` | `37` | v3 | 46 / 366 | 17 | `695558d` | 底部「单词/句子」切换栏按新拟态 Vol.2（05 分段栏）重构（单层文字彻底根治重影飘字，凹槽+凸滑块双光影、弹簧滑行与 8 套主题适配）；选词库列表移除 `↑/↓` 箭头，新增 `src/ui/dragReorder.js` 完整实现 01 抬起让位 + 03 等高虚线占位 + 05 边缘自动滚动 + 06 无效区回弹归位（手柄 0 延迟拖 + 长按 220ms 拖，单事务 `reorderBanks`）；主页待复习红标升级为全同类汇总可点击按钮，弹出「待复习词库」列表支持一键切换与直达「去复习 →」 |
 | **R11.2.18** | `0.19.18` | `38` | v3 | 47 / 371 | 17 | `a0d7e1f` | 彻底修复词库拖拽下偏/滚到 Lesson 20+ 消失/边缘不自动滚（`.sheet` 固定头尾 + `.sheet-content` 独立滚动视口、浮层 Portal 挂载至 `document.body` + 纯 GPU `translate3d` 去除常驻 `rotate(1.2deg)`、安卓 `touchmove` 非 passive 锁定防断触、独立 `WeakMap` Token 防打断 FLIP 与帧率无关非线性边缘自动滚动 $v = 90 + 960 \cdot t^{2.4}$ px/s + 顶/底滚动提示光晕）；1:1 复刻酷安 WebGL 液态玻璃底栏（移植 `dock-gl.js` 片元着色器放大 `1.28×` / SDF 折射 `9px` / RGB 彩边 `1.6px` + 2 栏 `CoolApkDockSim` 弹簧凸出大透镜与果冻拉长过冲吸附、左右留 `16px` 几乎通宽悬浮胶囊、真实毛玻璃透出与双态矢量图标零飘字、`MutationObserver` 联动 8 主题、静止自动休眠 rAF 与无 WebGL CSS 降级） |
 | **R11.2.19** | `0.19.19` | `39` | v3 | 48 / 375 | 17 | `f30fdf8` | 修复底栏点另一侧标签时玻璃瞬移（改为原地弹出透镜并带果冻拉长与微过冲从当前标签滑向目标标签，按住当前栏拖动仍 1:1 跟手）；首页「单词/句子」升级原生 ViewPager 式双页常驻横向滑轨（并行预加载、零等待零重载、独立趋势图作用域），通过 `onProgress` 与底栏酷安 WebGL 液态玻璃共用同一根弹簧进度 `progress ∈ [0, 1]` 1:1 同帧滑动；支持直接在主页内容区左右横滑切页（`touch-action: pan-y` 保留顺畅竖滑，屏幕左右边缘 `24px` 留给安卓系统侧滑返回手势，横滑同步弹出并拖动底栏液态玻璃透镜） |
-| **R11.2.20**（当前） | **`0.19.20`** | **`40`** | **v3** | **49 / 380** | **17** | 本次提交 | 难词本三阶过渡体系（`难词` → `观察中` 隔天 12h / 第 3 天 72h / 第 7 天 168h → `已毕业`，不改 DB v3，支持「拉回难词」）；难词/观察复测独立默认 **5s**（1–30s 可调）及超时 **>70%** / 手动「有点犹豫」判定；跨词库**易混词防串系统**（离线 Damerau-Levenshtein + 辅音骨架差异高亮 + 手动 `⚡ 串了` 双向绑定，队列自动穿插）；分份弹窗新增**专升本+四级+扩展离线考频**（支持导入 CSV `frq/freq/考频` 覆盖）与「高频词集中前几份」/「均匀分配到每份（蛇形轮询，默认）」/「不打乱单词顺序」（已完成单元测试与构建签名校验，待真机实测） |
+| **R11.2.20** | `0.19.20` | `40` | v3 | 49 / 380 | 17 | `20c2c9f` | 难词本三阶过渡体系（`难词` → `观察中` 隔天 12h / 第 3 天 72h / 第 7 天 168h → `已毕业`，不改 DB v3，支持「拉回难词」）；难词/观察复测独立默认 **5s**（1–30s 可调）及超时 **>70%** 判定；跨词库易混词防串系统与队列自动穿插；分份弹窗新增专升本+四级+扩展离线考频与三种分份模式 |
+| **R11.2.21**（当前） | **`0.19.21`** | **`41`** | **v3** | **50 / 385** | **17** | 本次提交 | 根据 `evade` 实机截图精修：收紧 `findAutoConfusables` 精确度门槛（剔除 `ease/trade/evoke` 误报，默认上限改为 `2`）；修复 `.mc-diff-hl` 劈碎单词（去左右 `padding` 改为下划线高亮）；简化易混词卡片UI（去吵闹标签、无易混词折叠为单按钮）；删除「有点犹豫」手动按钮恢复清爽 3 按钮栏（保留 >70% 耗时自动判定犹豫）；修复超时态底注矛盾、去掉顶部栏重复标签保证 `lessonX` 完整显示并修正首次验证超时「连对归零」文案（已完成单元测试与构建签名校验，待真机实测） |
 
 ---
 
-## 二、0.18.0 → 0.19.20 历史版本逐版变更详录
+## 二、0.18.0 → 0.19.21 历史版本逐版变更详录
 
 > 以下系统整理自 `0.18.0` 之后所有可由 Git 提交、源码、测试文件与归档报告核实的变更，涵盖功能、UI、数据、AI/TTS、原生 JNI、构建与测试。
 
@@ -232,9 +233,15 @@
   - `split.js` 新增 `frequencyFrontParts`（`freq-front` 高频在前、中频在中、低频在后）与 `frequencyEvenParts`（`freq-even` 蛇形轮询，每份高中低频数量相近，默认选中），与「不打乱单词顺序」（`sequential` 覆盖开关）联动；句子库隐藏两张考频卡仅保留打乱/顺序开关。
 - **测试与验证**：新增 `tests/upgrade-01920.test.js`（5 项用例），同步更新 `upgrade-01915.test.js` 与 `upgrade-01919.test.js`，修复 `src/styles.css` `.mc-cf-icon-btn`（`28px`）与 `src/ui/wordlist.js` `state.tab` 兼容；Vitest **49 文件 / 380 用例通过**；Vite 217 模块构建、`cap sync android`、`gradlew.bat assembleDebug`（52s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（**已完成单元测试与构建签名校验，待真机实测**）。
 
+### 2.20 `0.19.21`（R11.2.21 / `vc41`，本次提交 · `2026-12-22`）
+- **收紧易混词自动匹配规则（`src/data/confusables.js`）**：默认 `limit` 从 `3` 改为 `2`，按 `prefixLen` / `suffixLen` / `minL` / `maxL` / 辅音骨架收紧准入，彻底过滤 `evade → ease/trade/evoke` 等误报，保留 `invade`/`pervade`、`adapt/adopt/adept`、`respect/suspect/inspect` 等真实易混词。
+- **修复高亮劈碎与简化卡片UI（`src/ui/confusableSheet.js`、`src/styles.css`）**：`.mc-diff-hl` 去掉左右 `padding` 改用琥珀色下划线连贯显示；无易混词时折叠为安静的 `⚡ 易混词绑定` 按钮；移除冗余 `拼写相近` 标签与厚重嵌套边框，点击单词即可朗读，紧凑 `+`/`×` 操作。
+- **删除「有点犹豫」手动按钮 & 修复难词检测排版（`src/ui/memoryCheck.js`、`src/styles.css`）**：恢复清爽 3 按钮栏（`↩` / `不熟悉` / `对上了`），保留超时 >70% 自动判定犹豫；动态控制 `.big-card-foot`（超时态隐藏避免矛盾）；去掉顶部重复 `mc-dir-pill`、精简右侧状态文案与 `timerLabel`（`已超时`），保证 `lessonX` 完整显示；首次验证（`streak === 0`）超时不再显示「连对归零」。
+- **测试与验证**：新增 `tests/upgrade-01921.test.js`（5 项用例），更新 `upgrade-01920.test.js` 版本校验为一致性断言；Vitest **50 文件 / 385 用例通过**；Vite 217 模块构建、`cap sync android`、`gradlew.bat assembleDebug`（51s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（**已完成单元测试与构建签名校验，待真机实测**）。
+
 ---
 
-## 三、本机留存 APK 实测档案（R11.2.20 为最新包，其余历史行见 `RELEASES/README.md`）
+## 三、本机留存 APK 实测档案（R11.2.21 为最新包，其余历史行见 `RELEASES/README.md`）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -259,7 +266,8 @@
 | **R11.2.14** | `0.19.14` / `34` | `20,287,825` | `7cc28da25d838c66c1ec4712f85848ccce4a0ca35a98f88037169aec9cbc8269` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.14.apk` |
 | **R11.2.15** | `0.19.15` / `35` | `19,027,498` | `5fb68e5d29ae0aa47ad9d1a0fccd648d3d452e9dc8dbc602f6cf1846ea2afab3` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.15.apk` |
 | **R11.2.16–R11.2.19** | `0.19.16–0.19.19` / `36–39` | 见 [RELEASES/README.md](RELEASES/README.md) | 见 [RELEASES/README.md](RELEASES/README.md) | `qibianci-android-github-artifacts/apk/qibianci-r11.2.16~19.apk` |
-| **R11.2.20**（当前） | **`0.19.20` / `40`** | **`19,084,749`** | **`1c87540149a3747e391b75725350fe142fdee77b2b090c9a07f86268561d99f2`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.20.apk` |
+| **R11.2.20** | `0.19.20` / `40` | `19,084,749` | `1c87540149a3747e391b75725350fe142fdee77b2b090c9a07f86268561d99f2` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.20.apk` |
+| **R11.2.21**（当前） | **`0.19.21` / `41`** | **`19,084,874`** | **`716fe0e87a3ef6627eb3921f5660e436db89e27cc772d93842e4e1355d9e7e06`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.21.apk` |
 
 - **共同签名信息（20 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
 - 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.15 十八个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
@@ -268,7 +276,7 @@
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 40`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 41`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

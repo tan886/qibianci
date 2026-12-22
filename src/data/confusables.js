@@ -92,7 +92,7 @@ export function buildConfusableIndex(corpusWords = []) {
 /**
  * 在全词库中自动查找与 targetWord 拼写最容易看串的词（Top limit 个）。
  */
-export function findAutoConfusables(targetWord, corpusOrIndex, { limit = 3 } = {}) {
+export function findAutoConfusables(targetWord, corpusOrIndex, { limit = 2 } = {}) {
   const target = keyOf(typeof targetWord === 'string' ? targetWord : targetWord?.word);
   if (!target || target.length < 3 || target.includes(' ')) return [];
 
@@ -103,7 +103,6 @@ export function findAutoConfusables(targetWord, corpusOrIndex, { limit = 3 } = {
   const maxLen = target.length + 2;
   const minLen = Math.max(3, target.length - 2);
   const targetSkel = consonantSkeleton(target);
-  const maxDist = target.length <= 4 ? 1 : 2;
   const scored = [];
 
   for (let len = minLen; len <= maxLen; len += 1) {
@@ -114,8 +113,25 @@ export function findAutoConfusables(targetWord, corpusOrIndex, { limit = 3 } = {
       if (isSimpleInflection(target, cand.key)) continue;
 
       const dist = damerauLevenshtein(target, cand.key);
-      const sameSkel = targetSkel.length >= 2 && cand.skeleton === targetSkel;
-      if (dist > maxDist && !sameSkel) continue;
+      if (dist > 2) continue;
+
+      const minL = Math.min(target.length, cand.key.length);
+      const maxL = Math.max(target.length, cand.key.length);
+      let prefixLen = 0;
+      while (prefixLen < minL && target[prefixLen] === cand.key[prefixLen]) prefixLen += 1;
+      let suffixLen = 0;
+      while (
+        suffixLen < minL - prefixLen
+        && target[target.length - 1 - suffixLen] === cand.key[cand.key.length - 1 - suffixLen]
+      ) {
+        suffixLen += 1;
+      }
+
+      const sameSkel = targetSkel.length >= 3 && cand.skeleton === targetSkel;
+      const accept = (dist === 1 && (minL >= 4 || prefixLen >= 1 || suffixLen >= 2))
+        || (sameSkel && dist <= 2)
+        || (dist === 2 && maxL >= 6 && (prefixLen >= 3 || suffixLen >= 4 || (prefixLen >= 2 && suffixLen >= 2 && minL >= 6)));
+      if (!accept) continue;
 
       // 综合相似度：距离越短越好；相同辅音骨架（adapt/adopt/adept）加权；首尾字母相同加权
       let score = dist === 1 ? 100 : (dist === 2 ? 60 : 40);
@@ -124,6 +140,7 @@ export function findAutoConfusables(targetWord, corpusOrIndex, { limit = 3 } = {
       if (cand.key.at(-1) === target.at(-1)) score += 8;
       if (cand.meaning) score += 6;
       if (Math.abs(cand.key.length - target.length) === 0) score += 8;
+      score += (prefixLen + suffixLen) * 2;
 
       // 判断易混原因标签
       let reason = '拼写相近';

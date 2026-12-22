@@ -41,7 +41,7 @@ export async function loadConfusableContext() {
 }
 
 /** 返回某词的「已手动绑定易混词」+「自动检出相近拼写词」列表 */
-export function resolveWordConfusables(wordObj, confusableCtx, { autoLimit = 3 } = {}) {
+export function resolveWordConfusables(wordObj, confusableCtx, { autoLimit = 2 } = {}) {
   const wordText = typeof wordObj === 'string' ? wordObj : String(wordObj?.word || '');
   const baseKey = keyOf(wordText);
   if (!baseKey || !confusableCtx?.index) {
@@ -72,18 +72,27 @@ export function resolveWordConfusables(wordObj, confusableCtx, { autoLimit = 3 }
   return { bound, auto };
 }
 
-/** 渲染卡片背面紧凑的「易混辨析」区块 HTML */
+/** 渲染卡片背面紧凑的「易混词」区块 HTML */
 export function buildConfusableBoxHtml(wordText, { bound = [], auto = [] } = {}, { showBindBtn = true } = {}) {
   const hasAny = bound.length > 0 || auto.length > 0;
   const rows = [...bound, ...auto];
-  if (!hasAny && !showBindBtn) return '';
+  if (!hasAny) {
+    if (!showBindBtn) return '';
+    return `
+      <div class="mc-confusable-minimal" data-confusable-box>
+        <button class="mc-cf-quiet-btn" type="button" data-cf-open-bind>⚡ 易混词绑定</button>
+      </div>
+    `;
+  }
 
   const rowsHtml = rows.map((item) => `
     <div class="mc-confusable-row ${item.isBound ? 'is-bound' : ''}">
       <div class="mc-cf-main">
         <div class="mc-cf-word-line">
-          <span class="mc-cf-word">${highlightWordDiffHtml(wordText, item.word)}</span>
-          <span class="mc-cf-tag ${item.isBound ? 'bound' : ''}">${esc(item.reason)}</span>
+          <button class="mc-cf-word-btn" type="button" data-cf-speak="${esc(item.word)}" aria-label="朗读${esc(item.word)}">
+            <span class="mc-cf-word">${highlightWordDiffHtml(wordText, item.word)}</span>
+          </button>
+          ${item.isBound ? '<span class="mc-cf-tag bound">已绑</span>' : ''}
         </div>
         <div class="mc-cf-meaning">${esc(item.meaning || '（暂无释义）')}</div>
       </div>
@@ -91,7 +100,7 @@ export function buildConfusableBoxHtml(wordText, { bound = [], auto = [] } = {},
         <button class="mc-cf-icon-btn" type="button" data-cf-speak="${esc(item.word)}" aria-label="朗读${esc(item.word)}">🔊</button>
         ${item.isBound
           ? `<button class="mc-cf-icon-btn danger" type="button" data-cf-unbind="${esc(item.key)}" aria-label="解绑${esc(item.word)}">×</button>`
-          : `<button class="mc-cf-bind-btn" type="button" data-cf-quick-bind="${esc(item.word)}">+ 串词</button>`}
+          : `<button class="mc-cf-icon-btn add" type="button" data-cf-quick-bind="${esc(item.word)}" aria-label="绑定${esc(item.word)}">+</button>`}
       </div>
     </div>
   `).join('');
@@ -99,10 +108,10 @@ export function buildConfusableBoxHtml(wordText, { bound = [], auto = [] } = {},
   return `
     <div class="mc-confusable-box" data-confusable-box>
       <div class="mc-cf-head">
-        <span class="mc-cf-title">⚡ 易混辨析${hasAny ? `（${rows.length}）` : ''}</span>
-        ${showBindBtn ? '<button class="mc-cf-add-btn" type="button" data-cf-open-bind>⚡ 串了 · 绑定</button>' : ''}
+        <span class="mc-cf-title">⚡ 易混词</span>
+        ${showBindBtn ? '<button class="mc-cf-add-btn" type="button" data-cf-open-bind>+ 绑定</button>' : ''}
       </div>
-      ${rowsHtml || '<div class="mc-cf-empty">暂无自动相近词，若和别的词总记混可点右上「绑定」</div>'}
+      ${rowsHtml}
     </div>
   `;
 }

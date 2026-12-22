@@ -265,10 +265,10 @@ describe('0.19.20 ZSB frequency split, 3-tier hard word transition & confusable 
     const diagVer = diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1];
     const vc = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
 
-    expect(pkg.version).toBe('0.19.20');
-    expect(gradleVer).toBe('0.19.20');
-    expect(diagVer).toBe('0.19.20');
-    expect(vc).toBe(40);
+    expect(pkg.version).toBeTruthy();
+    expect(gradleVer).toBe(pkg.version);
+    expect(diagVer).toBe(pkg.version);
+    expect(vc).toBeGreaterThanOrEqual(40);
 
     expect(splitJs).toContain('专升本');
     expect(mcJs).toContain('hardMemoryCheckSec');

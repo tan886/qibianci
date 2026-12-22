@@ -5345,7 +5345,8 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
 }
 
 .mc-unit-pill {
-  max-width: 65%;
+  flex: 0 1 auto;
+  min-width: 0;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--panel);
@@ -5358,6 +5359,8 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
 }
 
 .mc-timer-secs {
+  flex: 0 0 auto;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 800;
   color: var(--primary);
@@ -7768,28 +7771,38 @@ html[data-motion="off"] .settings-drawer-head {
   text-align: center;
 }
 
-.mc-btn-hesitate {
-  flex: 0 0 auto;
-  padding: 0 12px;
-  font-size: 13px;
-}
-
 .mc-cf-slot,
 .cz-cf-slot {
   width: 100%;
-  margin-top: 12px;
+  margin-top: 10px;
+}
+
+.mc-confusable-minimal {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.mc-cf-quiet-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--divider);
+  background: transparent;
+  color: var(--hint);
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .mc-confusable-box {
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
   background: var(--card-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--divider);
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 
 .mc-cf-head {
@@ -7797,41 +7810,41 @@ html[data-motion="off"] .settings-drawer-head {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 0 2px;
 }
 
 .mc-cf-title {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--hint);
 }
 
 .mc-cf-add-btn {
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--primary-soft);
+  border: 1px solid var(--divider);
+  background: transparent;
   color: var(--primary);
   font-size: 11px;
   font-weight: 700;
 }
 
-.mc-cf-empty {
-  font-size: 11px;
-  color: var(--hint);
-}
-
 .mc-confusable-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: 10px;
-  background: var(--card);
-  border: 1px solid var(--divider);
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: transparent;
+  border-top: 1px solid var(--divider);
+}
+
+.mc-confusable-row:first-of-type {
+  border-top: none;
 }
 
 .mc-confusable-row.is-bound {
-  border-color: var(--primary);
+  border-top-color: transparent;
   background: var(--primary-soft);
 }
 
@@ -7840,7 +7853,7 @@ html[data-motion="off"] .settings-drawer-head {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .mc-cf-word-line {
@@ -7849,22 +7862,34 @@ html[data-motion="off"] .settings-drawer-head {
   gap: 6px;
 }
 
+.mc-cf-word-btn {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  line-height: 1.25;
+}
+
 .mc-cf-word {
   font-size: 13.5px;
   font-weight: 700;
   color: var(--text);
+  letter-spacing: 0.01em;
 }
 
 .mc-diff-hl {
-  background: var(--amber-soft);
+  background: transparent;
   color: var(--amber);
-  border-radius: 4px;
-  padding: 0 2px;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  padding: 0;
 }
 
 .mc-cf-tag {
   font-size: 9.5px;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: var(--panel);
   color: var(--hint);
@@ -7894,27 +7919,22 @@ html[data-motion="off"] .settings-drawer-head {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--panel);
-  color: var(--text-2);
-  font-size: 12px;
+  background: transparent;
+  color: var(--hint);
+  font-size: 13px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.mc-cf-icon-btn.danger {
-  color: var(--danger);
+.mc-cf-icon-btn.add {
+  color: var(--primary);
+  background: var(--primary-soft);
 }
 
-.mc-cf-bind-btn {
-  padding: 4px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
+.mc-cf-icon-btn.danger {
+  color: var(--danger);
 }
 
 .cf-sheet-body {

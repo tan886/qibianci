@@ -36,7 +36,7 @@ import {
 import { openCollocationEditorSheet } from './collocationSheet.js';
 import { invalidateSentenceAnalysis } from '../nlp/engine.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
-import { speak } from '../platform/speech.js';
+import { speak, cleanCollocationSpeech } from '../platform/speech.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -120,6 +120,7 @@ export async function renderWordList(app) {
   const state = {
     tab: (reqTab === 'marked' || reqTab === 'known') ? reqTab : 'all',
     part: 0,
+    sort: 'default',
     search: '',
     showWord: true,
     showMeaning: true,
@@ -154,6 +155,7 @@ export async function renderWordList(app) {
         <button class="mini-chip active" type="button" data-toggle="word">${sentence ? '句子' : '单词'}</button>
         <button class="mini-chip active" type="button" data-toggle="meaning">${sentence ? '译文' : '释义'}</button>
         ${sentence ? '' : '<button class="mini-chip active" type="button" data-toggle="syllable">音节</button>'}
+        ${sentence ? '' : '<button class="mini-chip" type="button" data-sort>原序</button>'}
         ${sentence ? '' : '<button class="mini-chip" type="button" data-batch-colloc>⚡ 一键导入搭配</button>'}
       </div>
 
@@ -215,10 +217,10 @@ export async function renderWordList(app) {
           || String(display.meaning || '').toLowerCase().includes(q);
       });
     }
-    return list.slice().sort((a, b) => (
-      (Number(a.part) - Number(b.part))
-      || ((order.get(a.id) || 0) - (order.get(b.id) || 0))
-    ));
+    if (state.sort === 'az') {
+      return list.slice().sort((a, b) => String(a.word || '').localeCompare(String(b.word || '')));
+    }
+    return list.slice().sort((a, b) => (order.get(a.id) || 0) - (order.get(b.id) || 0));
   }
 
   function rowHtml(word) {
@@ -226,60 +228,69 @@ export async function renderWordList(app) {
       const m = word._graduatedMeta;
       return `
         <div class="wl-row" data-row="${esc(word.id)}">
-          <div class="wl-left">
-            <span class="wl-part mc-tier-chip graduated">🎓 已毕业</span>
-            <span class="wl-word">${esc(m.word)}</span>
-            <div class="wl-phonetic">${esc(m.sourceBankName || '曾是难词')}${m.failCount ? ` · 历史卡壳 ${m.failCount} 次` : ''}</div>
+          <div class="wl-row-top">
+            <div class="wl-row-head">
+              <span class="wl-part mc-tier-chip graduated">已毕业</span>
+              <span class="wl-word">${esc(m.word)}</span>
+              ${m.sourceBankName ? `<span class="wl-phonetic">${esc(m.sourceBankName)}</span>` : ''}
+            </div>
+            <div class="wl-row-actions">
+              <button class="mini-chip active" type="button" data-reopen-grad="${esc(m.word)}">拉回难词</button>
+            </div>
           </div>
           <div class="wl-meaning">${esc(m.meaning || '—')}</div>
-          <div class="wl-row-actions">
-            <button class="mini-chip active" type="button" data-reopen-grad="${esc(m.word)}">拉回难词</button>
-          </div>
         </div>
       `;
     }
     const p = progress[word.id] || {};
     const marked = !!p.marked;
     const hMeta = unifiedHard ? hardMetaMap[normalizeWordKey(word.word)] : null;
-    const tierBadge = unifiedHard
-      ? (hMeta?.tier === 'watching'
-        ? `<span class="wl-part mc-tier-chip ${isWatchDue(hMeta) ? 'due' : 'watching'}">⏳ ${esc(getWatchStageLabel(hMeta).replace('复测', ''))} (${(Number(hMeta.watchStage) || 0) + 1}/${WATCH_TOTAL_STAGES}) · ${esc(formatDueRemaining(hMeta))}</span>`
-        : '<span class="wl-part mc-tier-chip hard">📕 难词本</span>')
-      : `<span class="wl-part">${Number(word.part) ? `第${word.part}份` : '未分份'}</span>`;
+    let tierBadge = '';
+    if (unifiedHard) {
+      if (hMeta?.tier === 'watching') {
+        tierBadge = `<span class="wl-part mc-tier-chip ${isWatchDue(hMeta) ? 'due' : 'watching'}">观察 ${(Number(hMeta.watchStage) || 0) + 1}/${WATCH_TOTAL_STAGES} · ${esc(formatDueRemaining(hMeta))}</span>`;
+      }
+    } else if (partCount > 1 && Number(word.part) > 0) {
+      tierBadge = `<span class="wl-part">第${word.part}份</span>`;
+    }
     const display = displayMap?.get(word.id) || word;
     const fullMeaning = String(display.meaning || '');
-    const isLong = fullMeaning.length > 60;
+    const isLong = fullMeaning.length > 90;
     const expanded = state.expandedMeanings.has(word.id);
-    const shownMeaning = isLong && !expanded ? `${fullMeaning.slice(0, 60)}…` : fullMeaning;
+    const shownMeaning = isLong && !expanded ? `${fullMeaning.slice(0, 90)}…` : fullMeaning;
     const collocItems = sentence ? [] : resolveWordCollocations(display, collocationsMap, { limit: 2 }).items;
     const collocHtml = collocItems.length
-      ? `<div class="wl-colloc-line">${collocItems.map((it) => `<button class="wl-colloc-chip" type="button" data-speak-phrase="${esc(it.phrase)}">${esc(it.phrase)}${it.zh ? ` <span>${esc(it.zh)}</span>` : ''}</button>`).join('')}</div>`
+      ? `<div class="wl-colloc-line">
+          <span class="wl-colloc-badge">搭配</span>
+          ${collocItems.map((it) => `<button class="wl-colloc-chip" type="button" data-speak-phrase="${esc(it.phrase)}"><b>${esc(it.phrase)}</b>${it.zh ? ` <span>${esc(it.zh)}</span>` : ''}</button>`).join('')}
+          <button class="wl-colloc-plus" type="button" data-colloc="${word.id}" aria-label="编辑固定搭配">+</button>
+        </div>`
       : '';
     return `
       <div class="wl-row" data-row="${word.id}">
-        <div class="wl-left">
-          ${tierBadge}
-          ${state.showWord ? `
-            <button class="wl-word ${sentence ? 'sentence' : ''}" type="button" data-speak="${word.id}">${esc(display.word)}</button>
-            ${!sentence && display.phonetic ? `<div class="wl-phonetic">${esc(display.phonetic)}</div>` : ''}
-            ${!sentence && state.showSyllable && display.syllables ? `<div class="wl-syllable">${esc(display.syllables)}</div>` : ''}
-          ` : ''}
+        <div class="wl-row-top">
+          <div class="wl-row-head">
+            ${state.showWord ? `
+              <button class="wl-word ${sentence ? 'sentence' : ''}" type="button" data-speak="${word.id}">${esc(display.word)}</button>
+              ${!sentence && display.phonetic ? `<span class="wl-phonetic">${esc(display.phonetic)}</span>` : ''}
+              ${!sentence && state.showSyllable && display.syllables ? `<span class="wl-syllable">${esc(display.syllables)}</span>` : ''}
+            ` : ''}
+            ${tierBadge}
+          </div>
+          <div class="wl-row-actions">
+            ${unifiedHard
+              ? `<button class="wl-icon-btn danger" type="button" data-del="${word.id}" aria-label="移出难词本" title="移出难词本">×</button>`
+              : `<button class="wl-icon-btn wl-star ${marked ? 'on' : ''}" type="button" data-mark="${word.id}" aria-label="${marked ? '移出难词本' : '加入难词本'}" title="${marked ? '已在难词本' : '加入难词本'}">${marked ? '★' : '☆'}</button>`}
+            <button class="wl-icon-btn" type="button" data-edit="${word.id}" aria-label="${sentence ? '编辑句子' : '编辑单词'}">✎</button>
+          </div>
         </div>
         ${state.showMeaning ? `
           <div class="wl-meaning">
             ${esc(shownMeaning) || '—'}
             ${isLong ? `<button class="wl-expand" type="button" data-expand="${word.id}">${expanded ? '收起' : '展开'}</button>` : ''}
-            ${collocHtml}
           </div>
+          ${collocHtml}
         ` : ''}
-        <div class="wl-row-actions">
-          ${sentence ? '' : `<button class="wl-edit wl-colloc-act" type="button" data-colloc="${word.id}" aria-label="编辑固定搭配">搭</button>`}
-          <button class="wl-edit" type="button" data-edit="${word.id}" aria-label="${sentence ? '编辑句子' : '编辑单词'}">✎</button>
-          <button class="wl-mark ${marked ? 'on' : ''}" type="button" data-mark="${word.id}">
-            ${marked ? '已在难词本' : '加入难词本'}
-          </button>
-          ${sentence ? '' : `<button class="wl-del" type="button" data-del="${word.id}" aria-label="删除单词">删除</button>`}
-        </div>
       </div>
     `;
   }
@@ -340,6 +351,12 @@ export async function renderWordList(app) {
   }
 
   function renderParts() {
+    if (unifiedHard || partCount <= 1) {
+      partsEl.innerHTML = '';
+      partsEl.hidden = true;
+      return;
+    }
+    partsEl.hidden = false;
     const chips = [`<button class="part-chip ${state.part === 0 ? 'active' : ''}" type="button" data-part="0">全部</button>`];
     const visible = Math.min(partCount, 6);
     for (let i = 1; i <= visible; i += 1) {
@@ -414,6 +431,13 @@ export async function renderWordList(app) {
   $('[data-quick]')?.addEventListener('click', () => app.navigate('quickbrush'));
   $('[data-selftest]')?.addEventListener('click', () => app.navigate('self-test'));
   $('[data-add-word]').addEventListener('click', () => openAddWord());
+  $('[data-sort]')?.addEventListener('click', (e) => {
+    state.sort = state.sort === 'az' ? 'default' : 'az';
+    e.currentTarget.textContent = state.sort === 'az' ? 'A–Z' : '原序';
+    e.currentTarget.classList.toggle('active', state.sort === 'az');
+    renderRows({ resetLimit: true });
+  });
+
   $('[data-batch-colloc]')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     if (btn.disabled || !track.words.length) return;
@@ -422,6 +446,7 @@ export async function renderWordList(app) {
     btn.textContent = '导入中…';
     try {
       const res = await batchImportCollocationsForWords(track.words, {
+        refreshLegacyOnline: true,
         onProgress: ({ done, total }) => {
           btn.textContent = `导入中 ${done}/${total}`;
         },
@@ -483,7 +508,7 @@ export async function renderWordList(app) {
     }
     const speakPhraseBtn = e.target.closest('[data-speak-phrase]');
     if (speakPhraseBtn) {
-      speak(speakPhraseBtn.dataset.speakPhrase);
+      speak(cleanCollocationSpeech(speakPhraseBtn.dataset.speakPhrase));
       return;
     }
     const collocBtn = e.target.closest('[data-colloc]');
@@ -582,9 +607,14 @@ export async function renderWordList(app) {
       subtitle: bank.name,
       body,
       footer: `
+        ${sentence ? '' : '<button class="btn-ghost danger-text" type="button" data-delete-item>删除</button>'}
         <button class="btn-ghost" type="button" data-cancel>取消</button>
         <button class="btn-primary" type="button" data-save>保存</button>
       `,
+    });
+    sheet.footer.querySelector('[data-delete-item]')?.addEventListener('click', async () => {
+      sheet.close();
+      await deleteWord(word);
     });
     const wordInput = body.querySelector('#edit-word');
     const meaningInput = body.querySelector('#edit-meaning');

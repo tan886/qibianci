@@ -28,7 +28,7 @@ import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 import { loadConfusableContext } from './confusableSheet.js';
-import { getWordCollocationsMap } from '../data/collocationsStore.js';
+import { getWordCollocationsMap, prefetchCollocations } from '../data/collocationsStore.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -342,7 +342,9 @@ function runSession({
     });
     autoSpeakCard(word);
     if (!sentence) {
-      prefetchTts(session.queue.slice(session.index + 1, session.index + 4).map((w) => w.word)).catch(() => {});
+      const nextWords = session.queue.slice(session.index + 1, session.index + 4);
+      prefetchTts(nextWords.map((w) => w.word)).catch(() => {});
+      prefetchCollocations(nextWords, collocationsMap);
     }
     session.cardShownAt = now();
     updateInfo();

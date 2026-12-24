@@ -148,7 +148,8 @@ function ensureMaps() {
 
 function lookupBuiltinRank(rawWord) {
   const { rankMap, zsbCoreSet } = ensureMaps();
-  const cleaned = String(rawWord || '').trim().toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '');
+  const folded = String(rawWord || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cleaned = folded.trim().toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '');
   if (!cleaned) return null;
 
   const tryWord = (w) => {

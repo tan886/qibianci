@@ -12,34 +12,39 @@ import {
 } from '../data/collocationsStore.js';
 import { updateWordInBank } from '../data/db.js';
 import { esc, openSheet, toast } from './dom.js';
-import { speak } from '../platform/speech.js';
+import { speak, cleanCollocationSpeech } from '../platform/speech.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 
-/** 渲染卡片背面极简 1 行无边框固定搭配条 */
+/** 渲染卡片背面极简搭配条（对齐图 2：[搭配] be aware of 意识到 [+ 更多]） */
 export function buildCollocationBarHtml(
   wordObj,
   collocationsMap = {},
-  { limit = 2, showEditBtn = true } = {},
+  { limit = 1, showEditBtn = true } = {},
 ) {
-  const { items } = resolveWordCollocations(wordObj, collocationsMap, { limit });
+  const probe = resolveWordCollocations(wordObj, collocationsMap, { limit: 2 });
+  const effectiveLimit = probe.source === 'manual' && probe.items.length > 1 ? Math.max(limit, 2) : limit;
+  const items = probe.items.slice(0, effectiveLimit);
   if (!items.length) {
     if (!showEditBtn) return '';
     return `
       <div class="mc-colloc-bar is-empty" data-collocation-box>
-        <button class="mc-colloc-quiet-btn" type="button" data-colloc-edit>+ 固定搭配</button>
+        <button class="mc-colloc-quiet-btn" type="button" data-colloc-edit>+ 添加固定搭配</button>
       </div>
     `;
   }
 
   return `
     <div class="mc-colloc-bar" data-collocation-box>
-      ${items.map((it) => `
-        <button class="mc-colloc-chip" type="button" data-colloc-speak="${esc(it.phrase)}" title="点击朗读搭配">
-          <span class="mc-colloc-en">${esc(it.phrase)}</span>
-          ${it.zh ? `<span class="mc-colloc-zh">${esc(it.zh)}</span>` : ''}
-        </button>
-      `).join('')}
-      ${showEditBtn ? '<button class="mc-colloc-edit-btn" type="button" data-colloc-edit aria-label="编辑搭配">✎</button>' : ''}
+      <span class="mc-colloc-label">搭配</span>
+      <div class="mc-colloc-list">
+        ${items.map((it) => `
+          <button class="mc-colloc-item" type="button" data-colloc-speak="${esc(it.phrase)}" title="点击朗读搭配">
+            <b class="mc-colloc-en">${esc(it.phrase)}</b>
+            ${it.zh ? `<span class="mc-colloc-zh">${esc(it.zh)}</span>` : ''}
+          </button>
+        `).join('')}
+      </div>
+      ${showEditBtn ? '<button class="mc-colloc-more-btn" type="button" data-colloc-edit aria-label="更多或添加固定搭配">+ 更多</button>' : ''}
     </div>
   `;
 }
@@ -58,7 +63,7 @@ export function wireCollocationBar(
     const speakBtn = e.target.closest('[data-colloc-speak]');
     if (speakBtn) {
       e.stopPropagation();
-      speak(speakBtn.dataset.collocSpeak);
+      speak(cleanCollocationSpeech(speakBtn.dataset.collocSpeak));
       return;
     }
     const editBtn = e.target.closest('[data-colloc-edit]');
@@ -74,7 +79,8 @@ export function wireCollocationBar(
 
   if (autoFetchIfEmpty && wordText) {
     const resolved = resolveWordCollocations(wordObj, collocationsMap, { limit: 2 });
-    if (!resolved.items.length && resolved.source !== 'manual') {
+    const isLegacyOnline = resolved.source === 'online' && resolved.schemaVersion < 2;
+    if ((!resolved.items.length || isLegacyOnline) && resolved.source !== 'manual') {
       ensureOnlineCollocationsCached(wordText, collocationsMap)
         .then((fetched) => {
           if (fetched.length && containerEl?.isConnected) {
@@ -159,7 +165,7 @@ export function openCollocationEditorSheet(
     const speakBtn = e.target.closest('[data-cand-speak]');
     if (speakBtn) {
       e.stopPropagation();
-      speak(speakBtn.dataset.candSpeak);
+      speak(cleanCollocationSpeech(speakBtn.dataset.candSpeak));
       return;
     }
     const addBtn = e.target.closest('[data-cand-add]');

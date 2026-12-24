@@ -1,7 +1,8 @@
 import './styles.css';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
-import { installFlushHooks, listBanks, getBank, kvGet, kvSet } from './data/db.js';
+import { installFlushHooks, listBanks, getBank, kvGet, kvSet, repairBrokenAccentedWords } from './data/db.js';
+import { getDictEntry } from './data/dict.js';
 import { getSettings } from './data/settings.js';
 import { setTimeOffset } from './core/clock.js';
 import { renderHome } from './ui/home.js';
@@ -178,6 +179,7 @@ async function boot() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') popBackHandler();
   });
+  await repairBrokenAccentedWords({ lookupDict: getDictEntry }).catch(() => {});
   if (!location.hash) history.replaceState(null, '', '#/home');
   scheduleRender();
 

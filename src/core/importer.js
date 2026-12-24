@@ -93,7 +93,7 @@ function ruleComma(line) {
   const left = line.slice(0, idx).trim();
   const right = line.slice(idx + 1).trim();
   if (!left || !right) return null;
-  const hasEnglish = /[A-Za-z]/.test(left);
+  const hasEnglish = /[A-Za-z\u00C0-\u024F]/.test(left);
   if (!hasEnglish || CJK_SHORT.test(left)) return [left, right];
   return null;
 }
@@ -106,11 +106,11 @@ function splitEnglish(line) {
   const tokens = [];
   let rest = line;
   for (;;) {
-    const m = rest.match(/^([A-Za-z][A-Za-z'’\-]*\.?)(?=\s|$)/);
+    const m = rest.match(/^([A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'’\-]*\.?)(?=\s|$)/);
     if (!m) break;
     tokens.push(m[1]);
     rest = rest.slice(m[0].length).replace(/^\s+/, '');
-    if (!/^[A-Za-z]/.test(rest)) break;
+    if (!/^[A-Za-z\u00C0-\u024F]/.test(rest)) break;
   }
   if (!tokens.length) return null;
 
@@ -150,8 +150,8 @@ export function splitLine(raw) {
   const en = splitEnglish(line);
   if (en && en.word) return en;
 
-  // 行内任意位置的英文段（如「苹果 apple」）
-  const m = line.match(/[A-Za-z][A-Za-z'’\- ]*/);
+  // 行内任意位置的英文段（如「苹果 apple」或含重音拉丁字母「résumé」）
+  const m = line.match(/[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'’\- ]*/);
   if (m) {
     const word = m[0].trim();
     const before = line.slice(0, m.index).trim();

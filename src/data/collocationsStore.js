@@ -6,12 +6,26 @@ import {
 } from '../core/collocations.js';
 
 export const WORD_COLLOCATIONS_KEY = 'wordCollocations';
+export const COLLOC_CACHE_SCHEMA = 2;
 
 const inflightMap = new Map();
 const notFoundKeys = new Set();
 
+const INDUSTRIAL_JARGON_RE = /\b(molding|mold|mould|machine|pump|valve|cylinder|engine|boiler|alloy|turbine|hydraulic|pneumatic|circuit|diode|resistor|capacitor|lathe|weld|welding|casting)\b/i;
+const USAGE_STRUCTURE_RE = /\b(be|become|get|make|take|have|hold|give|pay|put|keep|set|carry|bring|play|sb\.|sth\.|doing|to do|one's|yourself|oneself)\b/i;
+const PREP_PATTERN_RE = /\b(of|to|with|in|for|from|on|at|about|by|into|against|over|upon|between|through)\b/i;
+const WORD_HEAD_RE = /^[a-z\u00C0-\u024F][a-z\u00C0-\u024F'’-]*$/i;
+
+function foldAccents(word) {
+  return String(word || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function stripHtmlTags(text) {
-  return String(text || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return String(text || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function firstText(node) {
@@ -21,84 +35,144 @@ function firstText(node) {
   return '';
 }
 
+function cleanCandidatePhrase(phraseRaw) {
+  let clean = stripHtmlTags(phraseRaw)
+    .replace(/\s*\/\s*/g, '/')
+    .trim();
+  // 如 "prohibit sb. from doing sth. /be prohibited to do sth." 过长时保留主句型
+  if (clean.length > 42 && clean.includes('/')) {
+    clean = clean.split('/')[0].trim();
+  }
+  return clean.replace(/\s+/g, ' ').trim();
+}
+
 function isGoodPhraseCandidate(phrase, targetKey) {
   const clean = String(phrase || '').replace(/\s+/g, ' ').trim();
   const low = clean.toLowerCase();
-  if (!clean || clean.length < 3 || clean.length > 48) return false;
-  if (!/[A-Za-z]/.test(clean)) return false;
-  if (low === targetKey) return false;
-  // 排除完整句子（末尾句号/问号/感叹号或词数过多）
-  if (/[.!?]$/.test(clean)) return false;
+  if (!clean || clean.length < 3 || clean.length > 52) return false;
+  if (!/[A-Za-z\u00C0-\u024F]/.test(clean)) return false;
+  if (low === targetKey || foldAccents(low) === foldAccents(targetKey)) return false;
+  // 排除完整句子（末尾句号/问号/感叹号，但允许 sth. / sb. 等缩写结尾）
+  if (/[!?]$/.test(clean)) return false;
+  if (/\.$/.test(clean) && !/(sb|sth|etc|eg|ie)\.$/i.test(clean)) return false;
   const wordCount = clean.split(' ').length;
-  if (wordCount < 2 || wordCount > 6) return false;
+  if (wordCount < 2 || wordCount > 7) return false;
   return true;
 }
 
 /**
- * 纯函数解析有道公开词组接口（`phrs` + `web_trans`）返回的 JSON。
- * 提取精准词组短语 + 简洁中文释义，自动去重与过滤噪音。
+ * 纯函数解析有道公开接口返回的考试用法与固定搭配（专升本/四级优先）：
+ * Tier 1 (100): individual.highExpression（真题高分表达/句型）
+ * Tier 2 (85):  individual.idiomatic（习惯搭配/用法）
+ * Tier 3 (75):  expand_ec.word[].transList[].content.sents[].usages[]（柯林斯与真题句法用法）
+ * Tier 4 (40):  phrs.phrs + web_trans（兜底，工程术语降权）
  */
 export function parseYoudaoCollocationsJson(data, targetWord, { limit = 6 } = {}) {
   const targetKey = normalizeCollocKey(targetWord);
   if (!data || typeof data !== 'object' || !targetKey) return [];
 
-  const stem = targetKey.length >= 5 ? targetKey.slice(0, targetKey.length - 1) : targetKey;
-  const seen = new Set();
-  const out = [];
+  const foldedTarget = foldAccents(targetKey);
+  const stem = foldedTarget.length >= 5 ? foldedTarget.slice(0, foldedTarget.length - 1) : foldedTarget;
+  const bestByKey = new Map();
 
-  const pushItem = (phraseRaw, zhRaw) => {
-    const phrase = stripHtmlTags(phraseRaw);
+  const pushScored = (phraseRaw, zhRaw, baseScore) => {
+    const phrase = cleanCandidatePhrase(phraseRaw);
     const zh = stripHtmlTags(zhRaw).replace(/[;；]+$/, '');
     if (!isGoodPhraseCandidate(phrase, targetKey)) return;
     const low = phrase.toLowerCase();
-    if (seen.has(low)) return;
-    seen.add(low);
-    // 中文过长时截取首个核心释义
-    const shortZh = zh.length > 18 ? zh.split(/[；;，,]/)[0].trim().slice(0, 18) : zh;
-    out.push({ phrase, zh: shortZh });
+
+    let score = baseScore;
+    if (USAGE_STRUCTURE_RE.test(phrase)) score += 18;
+    if (PREP_PATTERN_RE.test(phrase)) score += 12;
+    if (INDUSTRIAL_JARGON_RE.test(phrase)) score -= 45;
+    if (phrase.split(' ').length >= 3 && phrase.split(' ').length <= 5) score += 4;
+
+    const shortZh = zh.length > 20 ? zh.split(/[；;，,]/)[0].trim().slice(0, 20) : zh;
+    const prev = bestByKey.get(low);
+    if (!prev || score > prev.score) {
+      bestByKey.set(low, { phrase, zh: shortZh, score });
+    }
   };
 
-  // 1) 优先取专业词组 phrs.phrs
+  // Tier 1: 高考/专升本/四六级高分表达
+  const highExprs = Array.isArray(data?.individual?.highExpression)
+    ? data.individual.highExpression
+    : [];
+  for (const row of highExprs) {
+    const en = row?.expression?.en;
+    const zh = row?.expression?.zh;
+    if (en && zh) pushScored(en, zh, 100);
+  }
+
+  // Tier 2: 习惯搭配与固定用法
+  const idioms = Array.isArray(data?.individual?.idiomatic)
+    ? data.individual.idiomatic
+    : [];
+  for (const row of idioms) {
+    const en = row?.colloc?.en;
+    const zh = row?.colloc?.zh;
+    if (en && zh) pushScored(en, zh, 85);
+  }
+
+  // Tier 3: 柯林斯与真题用法结构 expand_ec.usages
+  const expWords = Array.isArray(data?.expand_ec?.word) ? data.expand_ec.word : [];
+  for (const wObj of expWords) {
+    const transList = Array.isArray(wObj?.transList) ? wObj.transList : [];
+    for (const t of transList) {
+      const sents = Array.isArray(t?.content?.sents) ? t.content.sents : [];
+      for (const s of sents) {
+        const usages = Array.isArray(s?.usages) ? s.usages : [];
+        for (const u of usages) {
+          if (u?.phrase && u?.phraseTrans) {
+            pushScored(u.phrase, u.phraseTrans, 75);
+          }
+        }
+      }
+    }
+  }
+
+  // Tier 4: 常规词组 phrs.phrs 与 web_trans（兜底）
   const phrList = Array.isArray(data?.phrs?.phrs) ? data.phrs.phrs : [];
   for (const row of phrList) {
-    if (out.length >= limit) break;
     const phrObj = row?.phr;
     if (!phrObj) continue;
     const head = firstText(phrObj?.headword?.l?.i);
     const tr = firstText(phrObj?.trs?.[0]?.tr?.l?.i);
-    if (head && tr) pushItem(head, tr);
+    if (head && tr) pushScored(head, tr, 40);
   }
 
-  // 2) 补充 web_trans 中的多词常见搭配（必须包含当前词词干）
   const webList = Array.isArray(data?.web_trans?.['web-translation'])
     ? data.web_trans['web-translation']
     : [];
   for (const row of webList) {
-    if (out.length >= limit) break;
     const key = stripHtmlTags(row?.key);
-    const low = key.toLowerCase();
+    const low = foldAccents(key.toLowerCase());
     if (!low.includes(' ')) continue;
     if (!low.includes(stem)) continue;
     const val = firstText(row?.trans?.[0]?.value);
-    if (key && val) pushItem(key, val);
+    if (key && val) pushScored(key, val, 36);
   }
 
-  return out.slice(0, limit);
+  const ranked = [...bestByKey.values()].sort((a, b) => (
+    b.score - a.score || a.phrase.length - b.phrase.length
+  ));
+  return ranked.slice(0, limit).map(({ phrase, zh }) => ({ phrase, zh }));
 }
 
-/** 从有道公开词典轻量接口获取推荐固定搭配（仅请求 phrs + web_trans，约 2 KB） */
+/** 从有道公开词典轻量接口获取推荐固定搭配（用法库优先，含重音词自动去重音查询） */
 export async function fetchOnlineCollocations(
   wordText,
   { fetchImpl = globalThis.fetch, limit = 6, timeoutMs = 7000 } = {},
 ) {
-  const clean = normalizeCollocKey(wordText);
-  if (!clean || clean.includes(' ') || !/^[a-z][a-z'’-]*$/.test(clean)) return [];
+  const rawClean = normalizeCollocKey(wordText);
+  if (!rawClean || rawClean.includes(' ') || !WORD_HEAD_RE.test(rawClean)) return [];
   if (typeof fetchImpl !== 'function') {
     throw new Error('当前环境不支持联网请求');
   }
 
-  const dicts = encodeURIComponent('{"count":2,"dicts":[["phrs","web_trans"]]}');
-  const url = `https://dict.youdao.com/jsonapi?q=${encodeURIComponent(clean)}&dicts=${dicts}`;
+  const queryWord = foldAccents(rawClean);
+  const dicts = encodeURIComponent('{"count":4,"dicts":[["individual","expand_ec","phrs","web_trans"]]}');
+  const url = `https://dict.youdao.com/jsonapi?q=${encodeURIComponent(queryWord)}&dicts=${dicts}`;
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let timer = 0;
@@ -115,7 +189,7 @@ export async function fetchOnlineCollocations(
       throw new Error(`词典接口请求失败（${res?.status || '网络错误'}）`);
     }
     const json = await res.json();
-    return parseYoudaoCollocationsJson(json, clean, { limit });
+    return parseYoudaoCollocationsJson(json, queryWord, { limit });
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -141,6 +215,7 @@ export async function saveWordCollocations(wordText, items, { source = 'manual' 
   map[key] = {
     items: parsed,
     source,
+    schemaVersion: COLLOC_CACHE_SCHEMA,
     updatedAt: Date.now(),
   };
   await kvSet(WORD_COLLOCATIONS_KEY, map);
@@ -149,40 +224,41 @@ export async function saveWordCollocations(wordText, items, { source = 'manual' 
 }
 
 /**
- * 解析某个词最终展示的固定搭配（优先级：用户手动/已缓存 > 词条自带 phrases > 内置核心库）
+ * 解析某个词最终展示的固定搭配（优先级：用户手动/新缓存 > 词条自带 phrases > 内置核心库）
  */
 export function resolveWordCollocations(wordObj, collocationsMap = {}, { limit = 2 } = {}) {
   const wordText = typeof wordObj === 'string' ? wordObj : String(wordObj?.word || '');
   const key = normalizeCollocKey(wordText);
-  if (!key) return { items: [], source: 'none' };
+  if (!key) return { items: [], source: 'none', schemaVersion: 0 };
 
   const entry = collocationsMap && typeof collocationsMap === 'object' ? collocationsMap[key] : null;
   if (entry && (entry.source === 'manual' || (Array.isArray(entry.items) && entry.items.length > 0))) {
     return {
       items: (Array.isArray(entry.items) ? entry.items : []).slice(0, limit),
       source: entry.source || 'manual',
+      schemaVersion: Number(entry.schemaVersion) || 1,
     };
   }
 
   if (wordObj && typeof wordObj === 'object' && wordObj.phrases) {
     const fromWord = parseCollocationInput(wordObj.phrases);
     if (fromWord.length) {
-      return { items: fromWord.slice(0, limit), source: 'word' };
+      return { items: fromWord.slice(0, limit), source: 'word', schemaVersion: COLLOC_CACHE_SCHEMA };
     }
   }
 
   const builtin = getBuiltinCollocations(key);
   if (builtin.length) {
-    return { items: builtin.slice(0, limit), source: 'builtin' };
+    return { items: builtin.slice(0, limit), source: 'builtin', schemaVersion: COLLOC_CACHE_SCHEMA };
   }
 
-  return { items: [], source: 'none' };
+  return { items: [], source: 'none', schemaVersion: 0 };
 }
 
 /**
- * 冷门词后台静默补齐并永久缓存：
- * - 已有本地/内置搭配或已被用户手动清空时绝不发起请求
- * - 会话内去重 + 空结果负缓存，防止反复请求
+ * 静默拉取并永久缓存冷门词（或升级旧 schema v1 在线缓存为用法型 v2）：
+ * - 绝不覆盖用户手动编辑（source === 'manual'）
+ * - 会话内去重 + 空结果负缓存
  */
 export async function ensureOnlineCollocationsCached(
   wordText,
@@ -190,9 +266,10 @@ export async function ensureOnlineCollocationsCached(
   { fetchImpl, maxSave = 2 } = {},
 ) {
   const key = normalizeCollocKey(wordText);
-  if (!key || key.includes(' ') || !/^[a-z][a-z'’-]*$/.test(key)) return [];
+  if (!key || key.includes(' ') || !WORD_HEAD_RE.test(key)) return [];
   const current = resolveWordCollocations(key, collocationsMap, { limit: maxSave });
-  if (current.items.length > 0 || current.source === 'manual') return current.items;
+  const isLegacyOnline = current.source === 'online' && current.schemaVersion < COLLOC_CACHE_SCHEMA;
+  if ((current.items.length > 0 && !isLegacyOnline) || current.source === 'manual') return current.items;
   if (notFoundKeys.has(key)) return [];
   if (inflightMap.has(key)) return inflightMap.get(key);
 
@@ -200,8 +277,8 @@ export async function ensureOnlineCollocationsCached(
     try {
       const fetched = await fetchOnlineCollocations(key, { fetchImpl, limit: maxSave });
       if (!fetched.length) {
-        notFoundKeys.add(key);
-        return [];
+        if (!isLegacyOnline) notFoundKeys.add(key);
+        return current.items;
       }
       const saved = await saveWordCollocations(key, fetched, { source: 'online' });
       if (collocationsMap && typeof collocationsMap === 'object') {
@@ -209,7 +286,7 @@ export async function ensureOnlineCollocationsCached(
       }
       return saved.items;
     } catch (_) {
-      return [];
+      return current.items;
     } finally {
       inflightMap.delete(key);
     }
@@ -220,9 +297,23 @@ export async function ensureOnlineCollocationsCached(
 }
 
 /**
+ * 预加载接下来若干单词的用法搭配（镜像 prefetchTts，不阻塞翻牌）
+ */
+export function prefetchCollocations(words = [], collocationsMap, { maxCount = 3, fetchImpl } = {}) {
+  if (!collocationsMap || typeof collocationsMap !== 'object') return;
+  const list = Array.isArray(words) ? words.slice(0, maxCount) : [];
+  for (const w of list) {
+    const wordText = typeof w === 'string' ? w : String(w?.word || '');
+    if (!wordText) continue;
+    ensureOnlineCollocationsCached(wordText, collocationsMap, { fetchImpl, maxSave: 2 }).catch(() => {});
+  }
+}
+
+/**
  * 一键批量导入固定搭配（整本词库 / 难词本）：
  * - 第 1 阶段：瞬间命中内置专升本/四级核心搭配库并落盘
- * - 第 2 阶段：小并发联网拉取其余冷门词搭配（跳过已手动编辑或已有搭配的词）
+ * - 第 2 阶段：小并发联网拉取冷门词（支持 refreshLegacyOnline 将旧 v1 工业词组升级为考试用法 v2）
+ * - 绝不覆盖用户手动编辑（source === 'manual'）
  */
 export async function batchImportCollocationsForWords(
   words = [],
@@ -230,6 +321,7 @@ export async function batchImportCollocationsForWords(
     fetchImpl,
     concurrency = 4,
     maxPerWord = 2,
+    refreshLegacyOnline = false,
     onProgress,
     signal,
   } = {},
@@ -240,7 +332,7 @@ export async function batchImportCollocationsForWords(
   for (const w of words || []) {
     const rawWord = typeof w === 'string' ? w : String(w?.word || '');
     const key = normalizeCollocKey(rawWord);
-    if (!key || key.includes(' ') || key.length < 2 || !/^[a-z][a-z'’-]*$/.test(key)) continue;
+    if (!key || key.includes(' ') || key.length < 2 || !WORD_HEAD_RE.test(key)) continue;
     if (seen.has(key)) continue;
     seen.add(key);
     uniqueWords.push({ key, word: rawWord.trim(), obj: typeof w === 'object' ? w : null });
@@ -257,12 +349,18 @@ export async function batchImportCollocationsForWords(
 
   for (const item of uniqueWords) {
     const existing = map[item.key];
-    if (existing && (existing.source === 'manual' || (Array.isArray(existing.items) && existing.items.length > 0))) {
+    const isLegacyOnline = existing?.source === 'online' && (Number(existing.schemaVersion) || 1) < COLLOC_CACHE_SCHEMA;
+    if (existing && existing.source === 'manual') {
       skippedCount += 1;
       done += 1;
       continue;
     }
-    if (item.obj?.phrases && parseCollocationInput(item.obj.phrases).length > 0) {
+    if (existing && Array.isArray(existing.items) && existing.items.length > 0 && !(refreshLegacyOnline && isLegacyOnline)) {
+      skippedCount += 1;
+      done += 1;
+      continue;
+    }
+    if (!isLegacyOnline && item.obj?.phrases && parseCollocationInput(item.obj.phrases).length > 0) {
       skippedCount += 1;
       done += 1;
       continue;
@@ -272,6 +370,7 @@ export async function batchImportCollocationsForWords(
       map[item.key] = {
         items: builtin.slice(0, maxPerWord),
         source: 'builtin',
+        schemaVersion: COLLOC_CACHE_SCHEMA,
         updatedAt: Date.now(),
       };
       builtinCount += 1;
@@ -301,6 +400,7 @@ export async function batchImportCollocationsForWords(
           map[item.key] = {
             items: fetched,
             source: 'online',
+            schemaVersion: COLLOC_CACHE_SCHEMA,
             updatedAt: Date.now(),
           };
           onlineCount += 1;

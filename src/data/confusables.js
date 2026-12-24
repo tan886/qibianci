@@ -63,7 +63,7 @@ export function buildConfusableIndex(corpusWords = []) {
   for (const raw of corpusWords || []) {
     const clean = String(raw?.word || '').replace(/\s+/g, ' ').trim();
     const key = clean.toLowerCase();
-    if (!key || !/^[a-z][a-z'’ -]*$/.test(key) || key.length < 3 || key.includes(' ')) continue;
+    if (!key || !/^[a-z\u00C0-\u024F][a-z\u00C0-\u024F'’ -]*$/i.test(key) || key.length < 3 || key.includes(' ')) continue;
 
     const existing = byKey.get(key);
     if (existing) {

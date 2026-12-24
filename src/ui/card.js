@@ -304,10 +304,10 @@ export function createCard(options = {}) {
       slot.innerHTML = '';
       return;
     }
-    slot.innerHTML = buildCollocationBarHtml(state.word, map, { limit: 2, showEditBtn: true });
+    slot.innerHTML = buildCollocationBarHtml(state.word, map, { limit: 1, showEditBtn: true });
     wireCollocationBar(slot, state.word, map, {
       bankId: options.bankId || '',
-      autoFetchIfEmpty: !!state.progress?.marked && state.expanded,
+      autoFetchIfEmpty: state.expanded,
       onChanged: () => updateCollocationSlot(),
     });
   }

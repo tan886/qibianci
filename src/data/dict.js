@@ -16,6 +16,10 @@ import {
 
 const entryCache = new Map();
 
+export function foldAccents(word) {
+  return String(word || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function keyOf(word) {
   return String(word || '').trim().toLowerCase();
 }
@@ -48,7 +52,14 @@ export async function getDictEntry(word) {
   const key = keyOf(word);
   if (!key) return null;
   if (entryCache.has(key)) return entryCache.get(key);
-  const entry = await get('dict', key);
+  let entry = await get('dict', key);
+  if (!entry) {
+    const folded = foldAccents(key);
+    if (folded && folded !== key) {
+      entry = entryCache.has(folded) ? entryCache.get(folded) : await get('dict', folded);
+      if (entry) entryCache.set(folded, entry);
+    }
+  }
   entryCache.set(key, entry);
   return entry;
 }
@@ -63,21 +74,40 @@ export async function getDictEntries(words) {
     else missing.push(key);
   }
   if (missing.length) {
+    const foldedPairs = [];
+    const lookupKeys = new Set(missing);
+    for (const k of missing) {
+      const f = foldAccents(k);
+      if (f && f !== k) {
+        foldedPairs.push([k, f]);
+        lookupKeys.add(f);
+      }
+    }
     const db = await openDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction('dict', 'readonly');
       const store = tx.objectStore('dict');
-      const pending = missing.map((key) => {
+      const rawMap = new Map();
+      const pending = [...lookupKeys].map((key) => {
         const req = store.get(key);
         req.onsuccess = () => {
-          const entry = req.result || null;
-          entryCache.set(key, entry);
-          map.set(key, entry);
+          rawMap.set(key, req.result || null);
         };
         req.onerror = () => reject(req.error);
         return req;
       });
-      tx.oncomplete = () => resolve(pending);
+      tx.oncomplete = () => {
+        for (const key of missing) {
+          let entry = rawMap.get(key) || null;
+          if (!entry) {
+            const f = foldAccents(key);
+            if (f && f !== key) entry = rawMap.get(f) || null;
+          }
+          entryCache.set(key, entry);
+          map.set(key, entry);
+        }
+        resolve(pending);
+      };
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('读取词典被中止'));
     });

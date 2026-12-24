@@ -1,18 +1,18 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-> **当前源码基线**：**`0.19.22`**（`R11.2.22` / `versionCode 42`）｜`applicationId`：`com.qibianci.app`
+> **当前源码基线**：**`0.19.23`**（`R11.2.23` / `versionCode 43`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，仓库可见性：**Private**）
 > **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-24** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
-| 应用版本 | `versionName = 0.19.22` / `versionCode = 42`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 应用版本 | `versionName = 0.19.23` / `versionCode = 43`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
 | 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（含 OkHttp WebDAV、AppIcon & 原生 AlarmClock 提醒插件）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.22 同证书可覆盖升级） |
-| 自动化测试 | 前端 Vitest **51 文件 / 390 用例通过**；Android JVM JUnit **17 用例** |
-| 最新测试包 | `qibianci-r11.2.22.apk`（`19,110,238` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.23 同证书可覆盖升级） |
+| 自动化测试 | 前端 Vitest **52 文件 / 395 用例通过**；Android JVM JUnit **17 用例** |
+| 最新测试包 | `qibianci-r11.2.23.apk`（`19,113,061` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
@@ -48,9 +48,9 @@
 
 ---
 
-## 2. 最近版本演进摘要（0.18.0 → 0.19.22）
+## 2. 最近版本演进摘要（0.18.0 → 0.19.23）
 
-> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.22` 由 Git `main` 逐提交追踪。
+> 完整逐版变更（含功能/修复/UI/数据库/AI/TTS/JNI/测试与 Commit 映射）见 **[VERSION_HISTORY.md](VERSION_HISTORY.md)**；`0.18.0 → 0.19.2` 属于 Git 初始化前迭代，`0.19.2 → 0.19.23` 由 Git `main` 逐提交追踪。
 
 | 版本 | `vc` | 核心里程碑 |
 |---|---:|---|
@@ -78,7 +78,8 @@
 | `0.19.19`（R11.2.19） | 39 | `f30fdf8` 修复底栏点击另一侧标签时玻璃瞬移（改为原地弹出透镜并带果冻拉长与微过冲从当前标签滑向目标标签）；首页「单词/句子」升级原生 ViewPager 式双页常驻横向滑轨（两页并行加载、零等待零重载、独立趋势图作用域），与底栏酷安 WebGL 液态玻璃共用同一根弹簧 `progress ∈ [0, 1]` 1:1 实时同步滑动，并支持直接在主页屏幕左右横滑切页（屏幕左右边缘 `24px` 留给安卓系统侧滑返回手势） |
 | `0.19.20`（R11.2.20） | 40 | `20c2c9f` 难词本三阶过渡体系（`难词` → `观察中` 隔天 12h / 第 3 天 72h / 第 7 天 168h → `已毕业`，支持保留记录与「拉回难词」）；难词/观察复测独立默认 **5s**（1–30s 可调）及超时 **>70%** 犹豫判定；跨词库**易混词防串系统**（离线 Damerau-Levenshtein + 辅音骨架自动识别差异高亮 + 手动绑定，检测队列自动穿插）；分份弹窗新增**专升本+四级+扩展离线考频**与「高频词集中前几份」/「均匀分配到每份（默认）」/「不打乱单词顺序」 |
 | `0.19.21`（R11.2.21） | 41 | `2334a63` 实机截图反馈精修：收紧易混词自动匹配门槛（剔除 `evade→ease/trade/evoke` 误报，默认上限改为 `2`）；修复 `.mc-diff-hl` 劈碎单词（去左右 `padding` 改下划线）；简化易混词卡片UI（去 `拼写相近` 吵闹标签、无易混词折叠为单按钮）；删除「有点犹豫」手动按钮恢复清爽 3 按钮栏（保留 >70% 耗时自动判定犹豫）；修复超时态卡片底注自相矛盾并精简顶部栏重复标签保证 `lessonX` 完整显示 |
-| `0.19.22`（R11.2.22） | 42 | 修复首页学习/复习页翻牌后易混词与固定搭配点不动、不发音（`deckCard.js` `BYPASS_SELECTOR` 放行并加翻转态 `z-index: 3`）；新增**方案 A 固定搭配系统**（内置专升本+四级高频搭配表 + 有道 `phrs`/`web_trans` 轻量联网补齐并永久缓存于 `kv` `wordCollocations`；支持词表页与难词复测页一键批量导入搭配、CSV/JSON `搭配` 列导入、背词页与词表页单条点读及编辑/联网获取推荐，已完成单元测试与构建签名校验，待真机实测） |
+| `0.19.22`（R11.2.22） | 42 | `444fa15` 修复首页学习/复习页翻牌后易混词与固定搭配点不动、不发音（`deckCard.js` `BYPASS_SELECTOR` 放行并加翻转态 `z-index: 3`）；新增**方案 A 固定搭配系统**（内置专升本+四级高频搭配表 + 有道 `phrs`/`web_trans` 轻量联网补齐并永久缓存于 `kv` `wordCollocations`；支持词表页与难词复测页一键批量导入搭配、CSV/JSON `搭配` 列导入、背词页与词表页单条点读及编辑/联网获取推荐） |
+| `0.19.23`（R11.2.23） | 43 | 词表页重构为清爽上下双层全宽布局（彻底解决竖排挤面条问题、新增 `原序 / A–Z` 排序、隐藏重复标签、难词本改为 `×` 移出、删除移至编辑弹窗）并加固 `.mc-hard-row`/`.prow`；全链路支持重音拉丁字母（`résumé`/`café`/`naïve`）及启动无损自愈 `repairBrokenAccentedWords`（自动把旧的 `r`+`ésumé` 拼回不丢进度）；固定搭配升级有道 `individual`+`expand_ec.usages` 考试用法优先（降权工业术语、自然 TTS 清洗、刷新旧 v1 缓存），卡片改图 2 极简 `[搭配] be aware of 意识到 [+ 更多]` 并全场景预取后 3 词（已完成单元测试与构建签名校验，待真机实测） |
 
 ---
 

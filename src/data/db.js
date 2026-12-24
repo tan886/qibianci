@@ -1546,3 +1546,71 @@ export function kvSet(key, value) {
 export function kvDelete(key) {
   return remove('kv', key);
 }
+
+/* ---------------- 重音拉丁字母截断自愈（0.19.23） ---------------- */
+
+/**
+ * 检测旧版 importer 仅识别 [A-Za-z] 导致的截断坏词：
+ * 例如 { word: 'r', phonetic: 'a:(r)', meaning: 'ésumé n. 摘要；个人简历' }
+ * 返回 { word: 'résumé', meaning: 'n. 摘要；个人简历', clearPhonetic: true } 或 null。
+ */
+export function detectBrokenAccentedWord(wordObj) {
+  if (!wordObj || typeof wordObj !== 'object') return null;
+  const w = String(wordObj.word || '').trim();
+  const m = String(wordObj.meaning || '').trim();
+  if (!w || !m || w.length > 12) return null;
+  if (!/^[A-Za-z][A-Za-z'’-]*$/.test(w)) return null;
+
+  const hit = m.match(/^([\u00C0-\u024F][A-Za-z\u00C0-\u024F'’-]*)(?:\s+|(?=[a-z]{1,4}\.)|(?=[\u4e00-\u9fa5]))(.*)$/);
+  if (!hit) return null;
+  const rest = hit[2].trim();
+  if (!/[\u4e00-\u9fa5]/.test(rest)) return null;
+
+  return {
+    word: `${w}${hit[1]}`,
+    meaning: rest,
+    clearPhonetic: w.length <= 2,
+  };
+}
+
+/**
+ * 启动时无损扫描并修复所有单词库中的截断重音词（同步顺序轨与乱序轨，保留 ID 与进度）。
+ */
+export async function repairBrokenAccentedWords({ lookupDict } = {}) {
+  const banks = await listBanks();
+  const wordBanks = banks.filter((b) => (b.kind || 'word') !== 'sentence');
+  let repairedCount = 0;
+  const repairedWords = [];
+
+  for (const bank of wordBanks) {
+    const trackIds = [bank.id, shuffleTrackId(bank.id)];
+    for (const tid of trackIds) {
+      const track = await getTrack(tid);
+      if (!track?.words?.length) continue;
+      let changed = false;
+      for (const word of track.words) {
+        const fix = detectBrokenAccentedWord(word);
+        if (!fix) continue;
+        word.word = fix.word;
+        word.meaning = fix.meaning;
+        if (fix.clearPhonetic) {
+          word.phonetic = '';
+          if (typeof lookupDict === 'function') {
+            const entry = await lookupDict(fix.word).catch(() => null);
+            if (entry?.phonetic) word.phonetic = entry.phonetic;
+          }
+        }
+        changed = true;
+        if (tid === bank.id) {
+          repairedCount += 1;
+          repairedWords.push(fix.word);
+        }
+      }
+      if (changed) {
+        await persistTrackNow(track);
+      }
+    }
+  }
+
+  return { repairedCount, repairedWords };
+}

@@ -33,7 +33,7 @@ import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 import { loadConfusableContext } from './confusableSheet.js';
-import { getWordCollocationsMap } from '../data/collocationsStore.js';
+import { getWordCollocationsMap, prefetchCollocations } from '../data/collocationsStore.js';
 
 /** 单次会话内防重；不跨会话残留。 */
 
@@ -333,7 +333,9 @@ export async function renderStudy(app) {
     });
     autoSpeakCard(word);
     if (!sentence) {
-      prefetchTts(session.queue.slice(session.cursor + 1, session.cursor + 4).map((w) => w.word)).catch(() => {});
+      const nextWords = session.queue.slice(session.cursor + 1, session.cursor + 4);
+      prefetchTts(nextWords.map((w) => w.word)).catch(() => {});
+      prefetchCollocations(nextWords, collocationsMap);
     }
     updateStudyInfo();
   }
@@ -362,9 +364,11 @@ export async function renderStudy(app) {
     autoSpeakCard(word);
     if (!sentence) {
       const nextIds = session.reviewIds.slice(session.reviewIndex + 1, session.reviewIndex + 4);
-      prefetchTts(nextIds
+      const nextWords = nextIds
         .map((id) => track.words.find((w) => w.id === id)?.word)
-        .filter(Boolean)).catch(() => {});
+        .filter(Boolean);
+      prefetchTts(nextWords).catch(() => {});
+      prefetchCollocations(nextWords, collocationsMap);
     }
     updateStudyInfo();
   }

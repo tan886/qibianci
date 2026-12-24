@@ -37,6 +37,7 @@ import {
 import {
   getWordCollocationsMap,
   batchImportCollocationsForWords,
+  prefetchCollocations,
 } from '../data/collocationsStore.js';
 import {
   buildCollocationBarHtml,
@@ -596,6 +597,7 @@ export async function renderMemoryCheck(app) {
       btn.textContent = '导入中…';
       try {
         const res = await batchImportCollocationsForWords(hardWords, {
+          refreshLegacyOnline: true,
           onProgress: ({ done, total }) => {
             if (!disposed) btn.textContent = `导入中 ${done}/${total}`;
           },
@@ -1136,10 +1138,10 @@ export async function renderMemoryCheck(app) {
     const mountCollocationSlot = () => {
       const slot = app.root.querySelector('[data-mc-colloc-slot]');
       if (!slot) return;
-      slot.innerHTML = buildCollocationBarHtml(display, collocationsMap, { limit: 2, showEditBtn: true });
+      slot.innerHTML = buildCollocationBarHtml(display, collocationsMap, { limit: 1, showEditBtn: true });
       wireCollocationBar(slot, display, collocationsMap, {
         bankId: item.bankId || (hardElim ? state.hardInfo?.bank?.id || '' : ''),
-        autoFetchIfEmpty: hardElim && !item.isConfusableCompanion,
+        autoFetchIfEmpty: !item.isConfusableCompanion,
         onChanged: (nextMap) => {
           if (nextMap) collocationsMap = nextMap;
           mountCollocationSlot();
@@ -1147,6 +1149,10 @@ export async function renderMemoryCheck(app) {
       });
     };
     mountCollocationSlot();
+    prefetchCollocations(
+      state.queue.slice(currentIndex + 1, currentIndex + 4).map((q) => q?.word?.word).filter(Boolean),
+      collocationsMap,
+    );
 
     const mountConfusableSlot = () => {
       const slot = app.root.querySelector('[data-mc-cf-slot]');
@@ -1545,12 +1551,14 @@ export async function renderMemoryCheck(app) {
             <div class="card mc-hard-list">
               ${graduatedRecs.map((rec, idx) => `
                 <div class="mc-hard-row">
-                  <div class="mc-hard-left">
-                    <div class="mc-hard-word">${esc(rec.item.word.word)}</div>
-                    <div class="mc-hard-source">${esc(rec.item.word.sourceBankName || rec.item.sourceBanks.join(' / '))}</div>
+                  <div class="mc-hard-top">
+                    <div class="mc-hard-head">
+                      <span class="mc-hard-word">${esc(rec.item.word.word)}</span>
+                      <span class="mc-hard-source">${esc(rec.item.word.sourceBankName || rec.item.sourceBanks.join(' / '))}</span>
+                    </div>
+                    <button class="mini-chip active" type="button" data-restore-grad="${idx}">拉回</button>
                   </div>
                   <div class="mc-hard-meaning">${esc(rec.display?.meaning || '（暂无释义）')}</div>
-                  <button class="mini-chip active" type="button" data-restore-grad="${idx}">拉回</button>
                 </div>
               `).join('')}
             </div>
@@ -1561,12 +1569,14 @@ export async function renderMemoryCheck(app) {
             <div class="card mc-hard-list">
               ${[...toWatchRecs, ...watchAdvRecs].map((rec) => `
                 <div class="mc-hard-row">
-                  <div class="mc-hard-left">
-                    <div class="mc-hard-word">${esc(rec.item.word.word)}</div>
-                    <div class="mc-hard-source">${esc(getWatchStageLabel(rec.nextMeta))}</div>
+                  <div class="mc-hard-top">
+                    <div class="mc-hard-head">
+                      <span class="mc-hard-word">${esc(rec.item.word.word)}</span>
+                      <span class="mc-hard-source">${esc(getWatchStageLabel(rec.nextMeta))}</span>
+                    </div>
+                    <span class="mc-outcome-tag familiar">${rec.transition === 'to-watching' ? '隔天复测' : '已晋级'}</span>
                   </div>
                   <div class="mc-hard-meaning">${esc(rec.display?.meaning || '（暂无释义）')}</div>
-                  <span class="mc-outcome-tag familiar">${rec.transition === 'to-watching' ? '隔天复测' : '已晋级'}</span>
                 </div>
               `).join('')}
             </div>
@@ -1577,12 +1587,14 @@ export async function renderMemoryCheck(app) {
             <div class="card mc-hard-list">
               ${stayedRecs.map((rec) => `
                 <div class="mc-hard-row">
-                  <div class="mc-hard-left">
-                    <div class="mc-hard-word">${esc(rec.item.word.word)}</div>
-                    <div class="mc-hard-source">${rec.transition === 'demoted-to-hard' ? '观察掉队已退回' : (rec.transition === 'watch-hesitate' ? '勉强·顺延12h' : '待巩固')}</div>
+                  <div class="mc-hard-top">
+                    <div class="mc-hard-head">
+                      <span class="mc-hard-word">${esc(rec.item.word.word)}</span>
+                      <span class="mc-hard-source">${rec.transition === 'demoted-to-hard' ? '观察掉队已退回' : (rec.transition === 'watch-hesitate' ? '勉强·顺延12h' : '待巩固')}</span>
+                    </div>
+                    <span class="mc-outcome-tag unfamiliar">${rec.transition === 'watch-hesitate' ? '勉强' : '待练'}</span>
                   </div>
                   <div class="mc-hard-meaning">${esc(rec.display?.meaning || '（暂无释义）')}</div>
-                  <span class="mc-outcome-tag unfamiliar">${rec.transition === 'watch-hesitate' ? '勉强' : '待练'}</span>
                 </div>
               `).join('')}
             </div>
@@ -1673,14 +1685,16 @@ export async function renderMemoryCheck(app) {
           <div class="card mc-hard-list">
             ${summary.hardRecords.map((rec) => `
               <div class="mc-hard-row">
-                <div class="mc-hard-left">
-                  <div class="mc-hard-word">${esc(rec.item.word.word)}</div>
-                  <div class="mc-hard-source">${esc(rec.item.sourceBanks.join(' / '))}</div>
+                <div class="mc-hard-top">
+                  <div class="mc-hard-head">
+                    <span class="mc-hard-word">${esc(rec.item.word.word)}</span>
+                    <span class="mc-hard-source">${esc(rec.item.sourceBanks.join(' / '))}</span>
+                  </div>
+                  <span class="mc-outcome-tag ${rec.outcome === 'timeout' ? 'timeout' : 'unfamiliar'}">
+                    ${rec.outcome === 'timeout' ? `超${esc(secText)}秒` : '不熟悉'}
+                  </span>
                 </div>
                 <div class="mc-hard-meaning">${esc(rec.display?.meaning || '（暂无释义）')}</div>
-                <span class="mc-outcome-tag ${rec.outcome === 'timeout' ? 'timeout' : 'unfamiliar'}">
-                  ${rec.outcome === 'timeout' ? `超${esc(secText)}秒` : '不熟悉'}
-                </span>
               </div>
             `).join('')}
           </div>

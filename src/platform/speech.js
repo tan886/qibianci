@@ -1,13 +1,34 @@
 import { speakText } from './tts/engine.js';
 import { toast } from '../ui/dom.js';
 
-/** 清洗词形：去掉括号注释，只留字母数字、空格、撇号、连字符 */
+/** 清洗词形：去掉括号注释，保留英文与带重音拉丁字母、数字、空格、撇号、连字符 */
 export function cleanSpeechText(word) {
   return String(word || '')
     .replace(/\([^)]*\)/g, ' ')
-    .replace(/[^A-Za-z0-9'’\- ]/g, ' ')
+    .replace(/[^A-Za-z\u00C0-\u024F0-9'’\- ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * 将考试用法型搭配清洗为适合 TTS 自然连读的英文短语：
+ * - `be/become aware of` -> `be aware of`
+ * - `prohibit sb. from doing sth.` -> `prohibit somebody from doing something`
+ */
+export function cleanCollocationSpeech(phrase) {
+  let s = String(phrase || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .trim();
+  if (!s) return '';
+  // 斜杠双选项取前者（如 be/become -> be, talks/negotiations -> talks, sb./sth. -> sb.）
+  s = s.replace(/([A-Za-z\u00C0-\u024F'’\-.]+)\s*\/\s*[A-Za-z\u00C0-\u024F'’\-.]+/g, '$1');
+  s = s
+    .replace(/\bsb\.'s\b/gi, "somebody's")
+    .replace(/\bsb\./gi, 'somebody')
+    .replace(/\bsth\./gi, 'something')
+    .replace(/\.\.\.|…/g, ' ');
+  return cleanSpeechText(s);
 }
 
 /**

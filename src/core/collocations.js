@@ -172,6 +172,7 @@ export const BUILTIN_COLLOCATIONS = {
   attach: [p('attach importance to', '重视'), p('be attached to', '依恋；附属于')],
   attempt: [p('attempt to do', '试图做'), p('make an attempt', '做出尝试')],
   attend: [p('attend a meeting', '参加会议'), p('attend to', '照料；处理')],
+  attendance: [p('in attendance', '出席'), p('regular attendance', '全勤')],
   attitude: [p('attitude toward', '对…的态度'), p('positive attitude', '积极态度')],
   attract: [p('attract attention', '吸引注意'), p('be attracted to', '被…吸引')],
   attribute: [p('attribute A to B', '把A归因于B'), p('key attribute', '关键属性')],
@@ -233,6 +234,7 @@ export const BUILTIN_COLLOCATIONS = {
   conclude: [p('conclude from', '从…得出结论'), p('conclude with', '以…结束')],
   condemn: [p('condemn violence', '谴责暴力'), p('be condemned to', '被判处')],
   conduct: [p('conduct research', '开展研究'), p('conduct a survey', '进行调查')],
+  conference: [p('hold a conference', '举行会议'), p('conference on sth.', '关于…的会议')],
   confess: [p('confess to doing', '承认做了'), p('confess a fault', '坦白过错')],
   confident: [p('be confident in', '对…有信心'), p('feel confident', '感到自信')],
   confirm: [p('confirm a rumor', '证实谣言'), p('confirm an order', '确认订单')],
@@ -250,6 +252,7 @@ export const BUILTIN_COLLOCATIONS = {
   constant: [p('constant change', '不断变化'), p('at a constant speed', '匀速地')],
   constitute: [p('constitute a threat', '构成威胁'), p('constitute the majority', '占大多数')],
   consume: [p('consume energy', '消耗能源'), p('time-consuming', '耗时的')],
+  consumption: [p('energy consumption', '能源消耗'), p('domestic consumption', '国内消费')],
   contact: [p('keep in contact with', '保持联系'), p('lose contact', '失联')],
   contain: [p('contain information', '包含信息'), p('contain oneself', '克制自己')],
   content: [p('be content with', '满足于'), p('main content', '主要内容')],
@@ -365,6 +368,7 @@ export const BUILTIN_COLLOCATIONS = {
   forbid: [p('forbid sb. to do', '禁止某人做'), p('forbid doing', '禁止做')],
   force: [p('force sb. to do', '强迫某人做'), p('come into force', '生效')],
   free: [p('be free from', '免于'), p('set free', '释放')],
+  fright: [p('in fright', '惊恐地'), p('take fright at', '对…受惊')],
   function: [p('function as', '充当'), p('brain function', '大脑功能')],
   fundamental: [p('fundamental change', '根本改变'), p('fundamental right', '基本权利')],
   gain: [p('gain experience', '获得经验'), p('gain access to', '获得使用权')],
@@ -395,8 +399,10 @@ export const BUILTIN_COLLOCATIONS = {
   individual: [p('individual needs', '个人需求'), p('as an individual', '作为个体')],
   inevitable: [p('inevitable result', '必然结果'), p('seem inevitable', '似乎不可避免')],
   infer: [p('infer from', '从…推断'), p('logically infer', '合理推断')],
+  inference: [p('make an inference', '做出推断'), p('draw an inference from', '从…推出')],
   influence: [p('have influence on', '对…有影响'), p('under the influence of', '受…影响')],
   inform: [p('inform sb. of', '通知某人'), p('keep sb. informed', '随时告知')],
+  injection: [p('an injection of', '…的注入/投入'), p('give sb. an injection', '给某人打针')],
   insist: [p('insist on', '坚持'), p('insist that', '坚决主张')],
   inspect: [p('inspect quality', '检查质量'), p('closely inspect', '仔细视察')],
   inspire: [p('inspire sb. to do', '激励某人做'), p('be inspired by', '受…启发')],
@@ -406,6 +412,7 @@ export const BUILTIN_COLLOCATIONS = {
   interfere: [p('interfere with', '干扰；妨碍'), p('interfere in', '干涉')],
   interpret: [p('interpret A as B', '把A解读为B'), p('interpret data', '解读数据')],
   invade: [p('invade a country', '入侵国家'), p('invade privacy', '侵犯隐私')],
+  invaluable: [p('be invaluable to', '对…极其宝贵'), p('invaluable experience', '宝贵经验')],
   involve: [p('be involved in', '参与；卷入'), p('involve doing', '包含；需要做')],
   jealous: [p('be jealous of', '嫉妒'), p('jealous feeling', '嫉妒心')],
   justify: [p('justify one\'s action', '为行为辩护'), p('hard to justify', '难以证明正当')],
@@ -452,10 +459,12 @@ export const BUILTIN_COLLOCATIONS = {
   persist: [p('persist in', '坚持'), p('symptoms persist', '症状持续')],
   persuade: [p('persuade sb. to do', '说服某人做'), p('persuade sb. into', '劝服某人')],
   pervade: [p('pervade the room', '弥漫房间'), p('fear pervades', '恐惧蔓延')],
+  positive: [p('be positive about', '对…乐观'), p('positive attitude', '积极态度')],
   possess: [p('possess skills', '具备技能'), p('in possession of', '拥有')],
   potential: [p('potential risk', '潜在风险'), p('realize potential', '发挥潜能')],
   practice: [p('put into practice', '付诸实践'), p('practice doing', '练习做')],
   praise: [p('praise sb. for', '因…表扬某人'), p('win high praise', '赢得高度评价')],
+  precious: [p('precious time', '宝贵时间'), p('precious to sb.', '对某人珍贵')],
   predict: [p('predict the future', '预测未来'), p('hard to predict', '难以预测')],
   prefer: [p('prefer A to B', '宁愿A不要B'), p('prefer to do', '更喜欢做')],
   prepare: [p('prepare for', '为…做准备'), p('be well prepared', '准备充分')],
@@ -470,7 +479,7 @@ export const BUILTIN_COLLOCATIONS = {
   process: [p('in the process of', '在…过程中'), p('process data', '处理数据')],
   produce: [p('produce results', '产生结果'), p('mass produce', '批量生产')],
   profit: [p('profit from', '从…获利'), p('make a profit', '盈利')],
-  prohibit: [p('prohibit sb. from', '禁止某人做'), p('strictly prohibited', '严禁')],
+  prohibit: [p('prohibit sb. from doing sth.', '禁止某人做某事'), p('strictly prohibited', '严禁')],
   promote: [p('promote growth', '促进增长'), p('be promoted to', '升职为')],
   propose: [p('propose a plan', '提出计划'), p('propose doing', '建议做')],
   prospect: [p('job prospects', '就业前景'), p('prospect of', '…的前景')],
@@ -525,6 +534,7 @@ export const BUILTIN_COLLOCATIONS = {
   responsible: [p('be responsible for', '对…负责'), p('sense of responsibility', '责任感')],
   restrict: [p('restrict A to B', '将A限于B'), p('speed restriction', '限速')],
   result: [p('result in', '导致（结果）'), p('result from', '源于（原因）')],
+  resume: [p('resume doing sth.', '继续做某事'), p('resume talks', '恢复会谈')],
   reveal: [p('reveal the secret', '揭露秘密'), p('research reveals', '研究揭示')],
   review: [p('review notes', '复习笔记'), p('under review', '审核中')],
   reward: [p('reward sb. for', '因…奖励'), p('in reward for', '作为回报')],
@@ -578,6 +588,7 @@ export const BUILTIN_COLLOCATIONS = {
   thrive: [p('thrive on', '因…而兴旺'), p('thriving business', '繁荣的生意')],
   tired: [p('be tired of', '厌倦'), p('be tired from', '因…疲惫')],
   tolerate: [p('tolerate doing', '容忍做'), p('zero tolerance', '零容忍')],
+  traditional: [p('traditional culture', '传统文化'), p('traditional values', '传统价值观')],
   transfer: [p('transfer A to B', '将A转到B'), p('transfer money', '转账')],
   transform: [p('transform A into B', '把A转变为B'), p('total transformation', '彻底变革')],
   translate: [p('translate A into B', '把A译成B'), p('literal translation', '直译')],
@@ -630,10 +641,11 @@ function candidateStems(word) {
   return [...new Set(out)];
 }
 
-/** 查内置核心固定搭配（自动兼容常见屈折词形） */
+/** 查内置核心固定搭配（自动兼容常见屈折词形与重音拉丁字母如 résumé -> resume） */
 export function getBuiltinCollocations(wordText) {
-  const key = normalizeCollocKey(wordText);
-  if (!key || key.includes(' ')) return [];
+  const rawKey = normalizeCollocKey(wordText);
+  if (!rawKey || rawKey.includes(' ')) return [];
+  const key = rawKey.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   for (const stem of candidateStems(key)) {
     const hit = BUILTIN_COLLOCATIONS[stem];
     if (hit && hit.length) return hit.map((x) => ({ phrase: x.phrase, zh: x.zh }));

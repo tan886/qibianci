@@ -22,6 +22,18 @@ import {
   WATCH_TOTAL_STAGES,
 } from '../data/hardMeta.js';
 import { enrichWords, getDictEntry, formatPos } from '../data/dict.js';
+import {
+  formatCollocationLines,
+  parseCollocationInput,
+} from '../core/collocations.js';
+import {
+  getWordCollocationsMap,
+  resolveWordCollocations,
+  saveWordCollocations,
+  fetchOnlineCollocations,
+  batchImportCollocationsForWords,
+} from '../data/collocationsStore.js';
+import { openCollocationEditorSheet } from './collocationSheet.js';
 import { invalidateSentenceAnalysis } from '../nlp/engine.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
 import { speak } from '../platform/speech.js';
@@ -100,6 +112,7 @@ export async function renderWordList(app) {
   const unit = sentence ? '句' : '词';
   const unifiedHard = isUnifiedHardBank(bank);
   let hardMetaMap = unifiedHard ? await getHardMetaMap() : {};
+  let collocationsMap = sentence ? {} : await getWordCollocationsMap();
   const displayMap = sentence ? null : await enrichWords(track.words);
   const partCount = plan?.partCount || Math.max(0, ...track.words.map((w) => Number(w.part) || 0));
   const order = new Map(track.words.map((w, i) => [w.id, i]));
@@ -141,6 +154,7 @@ export async function renderWordList(app) {
         <button class="mini-chip active" type="button" data-toggle="word">${sentence ? '句子' : '单词'}</button>
         <button class="mini-chip active" type="button" data-toggle="meaning">${sentence ? '译文' : '释义'}</button>
         ${sentence ? '' : '<button class="mini-chip active" type="button" data-toggle="syllable">音节</button>'}
+        ${sentence ? '' : '<button class="mini-chip" type="button" data-batch-colloc>⚡ 一键导入搭配</button>'}
       </div>
 
       <input class="text-input wl-search" id="wl-search" placeholder="${sentence ? '输入句子或中文译文，搜整个句库' : '输入单词或中文释义，搜整个词库'}" />
@@ -237,6 +251,10 @@ export async function renderWordList(app) {
     const isLong = fullMeaning.length > 60;
     const expanded = state.expandedMeanings.has(word.id);
     const shownMeaning = isLong && !expanded ? `${fullMeaning.slice(0, 60)}…` : fullMeaning;
+    const collocItems = sentence ? [] : resolveWordCollocations(display, collocationsMap, { limit: 2 }).items;
+    const collocHtml = collocItems.length
+      ? `<div class="wl-colloc-line">${collocItems.map((it) => `<button class="wl-colloc-chip" type="button" data-speak-phrase="${esc(it.phrase)}">${esc(it.phrase)}${it.zh ? ` <span>${esc(it.zh)}</span>` : ''}</button>`).join('')}</div>`
+      : '';
     return `
       <div class="wl-row" data-row="${word.id}">
         <div class="wl-left">
@@ -251,9 +269,11 @@ export async function renderWordList(app) {
           <div class="wl-meaning">
             ${esc(shownMeaning) || '—'}
             ${isLong ? `<button class="wl-expand" type="button" data-expand="${word.id}">${expanded ? '收起' : '展开'}</button>` : ''}
+            ${collocHtml}
           </div>
         ` : ''}
         <div class="wl-row-actions">
+          ${sentence ? '' : `<button class="wl-edit wl-colloc-act" type="button" data-colloc="${word.id}" aria-label="编辑固定搭配">搭</button>`}
           <button class="wl-edit" type="button" data-edit="${word.id}" aria-label="${sentence ? '编辑句子' : '编辑单词'}">✎</button>
           <button class="wl-mark ${marked ? 'on' : ''}" type="button" data-mark="${word.id}">
             ${marked ? '已在难词本' : '加入难词本'}
@@ -394,6 +414,28 @@ export async function renderWordList(app) {
   $('[data-quick]')?.addEventListener('click', () => app.navigate('quickbrush'));
   $('[data-selftest]')?.addEventListener('click', () => app.navigate('self-test'));
   $('[data-add-word]').addEventListener('click', () => openAddWord());
+  $('[data-batch-colloc]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled || !track.words.length) return;
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = '导入中…';
+    try {
+      const res = await batchImportCollocationsForWords(track.words, {
+        onProgress: ({ done, total }) => {
+          btn.textContent = `导入中 ${done}/${total}`;
+        },
+      });
+      collocationsMap = res.collocationsMap || collocationsMap;
+      toast(`搭配导入完成：内置 ${res.builtinCount}、联网 ${res.onlineCount}${res.failedCount ? `，失败 ${res.failedCount}` : ''}`);
+      renderRows();
+    } catch (err) {
+      toast(err?.message || '批量导入失败');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
 
   clearBtn.addEventListener('click', async () => {
     const ok = await confirmDialog({
@@ -437,6 +479,26 @@ export async function renderWordList(app) {
       if (state.expandedMeanings.has(id)) state.expandedMeanings.delete(id);
       else state.expandedMeanings.add(id);
       renderRows();
+      return;
+    }
+    const speakPhraseBtn = e.target.closest('[data-speak-phrase]');
+    if (speakPhraseBtn) {
+      speak(speakPhraseBtn.dataset.speakPhrase);
+      return;
+    }
+    const collocBtn = e.target.closest('[data-colloc]');
+    if (collocBtn) {
+      const word = track.words.find((w) => w.id === collocBtn.dataset.colloc);
+      if (word) {
+        openCollocationEditorSheet(displayMap?.get(word.id) || word, {
+          collocationsMap,
+          bankId,
+          onSaved: (nextMap) => {
+            collocationsMap = nextMap || collocationsMap;
+            renderRows();
+          },
+        });
+      }
       return;
     }
     const speakBtn = e.target.closest('[data-speak]');
@@ -494,11 +556,18 @@ export async function renderWordList(app) {
         <div class="muted dict-detect">保存后保持原句子 ID、分份和复习进度不变；下次打开会重新做离线 NLP 分析。</div>
       `;
     } else {
+      const existingCollocs = resolveWordCollocations(displayMap?.get(word.id) || word, collocationsMap, { limit: 8 }).items;
       body.innerHTML = `
         <label class="field-label" for="edit-word">单词</label>
         <input class="text-input" id="edit-word" value="${esc(word.word)}" autocomplete="off" />
         <label class="field-label spaced" for="edit-meaning">中文释义</label>
         <textarea class="text-input" id="edit-meaning" rows="2">${esc(word.meaning || '')}</textarea>
+        <label class="field-label spaced" for="edit-phrases">固定搭配（可选，每行一条）</label>
+        <textarea class="text-input colloc-textarea" id="edit-phrases" rows="2" placeholder="例如：evade tax 逃税">${esc(formatCollocationLines(existingCollocs))}</textarea>
+        <div class="colloc-fetch-row">
+          <button class="mini-chip active" type="button" data-edit-fetch-colloc>🌐 获取推荐搭配</button>
+          <span class="muted colloc-status" data-edit-colloc-status></span>
+        </div>
         <label class="field-label spaced" for="edit-phonetic">音标（可选）</label>
         <input class="text-input" id="edit-phonetic" value="${esc(word.phonetic || '')}" autocomplete="off" />
         <label class="field-label spaced" for="edit-pos">词性（可选）</label>
@@ -519,6 +588,39 @@ export async function renderWordList(app) {
     });
     const wordInput = body.querySelector('#edit-word');
     const meaningInput = body.querySelector('#edit-meaning');
+    if (!sentence) {
+      const fetchBtn = body.querySelector('[data-edit-fetch-colloc]');
+      const statusEl = body.querySelector('[data-edit-colloc-status]');
+      const phrasesEl = body.querySelector('#edit-phrases');
+      fetchBtn?.addEventListener('click', async () => {
+        const w = wordInput.value.trim();
+        if (!w) return;
+        fetchBtn.disabled = true;
+        statusEl.textContent = '获取中…';
+        try {
+          const online = await fetchOnlineCollocations(w, { limit: 6 });
+          if (!online.length) {
+            statusEl.textContent = '暂未查到';
+            return;
+          }
+          const cur = parseCollocationInput(phrasesEl.value);
+          const seen = new Set(cur.map((x) => x.phrase.toLowerCase()));
+          const merged = [...cur];
+          for (const it of online) {
+            if (!seen.has(it.phrase.toLowerCase())) {
+              seen.add(it.phrase.toLowerCase());
+              merged.push(it);
+            }
+          }
+          phrasesEl.value = formatCollocationLines(merged);
+          statusEl.textContent = `已填入 ${online.length} 条`;
+        } catch (err) {
+          statusEl.textContent = err?.message || '获取失败';
+        } finally {
+          fetchBtn.disabled = false;
+        }
+      });
+    }
     wordInput.focus();
     sheet.footer.querySelector('[data-cancel]').addEventListener('click', () => sheet.close());
     sheet.footer.querySelector('[data-save]').addEventListener('click', async () => {
@@ -528,13 +630,19 @@ export async function renderWordList(app) {
         return;
       }
       const patch = { word: nextWord, meaning: meaningInput.value.trim() };
+      let parsedPhrases = null;
       if (!sentence) {
         patch.phonetic = body.querySelector('#edit-phonetic').value.trim();
         patch.pos = body.querySelector('#edit-pos').value.trim();
         patch.note = body.querySelector('#edit-note').value.trim();
+        parsedPhrases = parseCollocationInput(body.querySelector('#edit-phrases')?.value || '');
+        patch.phrases = parsedPhrases;
       }
       try {
         await updateWordInBank(bankId, word.id, patch);
+        if (!sentence && parsedPhrases !== null) {
+          await saveWordCollocations(nextWord, parsedPhrases, { source: 'manual' });
+        }
         if (sentence) {
           invalidateSentenceAnalysis(word.word);
           invalidateSentenceAnalysis(nextWord);
@@ -573,6 +681,8 @@ export async function renderWordList(app) {
       <label class="field-label spaced" for="add-meaning">${sentence ? '中文翻译' : '释义（可选）'}</label>
       <input class="text-input" id="add-meaning" placeholder="${sentence ? '例如 猫在睡觉。' : '留空会尝试从词典补全'}" autocomplete="off" />
       ${sentence ? '' : `
+        <label class="field-label spaced" for="add-phrases">固定搭配（可选，每行一条）</label>
+        <textarea class="text-input colloc-textarea" id="add-phrases" rows="2" placeholder="例如：evade tax 逃税"></textarea>
         <label class="field-label spaced" for="add-phonetic">音标（可选）</label>
         <input class="text-input" id="add-phonetic" placeholder="例如 /ˈæpl/" autocomplete="off" />
         <label class="field-label spaced" for="add-pos">词性（可选）</label>
@@ -609,13 +719,18 @@ export async function renderWordList(app) {
           meaning = pos ? `${pos} ${entry.meaning}` : entry.meaning;
         }
       }
+      const parsedAddPhrases = sentence ? null : parseCollocationInput(body.querySelector('#add-phrases')?.value || '');
       const extra = sentence ? {} : {
         phonetic: body.querySelector('#add-phonetic').value.trim(),
         pos: body.querySelector('#add-pos').value.trim(),
         note: body.querySelector('#add-note').value.trim(),
+        ...(parsedAddPhrases?.length ? { phrases: parsedAddPhrases } : {}),
       };
       try {
         const res = await addWordToBank(bankId, { word, meaning, ...extra });
+        if (!sentence && parsedAddPhrases?.length) {
+          await saveWordCollocations(res.word.word, parsedAddPhrases, { source: 'manual' });
+        }
         sheet.close();
         toast(`已加入「${res.word.word}」${res.part ? ` · 第 ${res.part} 份` : ''}`);
         await app.refresh();

@@ -1,6 +1,6 @@
 # 七遍词（Qibianci）项目总览
 
-> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-22** 实测源码（`0.19.21`）与本地构建产物为准。
+> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-24** 实测源码（`0.19.22`）与本地构建产物为准。
 
 ## 一、项目身份与基线
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.21`（**R11.2.21**，易混词精度收紧 + 下划线高亮 + 简化卡片与 3 按钮栏 + 去重复标签） |
-| `versionCode` | `41` |
+| `versionName` | `0.19.22`（**R11.2.22**，修复翻牌易混词点击发音 Bug + 方案 A 固定搭配系统） |
+| `versionCode` | `42` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |
@@ -57,7 +57,7 @@
 | `android/app/src/main/cpp/` | C++ JNI 推理桥接（`qibianci_llm.cpp`）、`CMakeLists.txt`、`host-toolchain-zig.cmake.in` |
 | `android/app/src/test/java/com/qibianci/app/` | Android JVM 单元测试（`ModelOperationCoordinatorTest`、`ModelErrorCodesTest`） |
 | `third_party/` | `llama.cpp`（1.1.0 / `ggml` 1.1.1）与 `vulkan-headers` 源码 |
-| `tests/` | Vitest 前端单元测试（50 个文件，385 个用例） |
+| `tests/` | Vitest 前端单元测试（51 个文件，390 个用例） |
 | `scripts/` | 历史阶段 Playwright 冒烟脚本（15 个 `.mjs` 文件） |
 | `MODEL_CATALOG/` | `model-catalog.json`（与 `android/app/src/main/assets/model-catalog.json` 一致）及下载校验说明 |
 | `DIAGNOSTICS/`、`RELEASES/` | 诊断说明、APK 版本与 SHA-256 记录 |

@@ -33,6 +33,7 @@ import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 import { loadConfusableContext } from './confusableSheet.js';
+import { getWordCollocationsMap } from '../data/collocationsStore.js';
 
 /** 单次会话内防重；不跨会话残留。 */
 
@@ -144,10 +145,13 @@ export async function renderStudy(app) {
 
   let sentenceSpeaking = false;
   let confusableCtx = null;
+  let collocationsMap = null;
 
   const card = createCard({
     sentence,
+    bankId,
     getConfusableCtx: () => confusableCtx,
+    getCollocationsMap: () => collocationsMap,
     onAnswer: (rating, _w, meta) => handleAnswer(rating, meta),
     onMark: (word) => handleMark(word),
     onEdit: (word) => handleEdit(word),
@@ -181,6 +185,12 @@ export async function renderStudy(app) {
       .then((ctx) => {
         confusableCtx = ctx;
         card.refreshConfusables?.();
+      })
+      .catch(() => {});
+    getWordCollocationsMap()
+      .then((map) => {
+        collocationsMap = map;
+        card.refreshCollocations?.();
       })
       .catch(() => {});
   }
@@ -686,6 +696,13 @@ export async function renderStudy(app) {
       await updateWordMeaning(session.trackId, word.id, value);
       word.meaning = value;
       card.rerender();
+    }, {
+      collocationsMap: sentence ? null : (collocationsMap || {}),
+      sentence,
+      onCollocationsSaved: (nextMap) => {
+        collocationsMap = nextMap;
+        card.refreshCollocations?.();
+      },
     });
   }
 

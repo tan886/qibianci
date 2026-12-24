@@ -7,6 +7,10 @@ import {
   buildConfusableBoxHtml,
   wireConfusableBox,
 } from './confusableSheet.js';
+import {
+  buildCollocationBarHtml,
+  wireCollocationBar,
+} from './collocationSheet.js';
 
 const SPEAKER = `
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -106,6 +110,7 @@ export function createCard(options = {}) {
 
     if (state.expanded) {
       triggerRatingHaptic('unfamiliar').catch(() => {});
+      updateCollocationSlot();
       options.onExpand?.(state.word);
     }
   }
@@ -247,6 +252,7 @@ export function createCard(options = {}) {
                       <div class="cz-divider"></div>
                       <div class="big-card-center cz-back-scroll">
                         <div class="cz-meaning big-card-meaning">${esc(meaningText) || '<span class="muted">（暂无释义）</span>'}</div>
+                        <div class="cz-colloc-slot" data-cz-colloc-slot></div>
                         ${etym ? `<div class="cz-etym">${esc(etym)}</div>` : ''}
                         <div class="cz-cf-slot" data-cz-cf-slot></div>
                         ${hasExamples(word) ? `
@@ -283,9 +289,27 @@ export function createCard(options = {}) {
     `;
 
     bind();
+    updateCollocationSlot();
     updateConfusableSlot();
     updateInfo(state.info);
     if (state.spellMode) el.querySelector('.cz-spell-input')?.focus();
+  }
+
+  function updateCollocationSlot() {
+    if (options.sentence || state.peek || state.spellMode || !state.word?.word) return;
+    const slot = el.querySelector('[data-cz-colloc-slot]');
+    if (!slot) return;
+    const map = typeof options.getCollocationsMap === 'function' ? options.getCollocationsMap() : null;
+    if (!map) {
+      slot.innerHTML = '';
+      return;
+    }
+    slot.innerHTML = buildCollocationBarHtml(state.word, map, { limit: 2, showEditBtn: true });
+    wireCollocationBar(slot, state.word, map, {
+      bankId: options.bankId || '',
+      autoFetchIfEmpty: !!state.progress?.marked && state.expanded,
+      onChanged: () => updateCollocationSlot(),
+    });
   }
 
   function updateConfusableSlot() {
@@ -533,6 +557,7 @@ export function createCard(options = {}) {
     setSpell,
     updateInfo,
     refreshConfusables: updateConfusableSlot,
+    refreshCollocations: updateCollocationSlot,
     get word() { return state.word; },
     get progress() { return state.progress; },
     get isPeek() { return state.peek; },

@@ -6797,6 +6797,7 @@ html[data-glass="1"][data-theme="light"] .home-dock-glass {
 }
 
 .mc-flip-card.flipped .mc-flip-front {
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -6806,6 +6807,7 @@ html[data-glass="1"][data-theme="light"] .home-dock-glass {
 }
 
 .mc-flip-card.flipped .mc-flip-back {
+  z-index: 3;
   pointer-events: auto;
 }
 
@@ -7954,4 +7956,170 @@ html[data-motion="off"] .settings-drawer-head {
 .mc-outcome-tag.familiar {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+/* ---------- 0.19.22 固定搭配轻短语条 & 编辑抽屉 ---------- */
+.mc-colloc-slot,
+.cz-colloc-slot {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.mc-colloc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mc-colloc-bar.is-empty {
+  margin-top: -2px;
+}
+
+.mc-colloc-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--divider);
+  background: var(--card-2);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.mc-colloc-chip:active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.mc-colloc-en {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.mc-colloc-zh {
+  font-size: 11px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-colloc-edit-btn,
+.mc-colloc-quiet-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px dashed var(--divider);
+  background: transparent;
+  color: var(--hint);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mc-colloc-edit-btn {
+  border-style: solid;
+  padding: 3px 7px;
+}
+
+.colloc-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.colloc-textarea {
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.colloc-fetch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.colloc-status {
+  font-size: 11.5px;
+}
+
+.colloc-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 36vh;
+  overflow-y: auto;
+}
+
+.colloc-cand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--card-2);
+  border: 1px solid var(--divider);
+}
+
+.colloc-cand-row.is-added {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.colloc-cand-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.colloc-cand-en {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.colloc-cand-zh {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.colloc-hint {
+  font-size: 11.5px;
+}
+
+.wl-colloc-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.wl-colloc-chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--divider);
+  background: var(--card-2);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.wl-colloc-chip span {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.wl-colloc-act {
+  font-size: 11px;
+  font-weight: 700;
 }

@@ -34,6 +34,14 @@ import {
   buildConfusableBoxHtml,
   wireConfusableBox,
 } from './confusableSheet.js';
+import {
+  getWordCollocationsMap,
+  batchImportCollocationsForWords,
+} from '../data/collocationsStore.js';
+import {
+  buildCollocationBarHtml,
+  wireCollocationBar,
+} from './collocationSheet.js';
 import { enrichWords } from '../data/dict.js';
 import { getSettings, saveSettings } from '../data/settings.js';
 import {
@@ -171,6 +179,7 @@ function buildBigFrontHtml(cardMode, display, copy) {
 
 function buildBigBackHtml(cardMode, display) {
   const noteHtml = display.note ? `<div class="mc-note">${esc(display.note)}</div>` : '';
+  const collocSlot = '<div class="mc-colloc-slot" data-mc-colloc-slot></div>';
   const cfSlot = '<div class="mc-cf-slot" data-mc-cf-slot></div>';
   if (cardMode === 'cn-en') {
     return `
@@ -182,6 +191,7 @@ function buildBigBackHtml(cardMode, display) {
       <div class="big-card-center cz-back-scroll">
         <div class="big-card-word">${esc(display.word)}</div>
         ${display.phonetic ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
+        ${collocSlot}
         ${noteHtml}
         ${cfSlot}
       </div>
@@ -199,6 +209,7 @@ function buildBigBackHtml(cardMode, display) {
         <div class="big-card-word">${esc(display.word)}</div>
         ${display.phonetic ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
         <div class="big-card-sub-meaning">${formatMeaningHtml(display)}</div>
+        ${collocSlot}
         ${noteHtml}
         ${cfSlot}
       </div>
@@ -213,6 +224,7 @@ function buildBigBackHtml(cardMode, display) {
     <div class="cz-divider"></div>
     <div class="big-card-center cz-back-scroll">
       <div class="big-card-meaning">${formatMeaningHtml(display)}</div>
+      ${collocSlot}
       ${noteHtml}
       ${cfSlot}
     </div>
@@ -266,15 +278,17 @@ export async function renderMemoryCheck(app) {
   });
 
   await syncUnitHardMarksToUnifiedBank().catch(() => {});
-  const [allBanks, initialHardInfo, initialMetaMap, initialPairsMap, settings, currentBankId] = await Promise.all([
+  const [allBanks, initialHardInfo, initialMetaMap, initialPairsMap, initialCollocMap, settings, currentBankId] = await Promise.all([
     listBanks(),
     getUnifiedHardBank(),
     getHardMetaMap(),
     getConfusablePairsMap(),
+    getWordCollocationsMap(),
     getSettings(),
     app.getCurrentBankId(),
   ]);
   if (disposed) return;
+  let collocationsMap = initialCollocMap || {};
 
   const unitBanks = filterSelectableUnitBanks(allBanks, initialHardInfo?.bank?.id || '');
   const unitEntries = await Promise.all(
@@ -440,6 +454,7 @@ export async function renderMemoryCheck(app) {
               <small>到期观察词优先出题 · 难词复测默认 ${hardSecText} 秒（超过 ${(state.hardTimeoutSec * HESITATE_TIME_RATIO).toFixed(1)}s 记为勉强）</small>
             </div>
             <div class="mc-hard-banner-actions">
+              ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="import-hard-colloc">⚡ 导入搭配</button>' : ''}
               ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="open-hard">查看</button>' : ''}
               ${dueAndHardCount > 0 ? `<button class="mini-chip active" type="button" data-action="start-hard-review">复测(${dueAndHardCount})</button>` : ''}
               ${tiers.waitingWatchList.length > 0 ? `<button class="mini-chip" type="button" data-action="start-hard-all">含未到期(${hardWords.length})</button>` : ''}
@@ -571,6 +586,28 @@ export async function renderMemoryCheck(app) {
       if (!state.hardInfo?.bank?.id) return;
       await app.setCurrentBankId(state.hardInfo.bank.id);
       app.navigate('wordlist');
+    });
+
+    app.root.querySelector('[data-action="import-hard-colloc"]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (btn.disabled || !hardWords.length) return;
+      btn.disabled = true;
+      const orig = btn.textContent;
+      btn.textContent = '导入中…';
+      try {
+        const res = await batchImportCollocationsForWords(hardWords, {
+          onProgress: ({ done, total }) => {
+            if (!disposed) btn.textContent = `导入中 ${done}/${total}`;
+          },
+        });
+        collocationsMap = res.collocationsMap || collocationsMap;
+        toast(`搭配导入完成：内置 ${res.builtinCount}、联网 ${res.onlineCount}${res.failedCount ? `，失败 ${res.failedCount}` : ''}`);
+      } catch (err) {
+        toast(err?.message || '批量导入失败');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
     });
 
     app.root.querySelectorAll('[data-mode]').forEach((btn) => {
@@ -1095,6 +1132,21 @@ export async function renderMemoryCheck(app) {
     const actionsEl = app.root.querySelector('[data-actions]');
 
     const speakCurrent = () => speak(display.word);
+
+    const mountCollocationSlot = () => {
+      const slot = app.root.querySelector('[data-mc-colloc-slot]');
+      if (!slot) return;
+      slot.innerHTML = buildCollocationBarHtml(display, collocationsMap, { limit: 2, showEditBtn: true });
+      wireCollocationBar(slot, display, collocationsMap, {
+        bankId: item.bankId || (hardElim ? state.hardInfo?.bank?.id || '' : ''),
+        autoFetchIfEmpty: hardElim && !item.isConfusableCompanion,
+        onChanged: (nextMap) => {
+          if (nextMap) collocationsMap = nextMap;
+          mountCollocationSlot();
+        },
+      });
+    };
+    mountCollocationSlot();
 
     const mountConfusableSlot = () => {
       const slot = app.root.querySelector('[data-mc-cf-slot]');

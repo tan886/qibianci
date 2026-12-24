@@ -875,6 +875,7 @@ export async function updateWordInBank(bankId, wordId, patch = {}) {
     if (patch.phonetic != null) target.phonetic = String(patch.phonetic || '').trim();
     if (patch.pos != null) target.pos = String(patch.pos || '').trim();
     if (patch.note != null) target.note = String(patch.note || '').trim();
+    if (patch.phrases !== undefined) target.phrases = patch.phrases;
   };
 
   apply(word);

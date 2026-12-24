@@ -28,6 +28,7 @@ import { openSentenceWordSheet } from './sentenceLookup.js';
 import { openSentenceGrammarSheet } from './sentenceGrammar.js';
 import { mountAiFab, unmountAiFab, setWordAiContext } from './aiFab.js';
 import { loadConfusableContext } from './confusableSheet.js';
+import { getWordCollocationsMap } from '../data/collocationsStore.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -179,11 +180,14 @@ function runSession({
 
   let sentenceSpeaking = false;
   let confusableCtx = null;
+  let collocationsMap = null;
 
   const card = createCard({
     spell,
     sentence,
+    bankId: bank?.id || '',
     getConfusableCtx: () => confusableCtx,
+    getCollocationsMap: () => collocationsMap,
     onAnswer: (rating, _w, meta) => handleAnswer(rating, meta),
     onKnown: () => handleKnown(),
     onUndo: () => handleUndo(),
@@ -221,6 +225,12 @@ function runSession({
       .then((ctx) => {
         confusableCtx = ctx;
         card.refreshConfusables?.();
+      })
+      .catch(() => {});
+    getWordCollocationsMap()
+      .then((map) => {
+        collocationsMap = map;
+        card.refreshCollocations?.();
       })
       .catch(() => {});
   }
@@ -516,6 +526,13 @@ function runSession({
       await updateWordMeaning(track.trackId, word.id, value);
       word.meaning = value;
       card.rerender();
+    }, {
+      collocationsMap: sentence ? null : (collocationsMap || {}),
+      sentence,
+      onCollocationsSaved: (nextMap) => {
+        collocationsMap = nextMap;
+        card.refreshCollocations?.();
+      },
     });
   }
 

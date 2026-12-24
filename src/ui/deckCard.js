@@ -42,6 +42,14 @@ const BYPASS_SELECTOR = [
   '[data-act="example"]',
   '[data-act="mark"]',
   '[data-act="grammar"]',
+  '[data-confusable-box]',
+  '[data-cf-speak]',
+  '[data-cf-quick-bind]',
+  '[data-cf-unbind]',
+  '[data-cf-open-bind]',
+  '[data-collocation-box]',
+  '[data-colloc-speak]',
+  '[data-colloc-edit]',
 ].join(',');
 
 /**
@@ -280,7 +288,7 @@ export function attachDeckController({
 
     if (axis !== 'x') {
       axis = '';
-      if (!cancelled && Math.hypot(dx, dy) < 10) {
+      if (!cancelled && Math.hypot(dx, dy) < 10 && !downTarget?.closest?.(BYPASS_SELECTOR)) {
         onTapFlip?.({ target: downTarget });
       }
       return;

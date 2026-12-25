@@ -1,8 +1,8 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
 > **当前源码基线**：**`0.19.23`**（`R11.2.23` / `versionCode 43`）｜`applicationId`：`com.qibianci.app`
-> **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，仓库可见性：**Private**）
-> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-24** 当前源码与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
+> **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，当前 API 实测可见性：**Public**；历史文档曾记载早期为 Private）
+> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-25** 当前源码、双 DeepSeek 历史档案整合审计与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
@@ -10,9 +10,22 @@
 | 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（含 OkHttp WebDAV、AppIcon & 原生 AlarmClock 提醒插件）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管于 `qibianci-android-github-artifacts/signing/`，证书 SHA-256 `738c7b68...`，`v2+v3` 签名，R9–R11.2.23 同证书可覆盖升级） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`，`v2+v3` 签名，Stage 2–R11.2.23 全系列同证书） |
 | 自动化测试 | 前端 Vitest **52 文件 / 395 用例通过**；Android JVM JUnit **17 用例** |
 | 最新测试包 | `qibianci-r11.2.23.apk`（`19,113,061` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+
+---
+
+## 0. 版本发布与历史档案总入口
+
+| 导航入口 | 直达链接 / 文档 | 说明 |
+|---|---|---|
+| **最新稳定版本** | [`v0.19.23` (`R11.2.23 / vc43`)](https://github.com/tan886/qibianci/releases/tag/v0.19.23) | `qibianci-r11.2.23.apk`（`19,113,061` B，SHA-256 `2a807137...`，同证书直接覆盖升级） |
+| **完整历史版本** | [docs/history/VERSION_LEDGER.md](docs/history/VERSION_LEDGER.md) · [VERSION_HISTORY.md](VERSION_HISTORY.md) | 覆盖 `Stage 1` → `Stage 2–7` → `R1–R10` → `0.18.x` → `0.19.0–0.19.23` 共 **45 条记录**（42 正式版 + 3 非正式记录） |
+| **历史 APK 下载** | [GitHub Releases 总页](https://github.com/tan886/qibianci/releases) · [docs/history/RELEASE_HISTORY.md](docs/history/RELEASE_HISTORY.md) | 当前在线 23 个 Release；20 个早期历史版本已于本地完成孤立分支与草稿准备（见 [RELEASE_BACKFILL_PLAN.md](RELEASE_BACKFILL_PLAN.md)）。**严禁直接安装低 `versionCode` 旧包覆盖降级** |
+| **项目开发历程** | [docs/history/PROJECT_HISTORY.md](docs/history/PROJECT_HISTORY.md) · [FEATURE_MATRIX.md](docs/history/FEATURE_MATRIX.md) | 四阶段演进路线图与三棒档案（第一 DeepSeek → 第二 DeepSeek → GitHub）衔接说明 |
+| **技术文档入口** | [ARCHITECTURE.md](ARCHITECTURE.md) · [BUILD_GUIDE.md](BUILD_GUIDE.md) · [FEATURE_STATUS.md](FEATURE_STATUS.md) · [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) · [docs/history/INDEX.md](docs/history/INDEX.md) | 架构、构建、测试台账（[TEST_HISTORY.md](docs/history/TEST_HISTORY.md)）、源码索引（[SOURCE_CODE_INDEX.md](docs/history/SOURCE_CODE_INDEX.md)）、缺失清单（[MISSING_ASSETS.md](docs/history/MISSING_ASSETS.md)）与审计报告（[FINAL_HISTORY_AUDIT.md](FINAL_HISTORY_AUDIT.md) / [FINAL_RELEASE_AUDIT.md](FINAL_RELEASE_AUDIT.md)） |
+| **问题反馈入口** | [GitHub Issues](https://github.com/tan886/qibianci/issues) · [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · [docs/history/BUG_HISTORY.md](docs/history/BUG_HISTORY.md) | 反馈问题建议同时在 APP 内「设置 → 三端诊断中心」导出日志（自动脱敏，不含 API 密钥与网盘密码） |
 
 ---
 

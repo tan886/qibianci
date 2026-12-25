@@ -134,6 +134,30 @@ else
   echo "  [created] v0.19.1"
 fi
 
+
+echo "==> 3a. 幂等补充已有 Release 缺失的源码包与校验文件（绝不覆盖/删除旧附件）"
+upload_if_missing() {
+  local tag="$1"
+  local file="$2"
+  local fname
+  fname="$(basename "$file")"
+  if [[ ! -f "$file" ]]; then
+    echo "  [warn] missing supplement file: $file"
+    return 0
+  fi
+  if gh release view "$tag" -R "$REPO" --json assets --jq '.assets[].name' | grep -Fxq "$fname"; then
+    echo "  [skip] $tag already has $fname"
+  else
+    gh release upload "$tag" -R "$REPO" "$file"
+    echo "  [uploaded] $tag <- $fname"
+  fi
+}
+upload_if_missing "v0.19.2" "$STAGING_DIR/supplements/v0.19.2/qibianci-r11.2.2-source.zip"
+upload_if_missing "v0.19.2" "$STAGING_DIR/supplements/v0.19.2/SHA256SUMS.txt"
+upload_if_missing "v0.19.3" "$STAGING_DIR/supplements/v0.19.3/SHA256SUMS.txt"
+upload_if_missing "v0.19.4" "$STAGING_DIR/supplements/v0.19.4/SHA256SUMS.txt"
+upload_if_missing "v0.19.5" "$STAGING_DIR/supplements/v0.19.5/SHA256SUMS.txt"
+
 echo "==> 3. 无损规范化已有 23 个 Releases 正文（原文已折叠保留，不删除旧附件）"
 gh release edit "v0.19.23" -R "$REPO" --notes-file "$SCRIPT_DIR/existing_revisions/v0.19.23.md" --latest=true
 gh release edit "v0.19.22" -R "$REPO" --notes-file "$SCRIPT_DIR/existing_revisions/v0.19.22.md" --latest=false

@@ -22,10 +22,62 @@
 |---|---|---|
 | **最新稳定版本** | [`v0.19.23` (`R11.2.23 / vc43`)](https://github.com/tan886/qibianci/releases/tag/v0.19.23) | `qibianci-r11.2.23.apk`（`19,113,061` B，SHA-256 `2a807137...`，同证书直接覆盖升级） |
 | **完整历史版本** | [docs/history/VERSION_LEDGER.md](docs/history/VERSION_LEDGER.md) · [VERSION_HISTORY.md](VERSION_HISTORY.md) | 覆盖 `Stage 1` → `Stage 2–7` → `R1–R10` → `0.18.x` → `0.19.0–0.19.23` 共 **45 条记录**（42 正式版 + 3 非正式记录） |
-| **历史 APK 下载** | [GitHub Releases 总页](https://github.com/tan886/qibianci/releases) · [docs/history/RELEASE_HISTORY.md](docs/history/RELEASE_HISTORY.md) | **当前在线 43 个 Release**（42 个独立正式版本 + 1 个历史归档合集 `archive-r9-to-r11.2.1`，`Latest` 为 `v0.19.23 / vc43`；20 个早期历史版本已于 `2026-12-26` 完成补录，其中 `Stage 2 / Stage 4 / 0.18.0 / 0.19.0` 仅含 APK 缺精确源码，详见 [RELEASE_POST_BACKFILL_AUDIT.md](RELEASE_POST_BACKFILL_AUDIT.md) 与 [RELEASE_BACKFILL_PLAN.md](RELEASE_BACKFILL_PLAN.md)）。**严禁直接安装低 `versionCode` 旧包覆盖降级** |
+| **历史 APK 下载** | [GitHub Releases 总页](https://github.com/tan886/qibianci/releases) · [按 `versionCode` 排序索引](docs/history/VERSION_INDEX_BY_VC.md) · [排序审计](docs/history/RELEASES_SORT_AUDIT.md) · [docs/history/RELEASE_HISTORY.md](docs/history/RELEASE_HISTORY.md) | **当前在线 43 个 Release**（42 个独立正式版本 + 1 个历史归档合集 `archive-r9-to-r11.2.1`，`Latest` 为 `v0.19.23 / vc43`；20 个早期历史版本已于 `2026-12-26` 完成补录，其中 `Stage 2 / Stage 4 / 0.18.0 / 0.19.0` 仅含 APK 缺精确源码，详见 [RELEASE_POST_BACKFILL_AUDIT.md](RELEASE_POST_BACKFILL_AUDIT.md) 与 [RELEASE_BACKFILL_PLAN.md](RELEASE_BACKFILL_PLAN.md)）。**严禁直接安装低 `versionCode` 旧包覆盖降级** |
 | **项目开发历程** | [docs/history/PROJECT_HISTORY.md](docs/history/PROJECT_HISTORY.md) · [FEATURE_MATRIX.md](docs/history/FEATURE_MATRIX.md) | 四阶段演进路线图与三棒档案（第一 DeepSeek → 第二 DeepSeek → GitHub）衔接说明 |
 | **技术文档入口** | [ARCHITECTURE.md](ARCHITECTURE.md) · [BUILD_GUIDE.md](BUILD_GUIDE.md) · [FEATURE_STATUS.md](FEATURE_STATUS.md) · [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) · [docs/history/INDEX.md](docs/history/INDEX.md) | 架构、构建、测试台账（[TEST_HISTORY.md](docs/history/TEST_HISTORY.md)）、源码索引（[SOURCE_CODE_INDEX.md](docs/history/SOURCE_CODE_INDEX.md)）、缺失清单（[MISSING_ASSETS.md](docs/history/MISSING_ASSETS.md)）与审计报告（[RELEASE_POST_BACKFILL_AUDIT.md](RELEASE_POST_BACKFILL_AUDIT.md) / [FINAL_RELEASE_AUDIT.md](FINAL_RELEASE_AUDIT.md) / [FINAL_HISTORY_AUDIT.md](FINAL_HISTORY_AUDIT.md)） |
 | **问题反馈入口** | [GitHub Issues](https://github.com/tan886/qibianci/issues) · [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · [docs/history/BUG_HISTORY.md](docs/history/BUG_HISTORY.md) | 反馈问题建议同时在 APP 内「设置 → 三端诊断中心」导出日志（自动脱敏，不含 API 密钥与网盘密码） |
+
+### 0.1 完整历史版本索引（按 `versionCode` 从大到小：`43 → 1`）
+
+> **关于 GitHub Releases 页面排序的说明**：GitHub 原生 `/releases` 页面固定按 Tag 的 `created_at` 倒序排列、不支持修改历史发布时间或按 `versionCode` 排序（详见 [docs/history/RELEASES_SORT_AUDIT.md](docs/history/RELEASES_SORT_AUDIT.md)），导致 `2026-12-17` 同批创建的 6 条记录（`archive-r9-to-r11.2.1` + `v0.19.2–v0.19.6`）在原生页面呈逆序显示。为避免删改历史 Tag/Release，请直接通过下表或 [docs/history/VERSION_INDEX_BY_VC.md](docs/history/VERSION_INDEX_BY_VC.md) 按真实 `versionCode` 降序浏览：
+
+| `vc` | 版本号 | 阶段标识 | Release 链接 | 原始日期 | 源码状态 |
+|---:|---|---|---|---|---|
+| `43` | `0.19.23` | R11.2.23 | [`v0.19.23`](https://github.com/tan886/qibianci/releases/tag/v0.19.23) **`Latest`** | `2026-12-24` | Git 完整源码 |
+| `42` | `0.19.22` | R11.2.22 | [`v0.19.22`](https://github.com/tan886/qibianci/releases/tag/v0.19.22) | `2026-12-24` | Git 完整源码 |
+| `41` | `0.19.21` | R11.2.21 | [`v0.19.21`](https://github.com/tan886/qibianci/releases/tag/v0.19.21) | `2026-12-22` | Git 完整源码 |
+| `40` | `0.19.20` | R11.2.20 | [`v0.19.20`](https://github.com/tan886/qibianci/releases/tag/v0.19.20) | `2026-12-22` | Git 完整源码 |
+| `39` | `0.19.19` | R11.2.19 | [`v0.19.19`](https://github.com/tan886/qibianci/releases/tag/v0.19.19) | `2026-12-20` | Git 完整源码 |
+| `38` | `0.19.18` | R11.2.18 | [`v0.19.18`](https://github.com/tan886/qibianci/releases/tag/v0.19.18) | `2026-12-20` | Git 完整源码 |
+| `37` | `0.19.17` | R11.2.17 | [`v0.19.17`](https://github.com/tan886/qibianci/releases/tag/v0.19.17) | `2026-12-20` | Git 完整源码 |
+| `36` | `0.19.16` | R11.2.16 | [`v0.19.16`](https://github.com/tan886/qibianci/releases/tag/v0.19.16) | `2026-12-20` | Git 完整源码 |
+| `35` | `0.19.15` | R11.2.15 | [`v0.19.15`](https://github.com/tan886/qibianci/releases/tag/v0.19.15) | `2026-12-19` | Git 完整源码 |
+| `34` | `0.19.14` | R11.2.14 | [`v0.19.14`](https://github.com/tan886/qibianci/releases/tag/v0.19.14) | `2026-12-19` | Git 完整源码 |
+| `33` | `0.19.13` | R11.2.13 | [`v0.19.13`](https://github.com/tan886/qibianci/releases/tag/v0.19.13) | `2026-12-19` | Git 完整源码 |
+| `32` | `0.19.12` | R11.2.12 | [`v0.19.12`](https://github.com/tan886/qibianci/releases/tag/v0.19.12) | `2026-12-19` | Git 完整源码 |
+| `31` | `0.19.11` | R11.2.11 | [`v0.19.11`](https://github.com/tan886/qibianci/releases/tag/v0.19.11) | `2026-12-19` | Git 完整源码 |
+| `30` | `0.19.10` | R11.2.10 | [`v0.19.10`](https://github.com/tan886/qibianci/releases/tag/v0.19.10) | `2026-12-19` | Git 完整源码 |
+| `29` | `0.19.9` | R11.2.9 | [`v0.19.9`](https://github.com/tan886/qibianci/releases/tag/v0.19.9) | `2026-12-19` | Git 完整源码 |
+| `28` | `0.19.8` | R11.2.8 | [`v0.19.8`](https://github.com/tan886/qibianci/releases/tag/v0.19.8) | `2026-12-19` | Git 完整源码 |
+| `27` | `0.19.7` | R11.2.7 | [`v0.19.7`](https://github.com/tan886/qibianci/releases/tag/v0.19.7) | `2026-12-19` | Git 完整源码 |
+| `26` | `0.19.6` | R11.2.6 | [`v0.19.6`](https://github.com/tan886/qibianci/releases/tag/v0.19.6) | `2026-12-17` | Git 完整源码 |
+| `25` | `0.19.5` | R11.2.5 | [`v0.19.5`](https://github.com/tan886/qibianci/releases/tag/v0.19.5) | `2026-12-17` | Git 完整源码 |
+| `24` | `0.19.4` | R11.2.4 | [`v0.19.4`](https://github.com/tan886/qibianci/releases/tag/v0.19.4) | `2026-12-11` | Git 完整源码 |
+| `23` | `0.19.3` | R11.2.3 | [`v0.19.3`](https://github.com/tan886/qibianci/releases/tag/v0.19.3) | `2026-12-10` | Git 完整源码 |
+| `22` | `0.19.2` | R11.2.2 | [`v0.19.2`](https://github.com/tan886/qibianci/releases/tag/v0.19.2) | `2026-12-10` | Git + 补传 ZIP |
+| `21` | `0.19.1` | R11.2.1 | [`v0.19.1`](https://github.com/tan886/qibianci/releases/tag/v0.19.1) | `2026-11-30` | 净化源码 ZIP |
+| `20` | `0.19.0` | R11.2 | [`v0.19.0`](https://github.com/tan886/qibianci/releases/tag/v0.19.0) | `2026-11-30` | **原始源码未找到** |
+| `19` | `0.18.1` | R11.1 | [`v0.18.1`](https://github.com/tan886/qibianci/releases/tag/v0.18.1) | `2026-11-30` | 净化源码 ZIP |
+| `18` | `0.18.0` | R11-fix1 | [`v0.18.0`](https://github.com/tan886/qibianci/releases/tag/v0.18.0) | `2026-11-30` | **原始源码未找到** |
+| `17` | `0.17.0` | R10 | [`v0.17.0`](https://github.com/tan886/qibianci/releases/tag/v0.17.0) | `2026-11-29` | 净化源码 ZIP（双包） |
+| `16` | `0.16.0` | R9 | [`v0.16.0`](https://github.com/tan886/qibianci/releases/tag/v0.16.0) | `2026-11-29` | 净化源码 ZIP |
+| `15` | `0.15.0` | R8 | [`v0.15.0`](https://github.com/tan886/qibianci/releases/tag/v0.15.0) | `2026-11-29` | 净化源码 ZIP |
+| `14` | `0.14.0` | R7 | [`v0.14.0`](https://github.com/tan886/qibianci/releases/tag/v0.14.0) | `2026-11-26` | 净化源码 ZIP |
+| `13` | `0.13.0` | R6 | [`v0.13.0`](https://github.com/tan886/qibianci/releases/tag/v0.13.0) | `2026-11-25` | 净化源码 ZIP |
+| `12` | `0.12.0` | R5 | [`v0.12.0`](https://github.com/tan886/qibianci/releases/tag/v0.12.0) | `2026-11-23` | 净化源码 ZIP |
+| `11` | `0.11.0` | R4 | [`v0.11.0`](https://github.com/tan886/qibianci/releases/tag/v0.11.0) | `2026-11-23` | 净化源码 ZIP |
+| `10` | `0.10.0` | R3 | [`v0.10.0`](https://github.com/tan886/qibianci/releases/tag/v0.10.0) | `2026-11-23` | 净化源码 ZIP |
+| `9` | `0.9.0` | R2 | [`v0.9.0`](https://github.com/tan886/qibianci/releases/tag/v0.9.0) | `2026-11-23` | 净化源码 ZIP |
+| `8` | `0.8.0` | R1 | [`v0.8.0`](https://github.com/tan886/qibianci/releases/tag/v0.8.0) | `2026-11-23` | 净化源码 ZIP |
+| `7` | `0.7.0` | Stage 7 | [`v0.7.0`](https://github.com/tan886/qibianci/releases/tag/v0.7.0) | `2026-11-22` | 净化源码 ZIP |
+| `6` | `0.6.0` | Stage 6 | [`v0.6.0`](https://github.com/tan886/qibianci/releases/tag/v0.6.0) | `2026-11-22` | 净化源码 ZIP |
+| `5` | `0.5.0` | Stage 5 | [`v0.5.0`](https://github.com/tan886/qibianci/releases/tag/v0.5.0) | `2026-11-22` | 净化源码 ZIP |
+| `4` | `0.4.0` | Stage 4 | [`v0.4.0`](https://github.com/tan886/qibianci/releases/tag/v0.4.0) | `2026-11-22` | **原始源码未找到** |
+| `3` | `0.3.0` | Stage 3 | [`v0.3.0`](https://github.com/tan886/qibianci/releases/tag/v0.3.0) *(`vc2` 跳号)* | `2026-11-22` | 净化源码 ZIP |
+| `1` | `1.0` | Stage 2 | [`stage2-v1.0`](https://github.com/tan886/qibianci/releases/tag/stage2-v1.0) | `2026-11-22` | **原始源码未找到** |
+
+- **历史归档合集（单独列出，不混入正式版本顺序）**：[`archive-r9-to-r11.2.1`](https://github.com/tan886/qibianci/releases/tag/archive-r9-to-r11.2.1)（`vc 16–21`，内含 `R9–R11.2.1` 共 6 个原版 APK，与对应独立正式版逐字节一致）
+- **同 `versionCode` / 跳号 / 无 `versionCode` 非正式记录（未建 Release）**：`vc2` 历史跳号（不存在）；`R11-0 初版`（同 `vc18`，被 `R11-fix1` 替代）；`R11 WIP`（同 `vc17` 未升版，不可编译）；`Stage 1`（无 `vc`、无源码/APK 原型）
 
 ---
 

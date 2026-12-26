@@ -34,6 +34,7 @@
 | [`GITHUB_AUDIT.md`](GITHUB_AUDIT.md) | **2026-12-25 发布前历史快照**（补建前 23 Releases 状态与 `v0.19.9` 七项专项核查原件） |
 | [`../../FINAL_RELEASE_AUDIT.md`](../../FINAL_RELEASE_AUDIT.md) | **2026-12-26 发布后最终审计报告**（线上 43 个 Releases 全量状态） |
 | [`../../RELEASE_POST_BACKFILL_AUDIT.md`](../../RELEASE_POST_BACKFILL_AUDIT.md) | **2026-12-26 发布后完整核验报告**（明确区分已确认 / 待核实 / 缺失项目） |
+| [`RELEASES_NORMALIZATION_REPORT.md`](RELEASES_NORMALIZATION_REPORT.md) | **2026-12-26 全历史 43 条 Releases 标题与 5 段式正文规范化报告**（108/108 附件零变动验收） |
 | [`MISSING_ASSETS.md`](MISSING_ASSETS.md) | 已找回资料、永久缺失资料与安全排除项清单 |
 | [`SOURCE_CODE_INDEX.md`](SOURCE_CODE_INDEX.md) | 孤立归档分支 Tag、源码包 SHA-256 与 CP437→UTF-8 编码说明 |
 | [`TEST_HISTORY.md`](TEST_HISTORY.md) | Vitest / Playwright / JUnit / 真机四级测试演进台账 |

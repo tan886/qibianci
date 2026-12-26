@@ -2,7 +2,7 @@
 
 > **当前源码基线**：**`0.19.23`**（`R11.2.23` / `versionCode 43`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，当前 API 实测可见性：**Public**；历史文档曾记载早期为 Private）
-> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-25** 当前源码、双 DeepSeek 历史档案整合审计与实测构建结果，并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
+> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-26** 当前源码、线上 **43 个 GitHub Releases** 发布后审计结果（含双 DeepSeek 历史档案整合），并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
@@ -11,7 +11,7 @@
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
 | 调试签名 | `qibianci-debug.keystore`（仓外保管，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`，`v2+v3` 签名，Stage 2–R11.2.23 全系列同证书） |
-| 自动化测试 | 前端 Vitest **52 文件 / 395 用例通过**；Android JVM JUnit **17 用例** |
+| 自动化测试 | 前端 Vitest **52 文件 / 395 用例通过**；Android 项目 JVM JUnit **17 用例**（另含模板 1 用例） |
 | 最新测试包 | `qibianci-r11.2.23.apk`（`19,113,061` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
@@ -22,9 +22,9 @@
 |---|---|---|
 | **最新稳定版本** | [`v0.19.23` (`R11.2.23 / vc43`)](https://github.com/tan886/qibianci/releases/tag/v0.19.23) | `qibianci-r11.2.23.apk`（`19,113,061` B，SHA-256 `2a807137...`，同证书直接覆盖升级） |
 | **完整历史版本** | [docs/history/VERSION_LEDGER.md](docs/history/VERSION_LEDGER.md) · [VERSION_HISTORY.md](VERSION_HISTORY.md) | 覆盖 `Stage 1` → `Stage 2–7` → `R1–R10` → `0.18.x` → `0.19.0–0.19.23` 共 **45 条记录**（42 正式版 + 3 非正式记录） |
-| **历史 APK 下载** | [GitHub Releases 总页](https://github.com/tan886/qibianci/releases) · [docs/history/RELEASE_HISTORY.md](docs/history/RELEASE_HISTORY.md) | 当前在线 23 个 Release；20 个早期历史版本已于本地完成孤立分支与草稿准备（见 [RELEASE_BACKFILL_PLAN.md](RELEASE_BACKFILL_PLAN.md)）。**严禁直接安装低 `versionCode` 旧包覆盖降级** |
+| **历史 APK 下载** | [GitHub Releases 总页](https://github.com/tan886/qibianci/releases) · [docs/history/RELEASE_HISTORY.md](docs/history/RELEASE_HISTORY.md) | **当前在线 43 个 Release**（42 个独立正式版本 + 1 个历史归档合集 `archive-r9-to-r11.2.1`，`Latest` 为 `v0.19.23 / vc43`；20 个早期历史版本已于 `2026-12-26` 完成补录，其中 `Stage 2 / Stage 4 / 0.18.0 / 0.19.0` 仅含 APK 缺精确源码，详见 [RELEASE_POST_BACKFILL_AUDIT.md](RELEASE_POST_BACKFILL_AUDIT.md) 与 [RELEASE_BACKFILL_PLAN.md](RELEASE_BACKFILL_PLAN.md)）。**严禁直接安装低 `versionCode` 旧包覆盖降级** |
 | **项目开发历程** | [docs/history/PROJECT_HISTORY.md](docs/history/PROJECT_HISTORY.md) · [FEATURE_MATRIX.md](docs/history/FEATURE_MATRIX.md) | 四阶段演进路线图与三棒档案（第一 DeepSeek → 第二 DeepSeek → GitHub）衔接说明 |
-| **技术文档入口** | [ARCHITECTURE.md](ARCHITECTURE.md) · [BUILD_GUIDE.md](BUILD_GUIDE.md) · [FEATURE_STATUS.md](FEATURE_STATUS.md) · [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) · [docs/history/INDEX.md](docs/history/INDEX.md) | 架构、构建、测试台账（[TEST_HISTORY.md](docs/history/TEST_HISTORY.md)）、源码索引（[SOURCE_CODE_INDEX.md](docs/history/SOURCE_CODE_INDEX.md)）、缺失清单（[MISSING_ASSETS.md](docs/history/MISSING_ASSETS.md)）与审计报告（[FINAL_HISTORY_AUDIT.md](FINAL_HISTORY_AUDIT.md) / [FINAL_RELEASE_AUDIT.md](FINAL_RELEASE_AUDIT.md)） |
+| **技术文档入口** | [ARCHITECTURE.md](ARCHITECTURE.md) · [BUILD_GUIDE.md](BUILD_GUIDE.md) · [FEATURE_STATUS.md](FEATURE_STATUS.md) · [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) · [docs/history/INDEX.md](docs/history/INDEX.md) | 架构、构建、测试台账（[TEST_HISTORY.md](docs/history/TEST_HISTORY.md)）、源码索引（[SOURCE_CODE_INDEX.md](docs/history/SOURCE_CODE_INDEX.md)）、缺失清单（[MISSING_ASSETS.md](docs/history/MISSING_ASSETS.md)）与审计报告（[RELEASE_POST_BACKFILL_AUDIT.md](RELEASE_POST_BACKFILL_AUDIT.md) / [FINAL_RELEASE_AUDIT.md](FINAL_RELEASE_AUDIT.md) / [FINAL_HISTORY_AUDIT.md](FINAL_HISTORY_AUDIT.md)） |
 | **问题反馈入口** | [GitHub Issues](https://github.com/tan886/qibianci/issues) · [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · [docs/history/BUG_HISTORY.md](docs/history/BUG_HISTORY.md) | 反馈问题建议同时在 APP 内「设置 → 三端诊断中心」导出日志（自动脱敏，不含 API 密钥与网盘密码） |
 
 ---
@@ -114,7 +114,7 @@ qibianci-android-github/
 │   └── assets/model-catalog.json     # 内置模型清单（与 MODEL_CATALOG/model-catalog.json 一致）
 ├── android/app/src/test/java/...     # ModelOperationCoordinatorTest.java + ModelErrorCodesTest.java（17 个 @Test）
 ├── third_party/                      # llama.cpp (1.1.0 / ggml 1.1.1) 与 vulkan-headers
-├── tests/                            # Vitest 单元测试（40 个文件 / 326 个用例）
+├── tests/                            # Vitest 单元测试（52 个文件 / 395 个用例）
 ├── MODEL_CATALOG/                    # 模型清单、校验哈希与下载说明
 ├── DIAGNOSTICS/ & RELEASES/          # 诊断文档、APK SHA256SUMS.txt 与发布记录
 ├── docs/handoff/ & docs/history/     # 交接指南与 R5–R11.2.2 历史快照
@@ -139,7 +139,7 @@ qibianci-android-github/
 > **全新克隆必读**：`android/.gitignore` 排除了 Capacitor 同步产物，克隆后须先运行 `npm.cmd ci` 与 `npm.cmd run sync:android` 才会生成 `android/app/src/main/assets/public` 等文件，且需将外部调试签名 `qibianci-debug.keystore` 放回 `android/app/`（不可入库）才能沿用同签名覆盖升级。
 
 ```powershell
-# 1. 安装依赖与运行全部前端单测（期望 40 文件 / 326 用例通过）
+# 1. 安装依赖与运行全部前端单测（期望 52 文件 / 395 用例通过）
 npm.cmd ci
 npm.cmd test
 
@@ -155,12 +155,16 @@ Set-Location android
 
 ## 5. 测试、发布与诚实验证边界
 
-- **前端单测**：`0.19.11` 当前源码实测 `40` 个测试文件 / `326` 个用例全部通过；Vite 生产构建 `210` 模块通过。
-- **Android JUnit & Debug APK**：`17` 个 JVM 单测与 `assembleDebug` 在本机工具链均已实测通过；`0.19.11 (vc31)` APK 大小为 `19,013,490` B（`aapt`/`zipalign -P 16`/`apksigner v2+v3` 已验）。
+- **前端单测**：`0.19.23` 当前源码实测 `52` 个测试文件 / `395` 个用例全部通过；Vite 生产构建 `220` 模块通过。
+- **Android JUnit & Debug APK**：项目 JVM 单测 `17` 个（另含模板 1 个）与 `assembleDebug`（47s）均已实测通过；`0.19.23 (vc43)` APK 大小为 `19,113,061` B（`aapt`/`apksigner v2+v3` 已验，SHA-256 `2a807137...`）。
+- **当前技术状态摘要（详见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)）**：
+  - **签名方案**：`debug` 显式配置 `v1 + v2 + v3`（全系列统一证书 `738c7b68...`），`apksigner` 实测 `v2+v3` 通过；`release` 无独立 `signingConfig`。
+  - **R8 压缩与混淆**：**未启用**（`release` `minifyEnabled false`，当前发布包均为 `assembleDebug`）。
+  - **Mixed CPU+GPU 兼容性**：`hybrid` 模式在 OnePlus Ace 5（Adreno 750）`0.19.3` 实测报错，已暂搁置，具体 `vk::SystemError` 日志待捕获。
 - **真机实测边界（严禁虚报）**：
   - `0.19.3` 已完成手机常规验收与 CPU/GPU/自动模式确认，混合推理模式因设备兼容性报错暂搁置。
-  - `0.19.9` 已通过手机 Via 浏览器下载覆盖安装并完成坚果云账号配置。
-  - **`0.19.11` 新增的难词本双向同步、分开记住词库/句库、翻牌切卡去倒翻、高优通知/自定义时间/测试通知、6 套主图标切换与自定义图片桌面图标、单库清空学习记录**已完成自动化单测与 APK 打包，**尚待手机安装 `qibianci-r11.2.11.apk` 真机实测**。
+  - `0.19.5` 反馈的 4 项 UI 问题已于 `0.19.6` 修复；`0.19.9` 已通过手机 Via 浏览器下载覆盖安装并完成坚果云账号配置；`0.19.20` 实机截图反馈已于 `0.19.21` 精修。
+  - **`0.19.23 (vc43)`**（含 `0.19.10–0.19.23` 累计改动：词表上下双层紧凑布局、`résumé` 重音词自愈、考试用法型固定搭配与预取、WebGL 液态玻璃底栏、双页 ViewPager、原生 AlarmClock 提醒、全局返回栈等）已完成自动化单测与 APK 打包，**尚待手机安装 `qibianci-r11.2.23.apk` 真机实测**。
   - 遗留未解决项与技术债见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md) 与 [FEATURE_STATUS.md](FEATURE_STATUS.md)。
 
 ---
@@ -170,7 +174,7 @@ Set-Location android
 - **长期接手总入口**：[PROJECT_HANDOVER.md](PROJECT_HANDOVER.md)
 - **项目规则红线**：[AGENTS.md](AGENTS.md)
 - **项目总览与当前状态**：[PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md)、[PROJECT_STATUS.md](PROJECT_STATUS.md)
-- **完整版本演进（R5–R11.2.11）**：[VERSION_HISTORY.md](VERSION_HISTORY.md)
+- **完整版本演进（Stage 1–R11.2.23）**：[VERSION_HISTORY.md](VERSION_HISTORY.md)、[docs/history/VERSION_LEDGER.md](docs/history/VERSION_LEDGER.md)
 - **功能实现与真机边界**：[FEATURE_STATUS.md](FEATURE_STATUS.md)
 - **系统架构与数据/原生设计**：[ARCHITECTURE.md](ARCHITECTURE.md)
 - **构建、GitHub 工作流与发布**：[BUILD_GUIDE.md](BUILD_GUIDE.md)、[GITHUB_WORKFLOW.md](GITHUB_WORKFLOW.md)、[RELEASES/README.md](RELEASES/README.md)

@@ -2,35 +2,36 @@
 
 > **覆盖范围**：`Stage 1` → `v0.19.23`（`R11.2.23 / vc43`），共 **45 条历史记录**（含 **42 个正式发布版本** + **3 条非正式记录**：`Stage 1` 原型、`R11-0` 初版被替代构建、`R11 WIP` 未完成工作区）。
 > **真实性原则**：严格区分正式版与 WIP；`R11 WIP` 不冒充正式版；源码或 APK 缺失处如实标注；`v0.18.1` 已依据档案二 `qibianci-r11-source.zip` 内 `R11交付说明.md` §8 完整还原；`v0.19.16–0.19.19` 已依据 GitHub Releases 补全。
+> **线上发布状态（2026-12-26 核验）**：全部 **42 个正式版本**已在 GitHub 独立发布（另含 1 个历史归档合集 `archive-r9-to-r11.2.1`，合计 **43 个 GitHub Releases**，`Latest = v0.19.23`）。20 个历史补录版本同时保留原始开发/构建日期（下表「发布/构建时间」列）与 `2026-12-26` 补录上线日期；4 个缺精确源码版本（`Stage 2 / Stage 4 / 0.18.0 / 0.19.0`）严禁用 GitHub 自动源码包冒充历史源码。
 
 ## 一、全量 45 条版本记录总表
 
 | # | 版本名称 | versionName | versionCode | 发布/构建时间 | 类型 | APK | 源码 | GitHub 状态 |
 |---:|---|---|---:|---|---|---|---|---|
 | 1 | Stage 1 | 无 | 无 | 2026-11-22 前 | 原型阶段 | 缺失 | 缺失 | 不建 Release（仅台账） |
-| 2 | Stage 2 | `1.0` | `1` | `2026-11-22` | 正式历史版本（仅 APK） | `qibianci-stage2.apk` | 缺失 | 本地已就绪（待推送） |
-| 3 | Stage 3 | `0.3.0` | `3` | `2026-11-22` | 正式历史版本 | `qibianci-stage3.apk` | `qibianci-stage3-source-sanitized.zip` | 本地已就绪（待推送） |
-| 4 | Stage 4 | `0.4.0` | `4` | `2026-11-22` | 正式历史版本（仅 APK） | `qibianci-stage4.apk` | 缺失 | 本地已就绪（待推送） |
-| 5 | Stage 5 | `0.5.0` | `5` | `2026-11-22` | 正式历史版本 | `qibianci-stage5.apk` | `qibianci-stage5-source-sanitized.zip` | 本地已就绪（待推送） |
-| 6 | Stage 6 | `0.6.0` | `6` | `2026-11-22` | 正式历史版本 | `qibianci-stage6.apk` | `qibianci-stage6-source-sanitized.zip` | 本地已就绪（待推送） |
-| 7 | Stage 7 | `0.7.0` | `7` | `2026-11-22` | 正式历史版本 | `qibianci-stage7.apk` | `qibianci-stage7-source-sanitized.zip` | 本地已就绪（待推送） |
-| 8 | R1 | `0.8.0` | `8` | `2026-11-23` | 正式历史版本 | `qibianci-r1.apk` | `qibianci-r1-source-sanitized.zip` | 本地已就绪（待推送） |
-| 9 | R2 | `0.9.0` | `9` | `2026-11-23` | 正式历史版本 | `qibianci-r2.apk` | `qibianci-r2-source-sanitized.zip` | 本地已就绪（待推送） |
-| 10 | R3 | `0.10.0` | `10` | `2026-11-23` | 正式历史版本 | `qibianci-r3.apk` | `qibianci-r3-source-sanitized.zip` | 本地已就绪（待推送） |
-| 11 | R4 | `0.11.0` | `11` | `2026-11-23` | 正式历史版本 | `qibianci-r4.apk` | `qibianci-r4-source-sanitized.zip` | 本地已就绪（待推送） |
-| 12 | R5 | `0.12.0` | `12` | `2026-11-23` | 正式历史版本 | `qibianci-r5.apk` | `qibianci-r5-source-sanitized.zip` | 本地已就绪（待推送） |
-| 13 | R6 | `0.13.0` | `13` | `2026-11-25` | 正式历史版本 | `qibianci-r6.apk` | `qibianci-r6-source-sanitized.zip` | 本地已就绪（待推送） |
-| 14 | R7 | `0.14.0` | `14` | `2026-11-26` | 正式历史版本 | `qibianci-r7.apk` | `qibianci-r7-source-sanitized.zip` | 本地已就绪（待推送） |
-| 15 | R8 | `0.15.0` | `15` | `2026-11-29` | 正式历史版本 | `qibianci-r8.apk` | `qibianci-r8-source-sanitized.zip` | 本地已就绪（待推送） |
-| 16 | R9 | `0.16.0` | `16` | `2026-11-29` | 正式历史版本 | `qibianci-r9.apk` | `qibianci-r9-source-sanitized.zip` | 本地已就绪（待推送） |
-| 17 | R10 | `0.17.0` | `17` | `2026-11-29` | 正式历史版本 | `qibianci-r10.apk` | `R10_MINIMAL_SOURCE.zip` | 本地已就绪（待推送） |
+| 2 | Stage 2 | `1.0` | `1` | `2026-11-22` | 正式历史版本（仅 APK） | `qibianci-stage2.apk` | 精确源码缺失 | **已发布（2026-12-26 历史补录）** |
+| 3 | Stage 3 | `0.3.0` | `3` | `2026-11-22` | 正式历史版本 | `qibianci-stage3.apk` | `qibianci-stage3-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 4 | Stage 4 | `0.4.0` | `4` | `2026-11-22` | 正式历史版本（仅 APK） | `qibianci-stage4.apk` | 精确源码缺失 | **已发布（2026-12-26 历史补录）** |
+| 5 | Stage 5 | `0.5.0` | `5` | `2026-11-22` | 正式历史版本 | `qibianci-stage5.apk` | `qibianci-stage5-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 6 | Stage 6 | `0.6.0` | `6` | `2026-11-22` | 正式历史版本 | `qibianci-stage6.apk` | `qibianci-stage6-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 7 | Stage 7 | `0.7.0` | `7` | `2026-11-22` | 正式历史版本 | `qibianci-stage7.apk` | `qibianci-stage7-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 8 | R1 | `0.8.0` | `8` | `2026-11-23` | 正式历史版本 | `qibianci-r1.apk` | `qibianci-r1-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 9 | R2 | `0.9.0` | `9` | `2026-11-23` | 正式历史版本 | `qibianci-r2.apk` | `qibianci-r2-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 10 | R3 | `0.10.0` | `10` | `2026-11-23` | 正式历史版本 | `qibianci-r3.apk` | `qibianci-r3-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 11 | R4 | `0.11.0` | `11` | `2026-11-23` | 正式历史版本 | `qibianci-r4.apk` | `qibianci-r4-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 12 | R5 | `0.12.0` | `12` | `2026-11-23` | 正式历史版本 | `qibianci-r5.apk` | `qibianci-r5-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 13 | R6 | `0.13.0` | `13` | `2026-11-25` | 正式历史版本 | `qibianci-r6.apk` | `qibianci-r6-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 14 | R7 | `0.14.0` | `14` | `2026-11-26` | 正式历史版本 | `qibianci-r7.apk` | `qibianci-r7-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 15 | R8 | `0.15.0` | `15` | `2026-11-29` | 正式历史版本 | `qibianci-r8.apk` | `qibianci-r8-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 16 | R9 | `0.16.0` | `16` | `2026-11-29` | 正式历史版本 | `qibianci-r9.apk` | `qibianci-r9-source-sanitized.zip` | **已发布（2026-12-26 历史补录）** |
+| 17 | R10 | `0.17.0` | `17` | `2026-11-29` | 正式历史版本 | `qibianci-r10.apk` | `R10_MINIMAL_SOURCE.zip` + `R10_FULL_SOURCE.zip` | **已发布（2026-12-26 历史补录）** |
 | 18 | R11 WIP | `0.17.0`（未升） | `17`（未升） | `2026-11-29` | **WIP 未完成工作区** | 无 | `R11_WORKSPACE.zip`（216 文件，不可编译） | **严禁建正式 Release** |
 | 19 | R11-0 初版 | `0.18.0` | `18` | `2026-11-29` | 被替代初版构建 | 缺失（原记录 `779cd1f7...`） | 缺失 | 并入 `v0.18.0` 说明，不单建 |
-| 20 | R11 / R11-fix1 | `0.18.0` | `18` | `2026-11-30` | 正式历史版本（仅 APK） | `qibianci-r11-0.18.0-vc18.apk` | 缺失 | 本地已就绪（待推送） |
-| 21 | R11.1 | `0.18.1` | `19` | `2026-11-30` | 正式历史版本 | `qibianci-r11.apk` | `qibianci-r11-source.zip` | 本地已就绪（待推送） |
-| 22 | R11.2 | `0.19.0` | `20` | `2026-11-30` | 正式历史版本（仅 APK） | `qibianci-r11.2.apk` | 缺失 | 本地已就绪（待推送） |
-| 23 | R11.2.1 | `0.19.1` | `21` | `2026-11-30` | 正式历史版本 | `qibianci-r11.2.1.apk` | `qibianci-r11.2.1-source.zip` | 本地已就绪（待推送） |
-| 24 | R11.2.2 | `0.19.2` | `22` | `2026-12-10` | 正式发布版本 | `qibianci-r11.2.2.apk` | `qibianci-r11.2.2-source.zip` + Git | **已在线** |
+| 20 | R11 / R11-fix1 | `0.18.0` | `18` | `2026-11-30` | 正式历史版本（仅 APK） | `qibianci-r11-0.18.0-vc18.apk` | 精确源码缺失 | **已发布（2026-12-26 历史补录）** |
+| 21 | R11.1 | `0.18.1` | `19` | `2026-11-30` | 正式历史版本 | `qibianci-r11.apk` | `qibianci-r11-source.zip` | **已发布（2026-12-26 历史补录）** |
+| 22 | R11.2 | `0.19.0` | `20` | `2026-11-30` | 正式历史版本（仅 APK） | `qibianci-r11.2.apk` | 精确源码缺失 | **已发布（2026-12-26 历史补录）** |
+| 23 | R11.2.1 | `0.19.1` | `21` | `2026-11-30` | 正式历史版本 | `qibianci-r11.2.1.apk` | `qibianci-r11.2.1-source.zip` | **已发布（2026-12-26 历史补录）** |
+| 24 | R11.2.2 | `0.19.2` | `22` | `2026-12-10` | 正式发布版本 | `qibianci-r11.2.2.apk` | `qibianci-r11.2.2-source.zip` + Git | **已在线**（`2026-12-26` 补传源码/校验） |
 | 25 | R11.2.3 | `0.19.3` | `23` | `2026-12-10` | 正式发布版本 | `qibianci-r11.2.3.apk` | Git `v0.19.3` (`1416d0e`) | **已在线** |
 | 26 | R11.2.4 | `0.19.4` | `24` | `2026-12-11` | 正式发布版本 | `qibianci-r11.2.4.apk` | Git `v0.19.4` (`da99303`) | **已在线** |
 | 27 | R11.2.5 | `0.19.5` | `25` | `2026-12-17` | 正式发布版本 | `qibianci-r11.2.5.apk` | Git `v0.19.5` (`48e352e`) | **已在线** |

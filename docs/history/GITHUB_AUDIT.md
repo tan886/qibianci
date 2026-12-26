@@ -1,5 +1,12 @@
 # GitHub 仓库与 `v0.19.9` 专项审计报告（GITHUB_AUDIT）
 
+> [!IMPORTANT]
+> **历史快照标注（2026-12-25 发布前快照 / Pre-Backfill Snapshot）**
+> 本文件记录的是 **2026-12-25 补建历史 Releases 之前** 的原始实测证据（当时在线 `23` 个 Releases / `23` 个 Tags / `main` `29` 个提交），为保持可追溯性，**正文所有原始数据与表格均原样保留、未作删改**。
+> **`2026-12-26` 补全上线后的实时状态（43 个 Releases / 43 个 Tags / `Latest = v0.19.23`）**，请查阅：
+> - [`../../FINAL_RELEASE_AUDIT.md`](../../FINAL_RELEASE_AUDIT.md)
+> - [`../../RELEASE_POST_BACKFILL_AUDIT.md`](../../RELEASE_POST_BACKFILL_AUDIT.md)
+
 > **审计对象**：`https://github.com/tan886/qibianci`
 > **审计时间**：2026-12-25（基于补建历史 Releases 前的实测快照，备份于 `docs/history/release_backups_before_backfill/`）
 

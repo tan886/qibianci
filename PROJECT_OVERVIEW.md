@@ -8,8 +8,8 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.24`（**R11.2.24**，B1–B4 数据闭环加固 + 全 5 场景翻牌前纯英文主考搭配与独立开关） |
-| `versionCode` | `44` |
+| `versionName` | `0.19.25`（**R11.2.25**，一键导出任意词库 TXT + 记忆检测难词本置顶第 1 行） |
+| `versionCode` | `45` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |
@@ -57,7 +57,7 @@
 | `android/app/src/main/cpp/` | C++ JNI 推理桥接（`qibianci_llm.cpp`）、`CMakeLists.txt`、`host-toolchain-zig.cmake.in` |
 | `android/app/src/test/java/com/qibianci/app/` | Android JVM 单元测试（`ModelOperationCoordinatorTest`、`ModelErrorCodesTest`） |
 | `third_party/` | `llama.cpp`（1.1.0 / `ggml` 1.1.1）与 `vulkan-headers` 源码 |
-| `tests/` | Vitest 前端单元测试（53 个文件，400 个用例） |
+| `tests/` | Vitest 前端单元测试（54 个文件，405 个用例） |
 | `scripts/` | 历史阶段 Playwright 冒烟脚本（15 个 `.mjs` 文件） |
 | `MODEL_CATALOG/` | `model-catalog.json`（与 `android/app/src/main/assets/model-catalog.json` 一致）及下载校验说明 |
 | `DIAGNOSTICS/`、`RELEASES/` | 诊断说明、APK 版本与 SHA-256 记录 |

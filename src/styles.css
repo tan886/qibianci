@@ -857,6 +857,23 @@ button {
   cursor: grabbing;
 }
 
+.bank-export-btn {
+  flex: 0 0 auto;
+  margin-right: 0;
+  padding: 6px 9px;
+  min-height: 30px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bank-export-btn:disabled {
+  opacity: 0.4;
+}
+
 .bank-del-btn {
   flex: 0 0 auto;
   margin-right: 0;
@@ -5344,6 +5361,27 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mc-unit-item.is-hard-entry {
+  border-color: var(--danger);
+}
+
+.mc-unit-item.is-hard-entry.selected {
+  border-color: var(--primary-2);
+  background: var(--primary-soft);
+}
+
+.mc-unit-hard-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: middle;
 }
 
 .mc-unit-count {

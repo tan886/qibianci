@@ -28,6 +28,7 @@ import { openSplitDialog } from './splitDialog.js';
 import { mountLiquidTabBar } from './liquidGlass.js';
 import { attachDragReorder } from './dragReorder.js';
 import { maybeAutoCloudBackup } from '../platform/cloudBackup.js';
+import { exportBankToTxt } from '../platform/bankExport.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 
 let appRef = null;
@@ -936,6 +937,7 @@ async function openBankSwitcher(data) {
             ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
           </button>
           ${canReorder ? `<button class="bank-drag-handle" type="button" data-drag-handle aria-label="拖动排序${esc(bank.name)}">⠿</button>` : ''}
+          <button class="bank-export-btn" type="button" data-export-bank="${bank.id}" ${count === 0 ? 'disabled' : ''} aria-label="导出${esc(bank.name)}">导出</button>
           <button class="bank-del-btn" type="button" data-delete-bank="${bank.id}" aria-label="删除${esc(bank.name)}">删除</button>
         </div>
       `;
@@ -962,6 +964,7 @@ async function openBankSwitcher(data) {
       listEl,
       scrollEl: sheet.content,
       statusEl,
+      excludeSelector: '[data-delete-bank], [data-export-bank]',
       onCommit: async (orderedIds) => {
         const res = await reorderBanks(orderedIds, data.kind || 'word');
         const rowMap = new Map(rows.map((r) => [r.bank.id, r]));
@@ -989,6 +992,22 @@ async function openBankSwitcher(data) {
     }
     if (e.target.closest('[data-drag-handle]')) {
       e.stopPropagation();
+      return;
+    }
+    const exportBtn = e.target.closest('[data-export-bank]');
+    if (exportBtn) {
+      e.stopPropagation();
+      if (exportBtn.disabled) return;
+      const targetId = exportBtn.dataset.exportBank;
+      exportBtn.disabled = true;
+      try {
+        const res = await exportBankToTxt(targetId);
+        toast(`已导出 ${res.fileName}（${res.count} ${unit}）`);
+      } catch (err) {
+        toast(err?.message || '导出失败');
+      } finally {
+        exportBtn.disabled = false;
+      }
       return;
     }
     const delBtn = e.target.closest('[data-delete-bank]');
@@ -1147,6 +1166,7 @@ async function openPlanSheet(data) {
       ? '<div class="note-line">已有学习进度，重新分份将在后续版本提供。</div>'
       : ''}
     <button class="action-row" type="button" data-action="open-wordlist"><span>${totalWords === 0 ? `添加${itemName} / 查看${sentence ? '句表' : '词表'}` : `管理${sentence ? '句表' : '词表'}`}</span><span class="chev">›</span></button>
+    ${totalWords > 0 ? `<button class="action-row" type="button" data-action="export-txt"><span>导出本${bankWord}（TXT）</span><span class="chev">›</span></button>` : ''}
     ${!sentence && totalWords > 0 ? '<button class="action-row" type="button" data-action="fill-dict"><span>用词典补全音标和释义</span><span class="chev">›</span></button>' : ''}
     ${data.overview.hasShuffle ? '<button class="action-row" type="button" data-action="remove-rnd"><span>删除乱序轨</span><span class="chev">›</span></button>' : ''}
     ${totalWords > 0 ? '<button class="action-row danger" type="button" data-action="reset-progress"><span>清空学习记录</span><span class="chev">›</span></button>' : ''}
@@ -1167,6 +1187,15 @@ async function openPlanSheet(data) {
   body.querySelector('[data-action="open-wordlist"]')?.addEventListener('click', () => {
     sheet.close();
     app.navigate('wordlist');
+  });
+
+  body.querySelector('[data-action="export-txt"]')?.addEventListener('click', async () => {
+    try {
+      const res = await exportBankToTxt(data.bank.id);
+      toast(`已导出 ${res.fileName}（${res.count} ${unit}）`);
+    } catch (err) {
+      toast(err?.message || '导出失败');
+    }
   });
 
   body.querySelector('[data-action="resplit"]')?.addEventListener('click', async () => {

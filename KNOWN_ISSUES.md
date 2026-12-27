@@ -1,19 +1,19 @@
-# 七遍词已知问题与技术状态清单（基于 `0.19.24` / `R11.2.24` / `vc44` 审计）
+# 七遍词已知问题与技术状态清单（基于 `0.19.25` / `R11.2.25` / `vc45` 审计）
 
-> **更新日期**：`2026-12-27`｜**代码基线**：`0.19.24`（`R11.2.24` / `versionCode 44`）｜**发布审计**：见 [`RELEASE_POST_BACKFILL_AUDIT.md`](RELEASE_POST_BACKFILL_AUDIT.md) 与 [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md)。
+> **更新日期**：`2026-12-27`｜**代码基线**：`0.19.25`（`R11.2.25` / `versionCode 45`）｜**发布审计**：见 [`RELEASE_POST_BACKFILL_AUDIT.md`](RELEASE_POST_BACKFILL_AUDIT.md) 与 [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md)。
 > 本清单严格区分：**已确认（源码 / 自动化 / 线上 API）**、**真机实测与待验证边界**、**已知局限与技术债**、**文档冲突记录**。
 
 ---
 
-## 一、当前技术状态总览（`v0.19.24 / vc44`）
+## 一、当前技术状态总览（`v0.19.25 / vc45`）
 
 | 维度 | 当前实测状态 | 依据与边界 |
 |---|---|---|
-| **版本号三处同步** | ✅ 一致：`0.19.24` / `versionCode 44` | `package.json:4`、`android/app/build.gradle:44-45`、`src/ui/diagnosticsPage.js:13` |
+| **版本号三处同步** | ✅ 一致：`0.19.25` / `versionCode 45` | `package.json:4`、`android/app/build.gradle:44-45`、`src/ui/diagnosticsPage.js:13` |
 | **签名方案（Signing）** | ✅ `debug` 显式配置 **`v1 + v2 + v3`**；全系列同证书<br>⚠️ `release` 无独立 `signingConfig` | `android/app/build.gradle:29-38` 使用仓外 `qibianci-debug.keystore`（`enableV1Signing = true`、`enableV2Signing = true`、`enableV3Signing = true`），全系列证书 SHA-256 为 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；`v0.19.10`–`v0.19.23` 发布说明记录 `apksigner` 实测 `v2+v3` 通过 |
 | **R8 压缩与混淆** | ❌ **未启用** | `android/app/build.gradle:70-73` 中 `release` 构建类型配置 `minifyEnabled false`，且当前全部发布 APK 均通过 `assembleDebug` 构建 |
 | **Mixed CPU+GPU（`hybrid` 模式）兼容性** | ⚠️ **存在已知设备兼容性报错，暂搁置** | 源码已在 `src/platform/llm/backendPolicy.js`（`id: 'hybrid'`）、`LocalLlmPlugin.java` 与 `qibianci_llm.cpp` 实现四模式策略、层数上限 `nLayers - 1`、显存预检与 CPU 显式 `{CPU, NULL}` 隔离；但 OnePlus Ace 5（Adreno 750）在 `0.19.3` 实测混合模式报错，具体 `vk::SystemError` 文本日志尚未捕获 |
-| **真机验证状态** | ⏳ **`v0.19.24 (vc44)` 待真机实测** | `v0.19.24` 已通过 Vitest **53 文件 / 400 用例**、Vite `220` 模块、Gradle `assembleDebug`、`apksigner v2+v3` 与 `aapt` 校验（`19,116,460` B），**尚未记录真机安装 `qibianci-r11.2.24.apk` 后的实测报告** |
+| **真机验证状态** | ⏳ **`v0.19.25 (vc45)` 待真机实测** | `v0.19.25` 已通过 Vitest **54 文件 / 405 用例**、Vite `221` 模块、Gradle `assembleDebug`、`apksigner v2+v3` 与 `aapt` 校验（`19,117,865` B），**尚未记录真机安装 `qibianci-r11.2.25.apk` 后的实测报告** |
 | **GitHub 仓库可见性** | **Public**（`private: false`） | `2026-12-25/26` 实时 GitHub API 实测确认；纠正旧版文档记载早期 Private 的过时表述 |
 
 ---
@@ -89,4 +89,4 @@
 2. **`third_party/llama.cpp` 无 `.git`**：只能确认 CMake 版本号 `1.1.0` / `ggml 1.1.1`，无法确认上游精确 commit。
 3. **文档滞后与口径纠正（截至 `2026-12-26`）**：
    - **GitHub 可见性**：旧版 `KNOWN_ISSUES.md:77` 记载为 Private；实时 API 实测当前为 **Public**（`private: false`）。
-   - **规则与测试基线**：`AGENTS.md`、`GEMINI.md`、`ARCHITECTURE.md`、`PROJECT_STATUS.md`、`README.md` 已同步至 `0.19.24 / vc44`；前端 Vitest 为 **`53` 文件 / `400` 用例**。
+   - **规则与测试基线**：`AGENTS.md`、`GEMINI.md`、`ARCHITECTURE.md`、`PROJECT_STATUS.md`、`README.md` 已同步至 `0.19.25 / vc45`；前端 Vitest 为 **`54` 文件 / `405` 用例**。

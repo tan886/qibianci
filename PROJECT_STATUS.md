@@ -1,4 +1,4 @@
-# 项目状态（已同步至 2026-12-27 / `0.19.24` / `vc44`）
+# 项目状态（已同步至 2026-12-27 / `0.19.25` / `vc45`）
 
 > 详尽状态请优先查看根目录 **[FEATURE_STATUS.md](FEATURE_STATUS.md)**、**[VERSION_HISTORY.md](VERSION_HISTORY.md)** 与 **[PROJECT_HANDOVER.md](PROJECT_HANDOVER.md)**。
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名 | 七遍词 |
 | applicationId | `com.qibianci.app` |
-| versionName | `0.19.24`（`R11.2.24`） |
-| versionCode | `44` |
+| versionName | `0.19.25`（`R11.2.25`） |
+| versionCode | `45` |
 | ABI | `arm64-v8a` |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 36 |
 | 包类型 | Capacitor 8 混合应用（Web 前端 + Android 原生插件 + JNI/llama.cpp） |
@@ -57,10 +57,10 @@
 
 | 类别 | 状态 |
 |---|---|
-| 前端单元测试 | 当前源码实测：**53 文件 / 400 用例全部通过** |
+| 前端单元测试 | 当前源码实测：**54 文件 / 405 用例全部通过** |
 | 前端生产构建 | 当前源码实测：`vite build` 成功（见本次交付记录） |
 | Android JVM 单测 | 17 个项目 `@Test` 用例（协调器 14 + 错误码 3，另含模板 1 个） |
-| APK 构建 | 本机已完成至 `0.19.24 (vc44)` 的 `assembleDebug` 编译与签名校验（待真机实测） |
+| APK 构建 | 本机已完成至 `0.19.25 (vc45)` 的 `assembleDebug` 编译与签名校验（待真机实测） |
 | 真机功能 | `0.19.3` 已实测常规学习及 CPU/GPU/自动 AI 正常（混合模式暂搁置）；`0.19.9` 已 Via 浏览器覆盖安装并配好坚果云；**`0.19.11` 新增功能尚待真机验证** |
 | 四模式真实聊天 | `0.19.3` 真机反馈 CPU/GPU/自动正常，混合模式报错（设备兼容性限制） |
 | Vulkan 真实加速与 tok/s | 实测可用（`0.19.3` 反馈正常），具体长期压测数值待补充 |
@@ -77,6 +77,6 @@
 
 ## 五、交付物对应关系
 
-- 最新 APK：仓外 `qibianci-android-github-artifacts/apk/qibianci-r11.2.24.apk`（`0.19.24 / versionCode 44`）。
+- 最新 APK：仓外 `qibianci-android-github-artifacts/apk/qibianci-r11.2.25.apk`（`0.19.25 / versionCode 45`）。
 - 最新源码：本仓库根目录（同步记录见 `RELEASES/README.md` 与 `RELEASES/SHA256SUMS.txt`）。
 - 详细修复说明：`VERSION_HISTORY.md`、`FEATURE_STATUS.md`、`PROJECT_HANDOVER.md`、`DOCUMENTATION_AUDIT.md` 与 `DIAGNOSTICS/`。

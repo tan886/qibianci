@@ -37,6 +37,7 @@ import { openCollocationEditorSheet } from './collocationSheet.js';
 import { invalidateSentenceAnalysis } from '../nlp/engine.js';
 import { esc, toast, openSheet, confirmDialog } from './dom.js';
 import { speak, cleanCollocationSpeech } from '../platform/speech.js';
+import { exportBankToTxt } from '../platform/bankExport.js';
 
 function simplePage(app, title, sub) {
   app.root.innerHTML = `
@@ -157,6 +158,7 @@ export async function renderWordList(app) {
         ${sentence ? '' : '<button class="mini-chip active" type="button" data-toggle="syllable">音节</button>'}
         ${sentence ? '' : '<button class="mini-chip" type="button" data-sort>原序</button>'}
         ${sentence ? '' : '<button class="mini-chip" type="button" data-batch-colloc>⚡ 一键导入搭配</button>'}
+        <button class="mini-chip" type="button" data-export-txt>导出 TXT</button>
       </div>
 
       <input class="text-input wl-search" id="wl-search" placeholder="${sentence ? '输入句子或中文译文，搜整个句库' : '输入单词或中文释义，搜整个词库'}" />
@@ -436,6 +438,20 @@ export async function renderWordList(app) {
     e.currentTarget.textContent = state.sort === 'az' ? 'A–Z' : '原序';
     e.currentTarget.classList.toggle('active', state.sort === 'az');
     renderRows({ resetLimit: true });
+  });
+
+  $('[data-export-txt]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled || !track.words.length) return;
+    btn.disabled = true;
+    try {
+      const res = await exportBankToTxt(bank.id);
+      toast(`已导出 ${res.fileName}（${res.count} ${unit}）`);
+    } catch (err) {
+      toast(err?.message || '导出失败');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   $('[data-batch-colloc]')?.addEventListener('click', async (e) => {

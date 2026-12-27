@@ -74,7 +74,7 @@ export function attachDragReorder({
   scrollEl = null,
   itemSelector = '[data-drag-item]',
   handleSelector = '[data-drag-handle]',
-  excludeSelector = '[data-delete-bank]',
+  excludeSelector = '[data-delete-bank], [data-export-bank]',
   statusEl = null,
   longPressMs = 220,
   edgeThresholdPx = 76,

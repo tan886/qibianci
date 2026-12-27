@@ -60,6 +60,7 @@ import {
   memoryCheckSecToMs,
   formatSecLabel,
   filterSelectableUnitBanks,
+  buildSelectableCheckEntries,
   buildMemoryCheckQueue,
   prepareDirectionalQueue,
   summarizeMemoryCheck,
@@ -326,12 +327,16 @@ export async function renderMemoryCheck(app) {
     return;
   }
 
+  const initialEntries = buildSelectableCheckEntries(initialHardInfo, unitEntries);
+  const initialNonEmptyEntries = initialEntries.filter((u) => u.words.length > 0);
   const activeUnit = currentBankId
-    ? nonEmptyUnits.find((u) => u.bank.id === currentBankId)
+    ? initialNonEmptyEntries.find((u) => u.bank.id === currentBankId)
     : null;
   const initialSelectedIds = activeUnit
     ? [activeUnit.bank.id]
-    : (nonEmptyUnits.length ? [nonEmptyUnits[0].bank.id] : []);
+    : (nonEmptyUnits.length
+      ? [nonEmptyUnits[0].bank.id]
+      : (initialNonEmptyEntries.length ? [initialNonEmptyEntries[0].bank.id] : []));
 
   const state = {
     view: 'setup',
@@ -360,8 +365,12 @@ export async function renderMemoryCheck(app) {
     saveSettings(patch).catch(() => {});
   }
 
+  function getAllSelectableEntries() {
+    return buildSelectableCheckEntries(state.hardInfo, unitEntries);
+  }
+
   function getSelectedEntries() {
-    return unitEntries.filter((u) => state.selectedIds.has(u.bank.id) && u.words.length > 0);
+    return getAllSelectableEntries().filter((u) => state.selectedIds.has(u.bank.id) && u.words.length > 0);
   }
 
   function displayOf(item) {
@@ -428,7 +437,10 @@ export async function renderMemoryCheck(app) {
     app.setBackHandler?.(null);
     state.view = 'setup';
 
+    const allEntries = getAllSelectableEntries();
+    const nonEmptyEntries = allEntries.filter((u) => u.words.length > 0);
     const chosen = getSelectedEntries();
+    const isHardOnlySelection = chosen.length === 1 && chosen[0].isHardEntry;
     const previewQueue = buildMemoryCheckQueue(chosen, { shuffle: false, dedupe: true });
     const hardWords = state.hardInfo?.track?.words || [];
     const tiers = summarizeHardTiers(hardWords, state.hardMetaMap, now());
@@ -436,6 +448,9 @@ export async function renderMemoryCheck(app) {
     const secText = formatSecLabel(state.timeoutSec);
     const hardSecText = formatSecLabel(state.hardTimeoutSec);
     const modeMeta = MEMORY_CHECK_MODE_META[state.mode];
+    const startBtnText = isHardOnlySelection
+      ? `开始难词复测（共 ${previewQueue.length} 词 · ${hardSecText}秒限时）`
+      : `开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）`;
 
     app.root.innerHTML = `
       <div class="page mc-check-page">
@@ -542,15 +557,15 @@ export async function renderMemoryCheck(app) {
           <button class="wl-tab ${state.shuffle ? 'active' : ''}" type="button" data-order="rnd">随机打乱</button>
         </div>
 
-        ${nonEmptyUnits.length > 0 ? `
+        ${nonEmptyEntries.length > 0 ? `
           <div class="mc-setup-foot mc-setup-foot-top">
             <button class="primary-btn wide" type="button" data-action="start" ${previewQueue.length === 0 ? 'disabled' : ''}>
-              开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）
+              ${startBtnText}
             </button>
           </div>
 
           <div class="mc-unit-bar">
-            <span class="mc-unit-summary">已选 ${chosen.length} / ${nonEmptyUnits.length} 个单元</span>
+            <span class="mc-unit-summary">已选 ${chosen.length} / ${nonEmptyEntries.length} 个词库</span>
             <div class="mc-unit-ops">
               <button class="mini-chip" type="button" data-action="select-all">全选</button>
               <button class="mini-chip" type="button" data-action="clear-all">清空</button>
@@ -558,18 +573,18 @@ export async function renderMemoryCheck(app) {
           </div>
 
           <div class="mc-unit-list">
-            ${unitEntries.map(({ bank, words }) => {
+            ${allEntries.map(({ bank, words, isHardEntry }) => {
               const count = words.length;
               const checked = count > 0 && state.selectedIds.has(bank.id);
               return `
                 <button
-                  class="mc-unit-item ${checked ? 'selected' : ''} ${count === 0 ? 'empty' : ''}"
+                  class="mc-unit-item ${isHardEntry ? 'is-hard-entry' : ''} ${checked ? 'selected' : ''} ${count === 0 ? 'empty' : ''}"
                   type="button"
                   data-unit-id="${esc(bank.id)}"
                   ${count === 0 ? 'disabled' : ''}
                 >
                   <span class="mc-unit-check">${checked ? checkSvgHtml() : ''}</span>
-                  <span class="mc-unit-name">${esc(bank.name)}</span>
+                  <span class="mc-unit-name">${isHardEntry ? '📕 ' : ''}${esc(bank.name)}${isHardEntry ? ' <span class="mc-unit-hard-tag">难词汇总</span>' : ''}</span>
                   <span class="mc-unit-count">${count} 词</span>
                 </button>
               `;
@@ -578,10 +593,10 @@ export async function renderMemoryCheck(app) {
 
           <div class="mc-setup-foot">
             <button class="primary-btn wide" type="button" data-action="start" ${previewQueue.length === 0 ? 'disabled' : ''}>
-              开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）
+              ${startBtnText}
             </button>
           </div>
-        ` : '<div class="muted" style="text-align:center;margin-top:8px">目前只有难词本，可直接点击上方「复测」</div>'}
+        ` : '<div class="muted" style="text-align:center;margin-top:8px">暂无可选词库，先导入词库后再来检测</div>'}
       </div>
     `;
 
@@ -630,12 +645,19 @@ export async function renderMemoryCheck(app) {
       if (scope === 'hard') {
         state.hardTimeoutSec = normalized;
         persistPrefs({ hardMemoryCheckSec: normalized });
+        if (isHardOnlySelection) {
+          app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
+            startBtn.textContent = `开始难词复测（共 ${previewQueue.length} 词 · ${formatSecLabel(state.hardTimeoutSec)}秒限时）`;
+          });
+        }
       } else {
         state.timeoutSec = normalized;
         persistPrefs({ memoryCheckSec: normalized });
-        app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
-          startBtn.textContent = `开始检测（共 ${previewQueue.length} 词 · ${formatSecLabel(state.timeoutSec)}秒限时）`;
-        });
+        if (!isHardOnlySelection) {
+          app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
+            startBtn.textContent = `开始检测（共 ${previewQueue.length} 词 · ${formatSecLabel(state.timeoutSec)}秒限时）`;
+          });
+        }
       }
       syncTimeControlsInDom(scope, normalized, syncInput);
     };
@@ -673,7 +695,7 @@ export async function renderMemoryCheck(app) {
     });
 
     app.root.querySelector('[data-action="select-all"]')?.addEventListener('click', () => {
-      state.selectedIds = new Set(nonEmptyUnits.map((u) => u.bank.id));
+      state.selectedIds = new Set(nonEmptyEntries.map((u) => u.bank.id));
       renderSetup();
     });
 
@@ -692,9 +714,9 @@ export async function renderMemoryCheck(app) {
       });
     });
 
-    async function launchSession(kind, entries, btn, { pullPartners = false } = {}) {
+    async function launchSession(kind, entries, btn, { pullPartners = false, allowShuffle = false } = {}) {
       const rawQueue = buildMemoryCheckQueue(entries, {
-        shuffle: kind === 'hard-eliminate' ? false : state.shuffle,
+        shuffle: kind === 'hard-eliminate' ? (allowShuffle && state.shuffle) : state.shuffle,
         dedupe: true,
       });
       if (!rawQueue.length) {
@@ -750,8 +772,25 @@ export async function renderMemoryCheck(app) {
     }
 
     app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
-      startBtn.addEventListener('click', (e) => {
-        launchSession('units', getSelectedEntries(), e.currentTarget, { pullPartners: false });
+      startBtn.addEventListener('click', async (e) => {
+        const picked = getSelectedEntries();
+        if (picked.length === 1 && picked[0].isHardEntry) {
+          await refreshHardInfo();
+          const { ordered } = buildHardReviewWords({ includeWaitingWatch: true });
+          if (!ordered.length || !state.hardInfo?.bank) {
+            toast('难词本还是空的');
+            renderSetup();
+            return;
+          }
+          launchSession(
+            'hard-eliminate',
+            [{ bank: state.hardInfo.bank, words: ordered }],
+            e.currentTarget,
+            { pullPartners: true, allowShuffle: true },
+          );
+          return;
+        }
+        launchSession('units', picked, e.currentTarget, { pullPartners: false });
       });
     });
 

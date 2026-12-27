@@ -72,6 +72,8 @@ function fillMissingWordFields(target, source) {
   }
 }
 
+export const HARD_UNIT_OPTION_ID = '__unified_hard_bank__';
+
 /** 过滤出可在记忆强度检测中选择测试的单词单元（排除句子库与统一难词本） */
 export function filterSelectableUnitBanks(banks = [], hardBankId = '') {
   return (banks || []).filter((b) => (
@@ -81,6 +83,25 @@ export function filterSelectableUnitBanks(banks = [], hardBankId = '') {
     && !b.isUnifiedHardBank
     && String(b.name || '').trim() !== '难词本'
   ));
+}
+
+/** 构造记忆检测可选列表：固定将「难词本」置顶排在第 1 位（首个 Lesson 之前） */
+export function buildSelectableCheckEntries(hardInfo = null, unitEntries = []) {
+  const hardEntry = {
+    bank: hardInfo?.bank || {
+      id: HARD_UNIT_OPTION_ID,
+      name: '难词本',
+      kind: 'word',
+      isUnifiedHardBank: true,
+    },
+    words: Array.isArray(hardInfo?.track?.words) ? hardInfo.track.words : [],
+    isHardEntry: true,
+  };
+  const normalEntries = (unitEntries || []).map((entry) => ({
+    ...entry,
+    isHardEntry: false,
+  }));
+  return [hardEntry, ...normalEntries];
 }
 
 /**

@@ -13,7 +13,7 @@ import {
   restoreProgressEntry,
   setKnown,
 } from '../data/db.js';
-import { getSettings, saveSettings } from '../data/settings.js';
+import { getSettings, saveSettings, isFrontCollocationEnabled } from '../data/settings.js';
 import { getStreakInfo, maybeCheckin } from '../data/activity.js';
 import { bumpDailyCounter } from '../data/counters.js';
 import { enrichWords } from '../data/dict.js';
@@ -150,6 +150,7 @@ export async function renderStudy(app) {
   const card = createCard({
     sentence,
     bankId,
+    showFrontCollocation: !sentence && isFrontCollocationEnabled(settings, 'study'),
     getConfusableCtx: () => confusableCtx,
     getCollocationsMap: () => collocationsMap,
     onAnswer: (rating, _w, meta) => handleAnswer(rating, meta),

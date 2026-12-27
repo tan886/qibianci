@@ -1,19 +1,19 @@
-# 七遍词已知问题与技术状态清单（基于 `0.19.23` / `R11.2.23` / `vc43` 审计）
+# 七遍词已知问题与技术状态清单（基于 `0.19.24` / `R11.2.24` / `vc44` 审计）
 
-> **审计日期**：`2026-12-26`｜**代码基线**：`main` `3bee08d`（Tag `v0.19.23` / `versionCode 43`）｜**发布审计**：见 [`RELEASE_POST_BACKFILL_AUDIT.md`](RELEASE_POST_BACKFILL_AUDIT.md) 与 [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md)。
+> **更新日期**：`2026-12-27`｜**代码基线**：`0.19.24`（`R11.2.24` / `versionCode 44`）｜**发布审计**：见 [`RELEASE_POST_BACKFILL_AUDIT.md`](RELEASE_POST_BACKFILL_AUDIT.md) 与 [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md)。
 > 本清单严格区分：**已确认（源码 / 自动化 / 线上 API）**、**真机实测与待验证边界**、**已知局限与技术债**、**文档冲突记录**。
 
 ---
 
-## 一、当前技术状态总览（`v0.19.23 / vc43`）
+## 一、当前技术状态总览（`v0.19.24 / vc44`）
 
 | 维度 | 当前实测状态 | 依据与边界 |
 |---|---|---|
-| **版本号三处同步** | ✅ 一致：`0.19.23` / `versionCode 43` | `package.json:4`、`android/app/build.gradle:44-45`、`src/ui/diagnosticsPage.js:13` |
+| **版本号三处同步** | ✅ 一致：`0.19.24` / `versionCode 44` | `package.json:4`、`android/app/build.gradle:44-45`、`src/ui/diagnosticsPage.js:13` |
 | **签名方案（Signing）** | ✅ `debug` 显式配置 **`v1 + v2 + v3`**；全系列同证书<br>⚠️ `release` 无独立 `signingConfig` | `android/app/build.gradle:29-38` 使用仓外 `qibianci-debug.keystore`（`enableV1Signing = true`、`enableV2Signing = true`、`enableV3Signing = true`），全系列证书 SHA-256 为 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；`v0.19.10`–`v0.19.23` 发布说明记录 `apksigner` 实测 `v2+v3` 通过 |
 | **R8 压缩与混淆** | ❌ **未启用** | `android/app/build.gradle:70-73` 中 `release` 构建类型配置 `minifyEnabled false`，且当前全部发布 APK 均通过 `assembleDebug` 构建 |
 | **Mixed CPU+GPU（`hybrid` 模式）兼容性** | ⚠️ **存在已知设备兼容性报错，暂搁置** | 源码已在 `src/platform/llm/backendPolicy.js`（`id: 'hybrid'`）、`LocalLlmPlugin.java` 与 `qibianci_llm.cpp` 实现四模式策略、层数上限 `nLayers - 1`、显存预检与 CPU 显式 `{CPU, NULL}` 隔离；但 OnePlus Ace 5（Adreno 750）在 `0.19.3` 实测混合模式报错，具体 `vk::SystemError` 文本日志尚未捕获 |
-| **真机验证状态** | ⏳ **`v0.19.23 (vc43)` 待真机实测** | 历史实测反馈：`0.19.3`（OnePlus Ace 5：常规学习与 CPU/GPU/自动 AI 正常，混合模式报错）、`0.19.5`（4 项 UI 问题已于 `0.19.6` 修复）、`0.19.9`（Via 覆盖安装 + 坚果云配置完成）、`0.19.20`（实机截图反馈已于 `0.19.21` 精修）。`v0.19.23` 已通过 Vitest **52 文件 / 395 用例**、Android 项目 JUnit **17 用例**（另含模板 `ExampleUnitTest` 1 用例）、Vite `220` 模块、Gradle `assembleDebug`（47s）、`apksigner v2+v3` 与 `aapt` 校验，**尚未记录真机安装 `qibianci-r11.2.23.apk` 后的实测报告** |
+| **真机验证状态** | ⏳ **`v0.19.24 (vc44)` 待真机实测** | `v0.19.24` 已通过 Vitest **53 文件 / 400 用例**、Vite `220` 模块、Gradle `assembleDebug`、`apksigner v2+v3` 与 `aapt` 校验（`19,116,460` B），**尚未记录真机安装 `qibianci-r11.2.24.apk` 后的实测报告** |
 | **GitHub 仓库可见性** | **Public**（`private: false`） | `2026-12-25/26` 实时 GitHub API 实测确认；纠正旧版文档记载早期 Private 的过时表述 |
 
 ---
@@ -40,6 +40,12 @@
 ## 三、历史已知问题在 `v0.19.23` 源码中的逐项核实
 
 ### 3.1 已在源码修复（待真机复验）
+
+0. **`0.19.24` 代码审计加固（B1–B4，单测已覆盖，待真机复验）**：
+   - B1：从总难词本手动删除词条时清理非毕业 `hardWordMeta`（避免 `watching` 残留跳关），单元重新标难词重置过期状态，记忆检测毕业/撤回路径传 `clearHardMeta: false` 保护自身流程。
+   - B2：删除普通单元已标难词或整库 `deleteBank` 时同步清理总难词本孤儿词与 `markedReviewLog:*`；`updateWordInBank` 改词与 `repairBrokenAccentedWords` 重音自愈自动迁移 `hardWordMeta` / `wordCollocations` / `confusablePairs` 旧词形键。
+   - B3：导出备份弹窗明确说明离线词典（`dict`）不包含在本地 ZIP/JSON 中，换机可走坚果云「离线词典单独备份」或重新导入。
+   - B4：`src/main.js` 顶层渲染异常兜底补充 `esc()` 转义。
 
 1. **`backend_info_json()` 固定栈缓冲区截断风险（P1-1）**：`android/app/src/main/cpp/qibianci_llm.cpp` 已改用 `std::string` 动态拼接（含 `nativeLastErrorDetail`），待真机导出诊断日志复验。
 2. **Native 环形日志时间戳基准错位（P1-2）**：C++ `native_log` 已改为 `system_clock::now()` 并在 `src/ui/diagnosticsPage.js` 增加 `normalizeNativeTimestamp()` 兜底，待真机日志复验。
@@ -83,7 +89,4 @@
 2. **`third_party/llama.cpp` 无 `.git`**：只能确认 CMake 版本号 `1.1.0` / `ggml 1.1.1`，无法确认上游精确 commit。
 3. **文档滞后与口径纠正（截至 `2026-12-26`）**：
    - **GitHub 可见性**：旧版 `KNOWN_ISSUES.md:77` 记载为 Private；实时 API 实测当前为 **Public**（`private: false`）。
-   - **规则文件滞后**：`AGENTS.md:9` 仍写 `0.19.15 / versionCode 35`（遵守规则，本次未修改 `AGENTS.md`，仅在此登记冲突）。
-   - **交接文件滞后**：`docs/handoff/CURRENT_ISSUES.md` 仍停留在 `0.19.15` / `0.19.7` 阶段表述，后续可按需同步。
-   - **同步资源说明**：`android/.gitignore` 排除了 `assets/public`、`capacitor.config.json` 等同步产物，新克隆后须执行 `npm.cmd ci && npm.cmd run sync:android` 再构建 Android。
-   - **测试数基线同步**：前端 Vitest 为 **`52` 文件 / `395` 用例**；Android `android/app/src/test/java/` 共有 **`18`** 个 `@Test`（项目业务测试 `ModelOperationCoordinatorTest` 14 + `ModelErrorCodesTest` 3 = **`17`** 个，另含 Capacitor 默认模板 `ExampleUnitTest` 1 个）。
+   - **规则与测试基线**：`AGENTS.md`、`GEMINI.md`、`ARCHITECTURE.md`、`PROJECT_STATUS.md`、`README.md` 已同步至 `0.19.24 / vc44`；前端 Vitest 为 **`53` 文件 / `400` 用例**。

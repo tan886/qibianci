@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.23 / R11.2.23 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.24 / R11.2.24 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已完成单元测试与构建签名校验，待真机实测** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.23`（词表双层紧凑布局 + 重音拉丁字母全链路与启动无损自愈 + 固定搭配考试用法优先与预取）已完成 Vitest（52 文件 / 395 用例）与 `assembleDebug` 编译签名校验，**待真机安装 `qibianci-r11.2.23.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.24`（B1–B4 数据闭环与安全加固 + 全 5 场景翻牌前纯英文主考搭配与独立开关）已完成 Vitest（53 文件 / 400 用例）与 `assembleDebug` 编译签名校验，**待真机安装 `qibianci-r11.2.24.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -32,7 +32,8 @@
 | | 底栏点另一侧标签零瞬移平滑滑行 + 首页「单词 / 句子」原生 ViewPager 双页常驻横向滑轨（与底栏共用同一根弹簧进度 1:1 同帧联动、独立趋势图作用域、支持主页直接左右横滑切页并保留左右边缘 `24px` 系统返回手势保护） | 已实现 | 已通过单测、物理仿真与源码校验（`upgrade-01919.test.js` 4） | **已提交，待真机验证** | `src/ui/liquidGlass.js`、`src/ui/home.js`、`src/styles.css` |
 | | 难词本三阶过渡体系（`难词` → `观察中` 12h/72h/168h → `已毕业` + 拉回难词）、独立 5s 复测限时与 >70% 自动犹豫判定（`0.19.21` 删除手动犹豫按钮恢复清爽 3 按钮栏并精简顶部与底注） | 已实现 | 已通过（`upgrade-01920.test.js` 5、`upgrade-01921.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/data/hardMeta.js`、`src/core/memoryCheck.js`、`src/ui/memoryCheck.js`、`src/ui/wordlist.js`、`src/data/settings.js` |
 | | 易混词防串系统（`0.19.21` 收紧自动匹配精度并默认上限 `2`、下划线高亮不断词、简化卡片/无易混词单按钮、双向绑定穿插；`0.19.22` 修复学习/复习页翻牌后点击发音与操作被吞 Bug） | 已实现 | 已通过（`upgrade-01920.test.js` 5、`upgrade-01921.test.js` 5、`upgrade-01922.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/data/confusables.js`、`src/ui/confusableSheet.js`、`src/ui/deckCard.js`、`src/ui/card.js`、`src/ui/study.js`、`src/ui/reviewPage.js` |
-| | 固定搭配系统（方案 A + `0.19.23` 升级考试用法优先：`individual`/`expand_ec.usages` 置顶、降权工业术语、自然 TTS 清洗、刷新旧 v1 缓存；图 2 极简样式 + 全场景预取后 3 词） | 已实现 | 已通过（`upgrade-01922.test.js` 5、`upgrade-01923.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/core/collocations.js`、`src/data/collocationsStore.js`、`src/ui/collocationSheet.js`、`src/ui/card.js`、`src/ui/study.js`、`src/ui/reviewPage.js`、`src/ui/memoryCheck.js` |
+| | 固定搭配系统（方案 A + `0.19.23` 考试用法优先 + `0.19.24` **全 5 场景翻牌前纯英文主考搭配提示与独立开关**，隐藏中文、点读不翻牌、速刷接入背面搭配条与预取） | 已实现 | 已通过（`upgrade-01922.test.js` 5、`upgrade-01923.test.js` 5、`upgrade-01924.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/core/collocations.js`、`src/data/collocationsStore.js`、`src/ui/collocationSheet.js`、`src/data/settings.js`、`src/ui/card.js`、`src/ui/quickbrush.js`、`src/ui/memoryCheck.js`、`src/ui/selfTest.js`、`src/ui/settings.js` |
+| | 审计加固（`0.19.24` B1–B4）：总难词本手动删除清理 `watching` 状态、单元重标重置过期状态、删词/删库清理孤儿词与 `markedReviewLog:*`、改词/自愈迁移关联 KV 键、导出弹窗注明不含离线词典、`main.js` 报错 `esc()` 转义 | 已实现 | 已通过（`upgrade-01924.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/data/db.js`、`src/ui/memoryCheck.js`、`src/ui/settings.js`、`src/main.js` |
 | | 词表双层紧凑布局（`原序 / A–Z`、隐藏重复标签、难词本 `×` 移出、删除移入编辑弹窗）+ `.mc-hard-row`/`.prow` 防挤压 + 重音拉丁字母全链路支持与启动无损自愈 `repairBrokenAccentedWords` | 已实现 | 已通过（`upgrade-01923.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/ui/wordlist.js`、`src/styles.css`、`src/core/importer.js`、`src/platform/speech.js`、`src/data/dict.js`、`src/data/db.js`、`src/main.js` |
 | | 分份弹窗离线考频分配（专升本+四级+扩展词频表 + CSV `frq/freq/考频` 覆盖 + `freq-front` 高频在前 / `freq-even` 蛇形均分 / `sequential` 原序） | 已实现 | 已通过（`upgrade-01920.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/core/wordFrequency.js`、`src/core/split.js`、`src/core/importer.js`、`src/core/dictParser.js`、`src/data/db.js`、`src/ui/splitDialog.js` |
 | | 自定义桌面图标（6 套 `<activity-alias>` 预设主图标 + 上传相册任意图片固定桌面快捷图标） | 已实现 | 已通过图标常量与 manifest 别名验证（`aapt2`） | **已提交，待真机验证** | `AppIconPlugin.java`、`AndroidManifest.xml`、`src/platform/appIcon.js` |

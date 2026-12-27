@@ -15,6 +15,60 @@ import { esc, openSheet, toast } from './dom.js';
 import { speak, cleanCollocationSpeech } from '../platform/speech.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 
+/** 渲染卡片正面纯英文主考搭配提示（绝不显示中文释义；无命中时零占位） */
+export function buildFrontCollocationHintHtml(
+  wordObj,
+  collocationsMap = {},
+  { enabled = true } = {},
+) {
+  if (!enabled) return '';
+  const { items } = resolveWordCollocations(wordObj, collocationsMap, { limit: 1 });
+  const top = items[0];
+  if (!top?.phrase) return '';
+  return `
+    <div class="mc-front-colloc" data-collocation-box>
+      <button class="mc-front-colloc-btn" type="button" data-colloc-speak="${esc(top.phrase)}" title="点击朗读主考搭配">
+        <span class="mc-front-colloc-tag">搭配</span>
+        <span class="mc-front-colloc-en">${esc(top.phrase)}</span>
+        <span class="mc-front-colloc-spk" aria-hidden="true">🔊</span>
+      </button>
+    </div>
+  `;
+}
+
+/** 绑定正面纯英文主考搭配的点读与后台冷门词静默补齐（不触发翻牌/划卡） */
+export function wireFrontCollocationHint(
+  containerEl,
+  wordObj,
+  collocationsMap,
+  { autoFetchIfEmpty = true, onFetched } = {},
+) {
+  const wordText = typeof wordObj === 'string' ? wordObj : String(wordObj?.word || '');
+  const box = containerEl?.querySelector?.('[data-collocation-box]');
+
+  box?.addEventListener('click', (e) => {
+    const speakBtn = e.target.closest('[data-colloc-speak]');
+    if (speakBtn) {
+      e.stopPropagation();
+      speak(cleanCollocationSpeech(speakBtn.dataset.collocSpeak));
+    }
+  });
+
+  if (autoFetchIfEmpty && wordText) {
+    const resolved = resolveWordCollocations(wordObj, collocationsMap, { limit: 2 });
+    const isLegacyOnline = resolved.source === 'online' && resolved.schemaVersion < 2;
+    if ((!resolved.items.length || isLegacyOnline) && resolved.source !== 'manual') {
+      ensureOnlineCollocationsCached(wordText, collocationsMap)
+        .then((fetched) => {
+          if (fetched.length && containerEl?.isConnected) {
+            onFetched?.(collocationsMap);
+          }
+        })
+        .catch(() => {});
+    }
+  }
+}
+
 /** 渲染卡片背面极简搭配条（对齐图 2：[搭配] be aware of 意识到 [+ 更多]） */
 export function buildCollocationBarHtml(
   wordObj,

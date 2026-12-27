@@ -1,6 +1,8 @@
 import { getBank, getCurrentTrackId, getTrack, toggleMark } from '../data/db.js';
 import { enrichWords } from '../data/dict.js';
-import { getSettings, saveSettings } from '../data/settings.js';
+import { getSettings, saveSettings, isFrontCollocationEnabled } from '../data/settings.js';
+import { getWordCollocationsMap, prefetchCollocations } from '../data/collocationsStore.js';
+import { buildFrontCollocationHintHtml, wireFrontCollocationHint } from './collocationSheet.js';
 import { now } from '../core/clock.js';
 import { buildQuestions, scopeWords, SELFTEST_COUNT, SELFTEST_COUNTS } from '../core/selftest.js';
 import { esc, toast } from './dom.js';
@@ -47,7 +49,11 @@ export async function renderSelfTest(app) {
   }
 
   const progress = track.progress || {};
-  const displayMap = await enrichWords(track.words);
+  const [displayMap, initialCollocMap] = await Promise.all([
+    enrichWords(track.words),
+    getWordCollocationsMap(),
+  ]);
+  let collocationsMap = initialCollocMap || {};
   const displayOf = (word) => (word && displayMap.get(word.id)) || word;
   const query = app.getQuery();
   const initialCount = SELFTEST_COUNTS.includes(Number(settings.selfTestCount))
@@ -202,6 +208,7 @@ export async function renderSelfTest(app) {
                 <span>🔊</span>
                 <span>${esc(enriched?.phonetic || '点击发音')}</span>
               </button>
+              ${isFrontCollocationEnabled(settings, 'selfTest') ? '<div class="st-front-colloc-slot" data-st-front-colloc-slot></div>' : ''}
             ` : `
               <div class="st-hero-cn">${esc(q.stem)}</div>
               <span class="st-hint">${esc(q.hint)}</span>
@@ -227,6 +234,24 @@ export async function renderSelfTest(app) {
     wireTop();
     app.root.querySelector('[data-speak-stem]')?.addEventListener('click', () => speakWord(q.word.word));
     app.root.querySelector('[data-speak-stem2]')?.addEventListener('click', () => speakWord(q.word.word));
+    const mountStFrontColloc = () => {
+      if (!isEnCn || !isFrontCollocationEnabled(settings, 'selfTest')) return;
+      const slot = app.root.querySelector('[data-st-front-colloc-slot]');
+      if (!slot) return;
+      slot.innerHTML = buildFrontCollocationHintHtml(enriched, collocationsMap, { enabled: true });
+      wireFrontCollocationHint(slot, enriched, collocationsMap, {
+        autoFetchIfEmpty: true,
+        onFetched: (nextMap) => {
+          if (nextMap) collocationsMap = nextMap;
+          if (!state.finished && state.questions[state.index] === q) mountStFrontColloc();
+        },
+      });
+    };
+    mountStFrontColloc();
+    prefetchCollocations(
+      state.questions.slice(state.index + 1, state.index + 4).map((x) => x?.word?.word).filter(Boolean),
+      collocationsMap,
+    );
     app.root.querySelectorAll('[data-opt]').forEach((btn) => {
       btn.addEventListener('click', () => choose(Number(btn.dataset.opt)));
     });

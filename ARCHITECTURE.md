@@ -1,16 +1,16 @@
-# 七遍词系统架构（基于 0.19.15 / R11.2.15 源码实测）
+# 七遍词系统架构（基于 0.19.24 / R11.2.24 源码实测）
 
 ## 一、总体分层架构
 
 ```mermaid
 flowchart TD
-    UI["Vite 前端 UI 层 (src/ui/*, 15 条 Hash 路由, 原生 ES Module)"]
-    Core["核心算法与领域层 (src/core/*: 七遍排期/复习/导入/Prompt/模型目录)"]
+    UI["Vite 前端 UI 层 (src/ui/*, 16 条 Hash 路由, 原生 ES Module)"]
+    Core["核心算法与领域层 (src/core/*: 七遍排期/考频/搭配/导入/Prompt/模型目录)"]
     NLP["本地英语 NLP 层 (src/nlp/*: wink-nlp 2.4.0 + wink-eng-lite-web-model 1.8.1)"]
-    Data["本地持久化层 (src/data/*: IndexedDB qibianci v3 + localStorage 诊断缓冲)"]
-    Platform["平台适配层 (src/platform/*: TTS 引擎 / 备份恢复 / 通知 / 触感 / LLM 桥)"]
+    Data["本地持久化层 (src/data/*: IndexedDB qibianci v3 + hardMeta/confusables/collocationsStore)"]
+    Platform["平台适配层 (src/platform/*: TTS / 备份 / WebDAV / 提醒 / 图标 / 触感 / 音效 / LLM 桥)"]
     Cap["Capacitor 8.6.2 原生桥接 (@capacitor/core, app, filesystem, share, haptics, local-notifications)"]
-    Java["Android 原生插件层 (com.qibianci.app.*)"]
+    Java["Android 原生插件层 (com.qibianci.app.*, 18 个 Java 类含 WebDav/AppIcon/ReminderScheduler)"]
     Native["C++ JNI 推理层 (qibianci_llm.cpp + llama.cpp 1.1.0 / ggml 1.1.1)"]
     Backend["计算后端: CPU (NEON/FMA) | Vulkan GPU (NDK glslc + vulkan-headers)"]
 
@@ -30,18 +30,26 @@ flowchart TD
 
 ## 二、前端路由、状态与生命周期
 
-- **入口与路由**（`src/main.js:23-127`）：无前端框架，基于原生 DOM + `location.hash` 管理 15 个页面路由：
+- **入口与路由**（`src/main.js`）：无前端框架，基于原生 DOM + `location.hash` 管理 **16 个页面路由**（含异常兜底 `esc()` 安全转义）：
   - 核心学习：`home`、`import`、`study`、`review-list`、`review-session`、`wordlist`、`quickbrush`、`hard-created`、`self-test`、`memory-check`
-  - 配置与 AI：`settings`、`models`、`ai-history`、`ai-performance`、`diagnostics`
+  - 配置、云备份与 AI：`settings`、`cloud-backup`、`models`、`ai-history`、`ai-performance`、`diagnostics`
 - **串行渲染队列**：`scheduleRender()` 将页面切换串行入队，每次渲染前先等待上一页 `app.cleanup()` 完成（负责停止音频播放、清除计时器、卸载悬浮球及保存学习草稿），避免异步竞态与定时器泄漏。
 - **后台落盘钩子**：`installFlushHooks(window)`（`src/data/db.js:226-253`）同时监听浏览器的 `visibilitychange`（hidden）、`pagehide` 以及 Capacitor `App.addListener('appStateChange')`，在切后台或退出前强制触发 `flushAll()`。
 - **全场景撤回与触感反馈**：学习（`study.js`）、复习（`reviewPage.js`）、速刷（`quickbrush.js`）、自测（`selfTest.js`）与记忆检测（`memoryCheck.js`）页面内各自维护单会话 `undoStack`，回退时通过 `restoreProgressEntry()` 精确还原 IndexedDB 单条记录；统一调用 `src/platform/haptics.js` 的 `triggerRatingHaptic()`（90ms 去重，原生端走 `@capacitor/haptics`，Web 端降级 `navigator.vibrate`）。
-- **视觉主题、微交互、酷安风透镜底栏与多音效引擎（`0.19.5`–`0.19.7`）**：
+- **视觉主题、酷安 WebGL 透镜底栏、双页 ViewPager 与词库拖拽（`0.19.5`–`0.19.19`）**：
   - `src/ui/themes.js`：管理 8 套主题（`dark`、`claude-dark`、`forest`、`glass-dark`、`light`、`claude-light`、`paper`、`glass-light`），通过 `data-theme`、`data-theme-preset` 与 `data-glass` 驱动 `src/styles.css` 全站配色，消除写死默认值。
   - `src/ui/motion.js`：基于全局事件委托注入按压回弹与点击涟漪，并提供 `burstCheckSparkle()`（紧贴对勾的 8 射线精细微光爆闪）、`burstParticles()` / `burstFireworks()`、`animateNumber()` 数字滚动、`enhanceLiquidSliders()` 悬浮气泡，受 `animationsEnabled`（`data-motion="reduced"`）控制。
-  - `src/ui/liquidGlass.js` & `src/ui/home.js`：首页采用常驻底栏壳层（`[data-home-shell]` + `[data-home-body]`），切换「单词 ↔ 句子」时只局部更新内容；`mountLiquidTabBar()` 由 `stepSpring()` 弹簧阻尼与纯 GPU `translate3d + scale` 驱动双层放大镜像水滴，摒弃实时 SVG `backdrop-filter` 卡顿。
-  - `src/ui/deckCard.js` & `card.js`：为学习、复习、速刷与记忆检测提供统一完整尺寸 3 层堆叠卡与左右滑卡手势，未翻牌锁死防误划，翻牌后左右滑与底部按钮共享 `flyOut`/`flyInFrom` 动画。
+  - `src/ui/liquidGlass.js` & `src/ui/home.js`：首页采用**双页常驻横向滑轨 ViewPager**（「单词 / 句子」并行加载零重载），与底部 **WebGL 液态玻璃胶囊底栏**（左右留 `16px`、按住凸出放大 `1.28×`、SDF 折射 `9px`、RGB 彩边 `1.6px`、果冻拉长过冲吸附、静止自动休眠及 CSS 降级）共用同一根弹簧 `progress ∈ [0, 1]` 1:1 同步滑动。
+  - `src/ui/dragReorder.js`：选词库列表 Portal 挂载至 `document.body` + 纯 GPU `translate3d` 拖拽排序（FLIP 让位 + 虚线占位 + 非线性边缘自动滚动 $v = 90 + 960 \cdot t^{2.4}$ px/s）。
+  - `src/ui/deckCard.js` & `card.js`：为学习、复习、速刷与记忆检测提供统一完整尺寸 3 层堆叠卡与左右滑卡手势，未翻牌锁死防误划，翻牌后左右滑与底部按钮共享 `flyOut`/`flyInFrom` 动画，`BYPASS_SELECTOR` 放行易混词与固定搭配点读/编辑控件。
   - `src/platform/soundEffects.js`：基于 Web Audio API 离线合成 4 套答对/答错提示音效，接入 `settings.js`（`soundEffectsEnabled`、`soundEffectPack`）与 4 大学习场景。
+- **难词三阶过渡、易混词、考试用法固定搭配与翻牌前纯英文提示（`0.19.20`–`0.19.24`）**：
+  - `src/data/hardMeta.js`：`kv['hardWordMeta']` 实现 `难词` → `观察中`（12h / 72h / 168h）→ `已毕业` 状态机，独立 5s 难词复测限时与 >70% 耗时自动判定犹豫；`0.19.24` 加固：从总难词本手动删除时清理非毕业 `watching` 状态、单元重标重置过期状态、`deleteBank`/单库删词自动清理孤儿词与 `markedReviewLog:*`。
+  - `src/data/confusables.js` & `src/ui/confusableSheet.js`：Damerau-Levenshtein + 辅音骨架自动匹配（下划线差异高亮、上限 `2`）与手动 `⚡ 串了` 双向绑定。
+  - `src/core/collocations.js`、`src/data/collocationsStore.js` & `src/ui/collocationSheet.js`：内置专升本/四级用法搭配 + 有道 `individual`/`expand_ec.usages` 考试用法优先缓存（`COLLOC_CACHE_SCHEMA = 2`），**`0.19.24` 新增翻牌前纯英文主考搭配提示（隐藏中文，仅英→中单词模式）**，并通过 `frontCollocationScenes` 支持 **5 大场景**（`study`/`review`/`quickbrush`/`memoryCheck`/`selfTest`）独立开关。
+  - `src/core/wordFrequency.js`：离线专升本/四级词频表，支持分份弹窗 `freq-front` / `freq-even` / `sequential`。
+  - `src/ui/backStack.js`：全局 LIFO 返回栈统一拦截 Android 侧边返回手势（`backButton`）与 Web `Escape`。
+  - `updateWordInBank()` 与 `repairBrokenAccentedWords()`（`0.19.23`–`0.19.24`）：全链路支持 `\u00C0-\u024F` 重音拉丁字母，改词或自愈修复时自动将 `hardWordMeta`/`wordCollocations`/`confusablePairs` 旧词形键迁移至新键。
 - **AI 悬浮球与面板**：`mountAiFab`（`src/ui/aiFab.js`）维护当前学习词/句上下文（`setWordAiContext`），`openAiAssistant`（`src/ui/aiAssistant.js`）以全屏浮层挂载，关闭时主动调用 `stopLocalGeneration()` / `cancelLocalModelLoad()` 并清理事件监听器。
 
 ---
@@ -63,7 +71,8 @@ flowchart TD
 - **升级原则**：`onupgradeneeded` 仅通过 `objectStoreNames.contains()` 按需新增 Store，**绝不清空或删除已有 Store**。
 - **轨道内存缓存与防抖写回**：`trackCache` 保存已读轨道，学习过程中先更新内存，通过 `markTrackDirty()` 延迟 `PROGRESS_FLUSH_DELAY_MS`（300ms）防抖写盘；切轨、备份或切后台时执行 `flushAll()` 立即落盘。
 - **跨单元难词本与多表合并（`0.19.4`–`0.19.5`，未改 DB_VERSION）**：通过 `banks` 中的 `isUnifiedHardBank` 标记及 `kv['unifiedHardBankId']` 维护跨单元统一难词本（`ensureUnifiedHardBank` / `addWordToUnifiedHardBank`）；`mergeBanksToNewBank()` 支持勾选多个词库或句库合并去重并补齐空缺释义字段，生成独立新表而不破坏原表。
-- **设置项扩展（`src/data/settings.js`）**：`kv['settings']` 除主题、每日目标与三端 TTS 参数外，已包含 `autoSpeakWord`、`autoSpeakSentence`、`animationsEnabled`、`quickBrushDir`、`haptics`、`soundEffectsEnabled`、`soundEffectPack`、`memoryCheckMode`、`memoryCheckSec`、`memoryCheckOrder` 与 `aiFab` 几何状态。
+- **设置项扩展（`src/data/settings.js`）**：`kv['settings']` 除主题、每日目标与三端 TTS 参数外，已包含 `autoSpeakWord`、`autoSpeakSentence`、`frontCollocationScenes`（5 场景独立开关）、`animationsEnabled`、`quickBrushDir`、`haptics`、`soundEffectsEnabled`、`soundEffectPack`、`selfTestCount`、`memoryCheckMode`、`memoryCheckSec`、`hardMemoryCheckSec`、`memoryCheckOrder`、`reminderTime` 与 `aiFab` 几何状态。
+- **Android 原生扩展插件（18 个 Java 类）**：除 `SystemTtsPlugin`、`LocalLlmPlugin`、`ModelManagerPlugin` 及模型协调/校验/下载组件外，新增 `WebDavPlugin.java`（基于 `OkHttp 4.12.0` 的坚果云/WebDAV 每日自动全盘备份与独立词典备份）、`AppIconPlugin.java`（6 套 `<activity-alias>` 主图标 + 快捷方式自定义图）、`ReminderPlugin.java` / `ReminderScheduler.java` / `ReminderAlarmReceiver.java` / `ReminderBootReceiver.java`（`AlarmManager.setAlarmClock` 闹钟级定时提醒）。
 
 ### 3.2 备份与恢复（`src/platform/backup.js`、`src/data/db.js:839-915`）
 

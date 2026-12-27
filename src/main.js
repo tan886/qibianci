@@ -26,7 +26,7 @@ import { renderCloudBackup } from './ui/cloudBackupPage.js';
 import { maybeAutoCloudBackup } from './platform/cloudBackup.js';
 import { syncReminder } from './platform/notifications.js';
 import { popBackHandler, closeAllBackHandlers, resolveParentRoute } from './ui/backStack.js';
-import { toast } from './ui/dom.js';
+import { toast, esc } from './ui/dom.js';
 
 const root = document.querySelector('#app');
 
@@ -85,7 +85,7 @@ let lastHomeBackAt = 0;
 function scheduleRender() {
   queue = queue.then(render).catch((err) => {
     console.error('页面渲染失败', err);
-    root.innerHTML = `<div class="page"><div class="empty-state"><div class="empty-title">页面出错了</div><div class="empty-sub">${String(err.message || err)}</div></div></div>`;
+    root.innerHTML = `<div class="page"><div class="empty-state"><div class="empty-title">页面出错了</div><div class="empty-sub">${esc(String(err?.message || err || ''))}</div></div></div>`;
   });
   return queue;
 }

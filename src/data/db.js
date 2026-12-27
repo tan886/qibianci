@@ -804,7 +804,7 @@ export async function toggleMark(trackId, wordId, part) {
           example: word.example || '',
           exampleZh: word.exampleZh || '',
           sourceBankName: bank.name,
-        });
+        }, { resetWatchingToHard: true });
       } else if (!(await isWordMarkedInAnyNormalBank(word.word))) {
         await removeWordFromUnifiedHardBankByText(word.word);
       }
@@ -869,6 +869,7 @@ export async function updateWordInBank(bankId, wordId, patch = {}) {
     }
   }
 
+  const prevWordText = word.word;
   const apply = (target) => {
     if (patch.word != null) target.word = nextWord;
     if (patch.meaning != null) target.meaning = String(patch.meaning || '').trim();
@@ -889,23 +890,27 @@ export async function updateWordInBank(bankId, wordId, patch = {}) {
       await persistTrackNow(rnd);
     }
   }
+  if (patch.word != null && normalizeWordKey(prevWordText) !== normalizeWordKey(nextWord)) {
+    await migrateWordMetadataKey(prevWordText, nextWord);
+  }
   return word;
 }
 
-/** 删除单词/句子：同步两条轨道并删除对应进度；若从总难词本删除则同步取消各单元难词标记（不删原词与学习进度）。 */
-export async function deleteWordFromBank(bankId, wordId, { syncUnits = true } = {}) {
+/** 删除单词/句子：同步两条轨道并删除对应进度；若从总难词本删除则同步取消各单元难词标记（不删原词与学习进度）并清理非毕业 hardWordMeta；若从普通单元删掉已标难词且其他单元不再标记，则清理总难词本孤儿词。 */
+export async function deleteWordFromBank(bankId, wordId, { syncUnits = true, clearHardMeta = true } = {}) {
   const baseId = stripTrackId(bankId);
   const seq = await getTrack(baseId);
   if (!seq) throw new Error('词库不存在');
   const index = seq.words.findIndex((w) => w.id === wordId);
   if (index < 0) throw new Error('词条不存在');
   const removedWord = seq.words[index];
+  const rnd = await getTrack(shuffleTrackId(baseId));
+  const wasMarked = Boolean(seq.progress?.[wordId]?.marked || rnd?.progress?.[wordId]?.marked);
   seq.words.splice(index, 1);
   if (seq.progress) delete seq.progress[wordId];
   if (seq.plan) seq.plan.totalWords = seq.words.length;
   await persistTrackNow(seq);
 
-  const rnd = await getTrack(shuffleTrackId(baseId));
   if (rnd) {
     const idx = rnd.words.findIndex((w) => w.id === wordId);
     if (idx >= 0) {
@@ -916,10 +921,19 @@ export async function deleteWordFromBank(bankId, wordId, { syncUnits = true } = 
     }
   }
 
-  if (syncUnits && removedWord?.word) {
+  if (removedWord?.word) {
     const bank = await getBank(baseId);
     if (isUnifiedHardBank(bank)) {
-      await clearWordMarkedAcrossNormalBanks(removedWord.word);
+      if (syncUnits) {
+        await clearWordMarkedAcrossNormalBanks(removedWord.word);
+      }
+      if (clearHardMeta) {
+        await clearNonGraduatedHardMeta(removedWord.word);
+      }
+    } else if (syncUnits && isNormalWordBank(bank) && wasMarked) {
+      if (!(await isWordMarkedInAnyNormalBank(removedWord.word))) {
+        await removeWordFromUnifiedHardBankByText(removedWord.word);
+      }
     }
   }
   return { deletedId: wordId };
@@ -1080,15 +1094,129 @@ export async function clearWordMarkedAcrossNormalBanks(wordText) {
   return cleared;
 }
 
+const KV_HARD_META_KEY = 'hardWordMeta';
+const KV_CONFUSABLE_PAIRS_KEY = 'confusablePairs';
+const KV_WORD_COLLOCATIONS_KEY = 'wordCollocations';
+
+/** 直接操作 kv['hardWordMeta']（避免与 hardMeta.js 循环依赖）：仅删除非 graduated 条目，保留毕业历史。 */
+async function clearNonGraduatedHardMeta(wordText) {
+  const key = normalizeWordKey(wordText);
+  if (!key) return false;
+  const raw = await kvGet(KV_HARD_META_KEY, null);
+  if (!raw || typeof raw !== 'object' || !raw[key]) return false;
+  if (raw[key].tier === 'graduated') return false;
+  const next = { ...raw };
+  delete next[key];
+  await kvSet(KV_HARD_META_KEY, next);
+  return true;
+}
+
+/** 清理全部非 graduated 的 hardWordMeta（删除整个总难词本时调用）。 */
+async function clearAllNonGraduatedHardMeta() {
+  const raw = await kvGet(KV_HARD_META_KEY, null);
+  if (!raw || typeof raw !== 'object') return 0;
+  let removed = 0;
+  const next = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v && v.tier === 'graduated') next[k] = v;
+    else removed += 1;
+  }
+  if (removed > 0) await kvSet(KV_HARD_META_KEY, next);
+  return removed;
+}
+
+/** 重新标为难词加回总难词本时，若旧状态是 watching 或 graduated 则重置回 hard，避免跳过首次连对验证。 */
+async function resetHardMetaToHardIfStale(wordText, { meaning = '', sourceBankName = '' } = {}) {
+  const key = normalizeWordKey(wordText);
+  if (!key) return false;
+  const raw = await kvGet(KV_HARD_META_KEY, null);
+  const existing = raw && typeof raw === 'object' ? raw[key] : null;
+  if (!existing || (existing.tier !== 'watching' && existing.tier !== 'graduated')) return false;
+  const next = {
+    ...raw,
+    [key]: {
+      ...existing,
+      word: String(wordText || existing.word || '').trim(),
+      meaning: String(existing.meaning || meaning || '').trim(),
+      sourceBankName: String(existing.sourceBankName || sourceBankName || '').trim(),
+      tier: 'hard',
+      watchStage: 0,
+      enteredWatchAt: 0,
+      nextCheckAt: 0,
+      graduatedAt: 0,
+      updatedAt: now(),
+    },
+  };
+  await kvSet(KV_HARD_META_KEY, next);
+  return true;
+}
+
+/** 改词拼写或重音词自愈时，将 hardWordMeta / wordCollocations / confusablePairs 的旧词形键迁移到新词形键。 */
+async function migrateWordMetadataKey(oldWordText, newWordText) {
+  const oldKey = normalizeWordKey(oldWordText);
+  const newKey = normalizeWordKey(newWordText);
+  if (!oldKey || !newKey || oldKey === newKey) return;
+
+  const hardMeta = await kvGet(KV_HARD_META_KEY, null);
+  if (hardMeta && typeof hardMeta === 'object' && hardMeta[oldKey]) {
+    const nextHard = { ...hardMeta };
+    if (!nextHard[newKey]) {
+      nextHard[newKey] = { ...nextHard[oldKey], word: String(newWordText || '').trim() };
+    }
+    delete nextHard[oldKey];
+    await kvSet(KV_HARD_META_KEY, nextHard);
+  }
+
+  const collocs = await kvGet(KV_WORD_COLLOCATIONS_KEY, null);
+  if (collocs && typeof collocs === 'object' && collocs[oldKey]) {
+    const nextCollocs = { ...collocs };
+    if (!nextCollocs[newKey]) {
+      nextCollocs[newKey] = nextCollocs[oldKey];
+    }
+    delete nextCollocs[oldKey];
+    await kvSet(KV_WORD_COLLOCATIONS_KEY, nextCollocs);
+  }
+
+  const pairs = await kvGet(KV_CONFUSABLE_PAIRS_KEY, null);
+  if (pairs && typeof pairs === 'object') {
+    let changed = false;
+    const nextPairs = {};
+    for (const [k, list] of Object.entries(pairs)) {
+      if (!Array.isArray(list)) continue;
+      const targetKey = k === oldKey ? newKey : k;
+      if (k === oldKey) changed = true;
+      const mapped = [];
+      for (const rawItem of list) {
+        const item = rawItem === oldKey ? newKey : rawItem;
+        if (rawItem === oldKey) changed = true;
+        if (!item || item === targetKey) continue;
+        if (!mapped.includes(item)) mapped.push(item);
+      }
+      if (nextPairs[targetKey]) {
+        for (const item of mapped) {
+          if (item !== targetKey && !nextPairs[targetKey].includes(item)) {
+            nextPairs[targetKey].push(item);
+          }
+        }
+      } else if (mapped.length) {
+        nextPairs[targetKey] = mapped;
+      }
+    }
+    if (changed) {
+      await kvSet(KV_CONFUSABLE_PAIRS_KEY, nextPairs);
+    }
+  }
+}
+
 /** 从统一总难词本按词形移除单词（不反向清除其他单元，供单单元取消难词时调用） */
-export async function removeWordFromUnifiedHardBankByText(wordText) {
+export async function removeWordFromUnifiedHardBankByText(wordText, { clearHardMeta = true } = {}) {
   const key = normalizeWordKey(wordText);
   if (!key) return false;
   const hard = await getUnifiedHardBank();
   if (!hard?.track?.words?.length) return false;
   const match = hard.track.words.find((w) => normalizeWordKey(w.word) === key);
   if (!match) return false;
-  await deleteWordFromBank(hard.bank.id, match.id, { syncUnits: false });
+  await deleteWordFromBank(hard.bank.id, match.id, { syncUnits: false, clearHardMeta });
   return true;
 }
 
@@ -1181,11 +1309,14 @@ export async function ensureUnifiedHardBank() {
   return created;
 }
 
-async function addWordToUnifiedHardBankInner(entry = {}) {
+async function addWordToUnifiedHardBankInner(entry = {}, { resetWatchingToHard = false } = {}) {
   const clean = String(entry.word || '').replace(/\s+/g, ' ').trim();
   if (!clean) throw new Error('单词不能为空');
 
   const { bank, track: seq } = await ensureUnifiedHardBank();
+  if (resetWatchingToHard) {
+    await resetHardMetaToHardIfStale(clean, entry);
+  }
   const key = clean.toLowerCase();
   const existing = seq.words.find(
     (w) => String(w.word || '').replace(/\s+/g, ' ').trim().toLowerCase() === key,
@@ -1253,8 +1384,8 @@ async function addWordToUnifiedHardBankInner(entry = {}) {
  * 串行写入统一「难词本」（所有单元的超时/不熟词共用一个词库）：
  * 按小写词形去重，已存在时非破坏补全缺失字段，若原难词本已学完则自动回退到当前可学份。
  */
-export function addWordToUnifiedHardBank(entry = {}) {
-  const run = hardBankQueue.then(() => addWordToUnifiedHardBankInner(entry));
+export function addWordToUnifiedHardBank(entry = {}, opts = {}) {
+  const run = hardBankQueue.then(() => addWordToUnifiedHardBankInner(entry, opts));
   hardBankQueue = run.catch(() => {});
   return run;
 }
@@ -1402,17 +1533,40 @@ export async function getTrackOverview(bankId) {
   };
 }
 
-/** 删除词库（两条轨一起删） */
+/** 删除词库（两条轨一起删，并清理日志与总难词本孤儿词/非毕业状态） */
 export async function deleteBank(bankId) {
   const baseId = stripTrackId(bankId);
   await flushAll();
+  const bank = await getBank(baseId);
+  const seq = await getTrack(baseId);
+  const rnd = await getTrack(shuffleTrackId(baseId));
+  const markedTexts = new Set();
+  if (isNormalWordBank(bank)) {
+    for (const tr of [seq, rnd]) {
+      if (!tr?.progress) continue;
+      for (const w of tr.words || []) {
+        if (tr.progress[w.id]?.marked && w.word) markedTexts.add(w.word);
+      }
+    }
+  }
   await clearStudyDraft(baseId);
   await clearStudyDraft(shuffleTrackId(baseId));
+  await kvDelete(`markedReviewLog:${baseId}`);
+  await kvDelete(`markedReviewLog:${shuffleTrackId(baseId)}`);
   await dropTrack(baseId);
   await dropTrack(shuffleTrackId(baseId));
   await remove('banks', baseId);
   if ((await kvGet(UNIFIED_HARD_BANK_KEY, '')) === baseId) {
     await kvSet(UNIFIED_HARD_BANK_KEY, '');
+  }
+  if (isUnifiedHardBank(bank)) {
+    await clearAllNonGraduatedHardMeta();
+  } else if (isNormalWordBank(bank) && markedTexts.size > 0) {
+    for (const text of markedTexts) {
+      if (!(await isWordMarkedInAnyNormalBank(text))) {
+        await removeWordFromUnifiedHardBankByText(text);
+      }
+    }
   }
 }
 
@@ -1591,6 +1745,7 @@ export async function repairBrokenAccentedWords({ lookupDict } = {}) {
       for (const word of track.words) {
         const fix = detectBrokenAccentedWord(word);
         if (!fix) continue;
+        const prevWord = word.word;
         word.word = fix.word;
         word.meaning = fix.meaning;
         if (fix.clearPhonetic) {
@@ -1602,6 +1757,7 @@ export async function repairBrokenAccentedWords({ lookupDict } = {}) {
         }
         changed = true;
         if (tid === bank.id) {
+          await migrateWordMetadataKey(prevWord, fix.word);
           repairedCount += 1;
           repairedWords.push(fix.word);
         }

@@ -266,9 +266,21 @@
   - 卡片背面改为图 2 极简样式（`[搭配] be aware of 意识到 [+ 更多]`，默认直接显示最核心 1 条，手动多条显示前 2 条），学习/复习/难词复测全部开启翻牌自动补齐与后 3 词后台预取（`prefetchCollocations`）。
 - **测试与验证**：新增 `tests/upgrade-01923.test.js`（5 项用例），更新 `upgrade-01922.test.js` 版本校验为一致性断言；Vitest **52 文件 / 395 用例通过**；Vite 220 模块构建、`cap sync android`、`gradlew.bat assembleDebug`（47s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（**已完成单元测试与构建签名校验，待真机实测**）。
 
+### 2.23 `0.19.24`（R11.2.24 / `vc44`，本次提交 · `2026-12-27`）
+- **审计加固（B1–B4，`src/data/db.js`、`src/ui/memoryCheck.js`、`src/ui/settings.js`、`src/main.js`）**：
+  - **B1（难词三阶状态闭环）**：在 `db.js` 直接维护 `kv['hardWordMeta']`（无循环依赖），从总难词本手动删除词条时清理非毕业 `watching` 记录（保留 `graduated`），单元重新标记难词时重置过期 `watching`/`graduated` 回 `hard`；`memoryCheck.js` 毕业与撤回路径显式传 `clearHardMeta: false` 保留自身状态机控制。
+  - **B2（孤儿词清理与改词键迁移）**：`deleteWordFromBank()` 与 `deleteBank()` 自动清理 `markedReviewLog:*` 并移除不再被任何普通单元标记的总难词本孤儿词（保留仍被其他单元标记的共有词）；`updateWordInBank()` 改词拼写与 `repairBrokenAccentedWords()` 重音词自愈同步迁移 `hardWordMeta`、`wordCollocations`、`confusablePairs` 旧词形键。
+  - **B3（本地备份提示）**：导出备份弹窗明确说明离线词典库不含在本地 ZIP/JSON 中，换机可走坚果云「离线词典单独备份」或重新导入。
+  - **B4（全局异常转义）**：`src/main.js` `scheduleRender()` 顶层报错兜底改用 `esc(...)` 转义。
+- **全场景翻牌前纯英文主考搭配提示 + 独立开关（`src/data/settings.js`、`src/ui/collocationSheet.js`、`src/ui/card.js`、`src/ui/study.js`、`src/ui/reviewPage.js`、`src/ui/quickbrush.js`、`src/ui/memoryCheck.js`、`src/ui/selfTest.js`、`src/ui/settings.js`、`src/styles.css`）**：
+  - 新增 `buildFrontCollocationHintHtml` / `wireFrontCollocationHint`：仅在 **英→中单词模式** 正面显示 1 条权重最高的主考纯英文短语（**绝不显示中文释义**），点击直接自然朗读不误触翻牌/划卡，无命中时零占位。
+  - 全覆盖 **5 大场景**（`新词学习` / `复习卡片` / `速刷` / `记忆检测` / `极速自测`），在「设置 → 学习」新增总开关 + 5 个独立场景胶囊按钮（默认全开）；**中→英 / 听音 / 拼写 / 句子模式自动隐藏**防泄题。
+  - 同步为速刷补齐背面固定搭配条与后 3 词预取（`prefetchCollocations`），极速自测 `en-cn` 题同步接入后台预取。
+- **测试与验证**：新增 `tests/upgrade-01924.test.js`（5 项用例），放宽 `upgrade-01923.test.js` 版本校验为一致性断言；Vitest **53 文件 / 400 用例通过**；Vite 220 模块构建、`cap sync android`、`gradlew.bat assembleDebug`（47s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（`19,116,460` B，SHA-256 `6e44fb2a43f381473559194f438193a10e006dcd409d43c00580c7b6843f11df`，**待真机实测**）。
+
 ---
 
-## 三、本机留存 APK 实测档案（R11.2.23 为最新包，其余历史行见 `RELEASES/README.md`）
+## 三、本机留存 APK 实测档案（R11.2.24 为最新包，其余历史行见 `RELEASES/README.md`）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -296,7 +308,8 @@
 | **R11.2.20** | `0.19.20` / `40` | `19,084,749` | `1c87540149a3747e391b75725350fe142fdee77b2b090c9a07f86268561d99f2` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.20.apk` |
 | **R11.2.21** | `0.19.21` / `41` | `19,084,874` | `716fe0e87a3ef6627eb3921f5660e436db89e27cc772d93842e4e1355d9e7e06` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.21.apk` |
 | **R11.2.22** | `0.19.22` / `42` | `19,110,238` | `5d902044881c248526bccf696996b603a2c702f59826e641a1079a2cad42a026` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.22.apk` |
-| **R11.2.23**（当前） | **`0.19.23` / `43`** | **`19,113,061`** | **`2a8071379224903ccf9b493d14f02fddcc4767d5e34b9de454740daa89914f2e`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.23.apk` |
+| **R11.2.23** | `0.19.23` / `43` | `19,113,061` | `2a8071379224903ccf9b493d14f02fddcc4767d5e34b9de454740daa89914f2e` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.23.apk` |
+| **R11.2.24**（当前） | **`0.19.24` / `44`** | **`19,116,460`** | **`6e44fb2a43f381473559194f438193a10e006dcd409d43c00580c7b6843f11df`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.24.apk` |
 
 - **共同签名信息（20 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
 - 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.15 十八个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
@@ -305,7 +318,7 @@
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 43`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 44`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

@@ -8,6 +8,8 @@ import {
   wireConfusableBox,
 } from './confusableSheet.js';
 import {
+  buildFrontCollocationHintHtml,
+  wireFrontCollocationHint,
   buildCollocationBarHtml,
   wireCollocationBar,
 } from './collocationSheet.js';
@@ -217,6 +219,7 @@ export function createCard(options = {}) {
                             ${word.syllables ? `<span class="cz-syllables">${esc(word.syllables)}</span>` : ''}
                           </div>
                         ` : ''}
+                        <div class="cz-front-colloc-slot" data-cz-front-colloc-slot></div>
                       </div>
                       <div class="big-card-foot mc-flip-cue">轻点卡片掀牌查看释义</div>
                     `}
@@ -297,13 +300,26 @@ export function createCard(options = {}) {
 
   function updateCollocationSlot() {
     if (options.sentence || state.peek || state.spellMode || !state.word?.word) return;
+    const frontSlot = el.querySelector('[data-cz-front-colloc-slot]');
     const slot = el.querySelector('[data-cz-colloc-slot]');
-    if (!slot) return;
     const map = typeof options.getCollocationsMap === 'function' ? options.getCollocationsMap() : null;
     if (!map) {
-      slot.innerHTML = '';
+      if (frontSlot) frontSlot.innerHTML = '';
+      if (slot) slot.innerHTML = '';
       return;
     }
+    if (frontSlot) {
+      if (options.showFrontCollocation !== false) {
+        frontSlot.innerHTML = buildFrontCollocationHintHtml(state.word, map, { enabled: true });
+        wireFrontCollocationHint(frontSlot, state.word, map, {
+          autoFetchIfEmpty: true,
+          onFetched: () => updateCollocationSlot(),
+        });
+      } else {
+        frontSlot.innerHTML = '';
+      }
+    }
+    if (!slot) return;
     slot.innerHTML = buildCollocationBarHtml(state.word, map, { limit: 1, showEditBtn: true });
     wireCollocationBar(slot, state.word, map, {
       bankId: options.bankId || '',

@@ -1,18 +1,18 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-> **当前源码基线**：**`0.19.23`**（`R11.2.23` / `versionCode 43`）｜`applicationId`：`com.qibianci.app`
+> **当前源码基线**：**`0.19.24`**（`R11.2.24` / `versionCode 44`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，当前 API 实测可见性：**Public**；历史文档曾记载早期为 Private）
-> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-26** 当前源码、线上 **43 个 GitHub Releases** 发布后审计结果（含双 DeepSeek 历史档案整合），并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
+> **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2026-12-27** 当前源码、线上 GitHub Releases 审计结果（含双 DeepSeek 历史档案整合），并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
-| 应用版本 | `versionName = 0.19.23` / `versionCode = 43`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
-| 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（含 OkHttp WebDAV、AppIcon & 原生 AlarmClock 提醒插件）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
+| 应用版本 | `versionName = 0.19.24` / `versionCode = 44`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（18 个原生类，含 OkHttp WebDAV、AppIcon & 原生 AlarmClock 提醒插件）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`，`v2+v3` 签名，Stage 2–R11.2.23 全系列同证书） |
-| 自动化测试 | 前端 Vitest **52 文件 / 395 用例通过**；Android 项目 JVM JUnit **17 用例**（另含模板 1 用例） |
-| 最新测试包 | `qibianci-r11.2.23.apk`（`19,113,061` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`，`v2+v3` 签名，Stage 2–R11.2.24 全系列同证书） |
+| 自动化测试 | 前端 Vitest **53 文件 / 400 用例通过**；Android 项目 JVM JUnit **17 用例**（另含模板 1 用例） |
+| 最新测试包 | `qibianci-r11.2.24.apk`（`19,116,460` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
@@ -20,7 +20,7 @@
 
 | 导航入口 | 直达链接 / 文档 | 说明 |
 |---|---|---|
-| **最新稳定版本** | [`v0.19.23` (`R11.2.23 / vc43`)](https://github.com/tan886/qibianci/releases/tag/v0.19.23) | `qibianci-r11.2.23.apk`（`19,113,061` B，SHA-256 `2a807137...`，同证书直接覆盖升级） |
+| **最新稳定版本** | [`v0.19.24` (`R11.2.24 / vc44`)](https://github.com/tan886/qibianci/releases/tag/v0.19.24) | `qibianci-r11.2.24.apk`（`19,116,460` B，SHA-256 `6e44fb2a...`，同证书直接覆盖升级） |
 | **完整历史版本** | [docs/history/VERSION_LEDGER.md](docs/history/VERSION_LEDGER.md) · [VERSION_HISTORY.md](VERSION_HISTORY.md) | 覆盖 `Stage 1` → `Stage 2–7` → `R1–R10` → `0.18.x` → `0.19.0–0.19.23` 共 **45 条记录**（42 正式版 + 3 非正式记录） |
 | **历史 APK 下载** | [GitHub Releases 总页](https://github.com/tan886/qibianci/releases) · [按 `versionCode` 排序索引](docs/history/VERSION_INDEX_BY_VC.md) · [排序审计](docs/history/RELEASES_SORT_AUDIT.md) · [docs/history/RELEASE_HISTORY.md](docs/history/RELEASE_HISTORY.md) | **当前在线 43 个 Release**（42 个独立正式版本 + 1 个历史归档合集 `archive-r9-to-r11.2.1`，`Latest` 为 `v0.19.23 / vc43`；20 个早期历史版本已于 `2026-12-26` 完成补录，其中 `Stage 2 / Stage 4 / 0.18.0 / 0.19.0` 仅含 APK 缺精确源码，详见 [RELEASE_POST_BACKFILL_AUDIT.md](RELEASE_POST_BACKFILL_AUDIT.md) 与 [RELEASE_BACKFILL_PLAN.md](RELEASE_BACKFILL_PLAN.md)）。**严禁直接安装低 `versionCode` 旧包覆盖降级** |
 | **项目开发历程** | [docs/history/PROJECT_HISTORY.md](docs/history/PROJECT_HISTORY.md) · [FEATURE_MATRIX.md](docs/history/FEATURE_MATRIX.md) | 四阶段演进路线图与三棒档案（第一 DeepSeek → 第二 DeepSeek → GitHub）衔接说明 |
@@ -33,7 +33,8 @@
 
 | `vc` | 版本号 | 阶段标识 | Release 链接 | 原始日期 | 源码状态 |
 |---:|---|---|---|---|---|
-| `43` | `0.19.23` | R11.2.23 | [`v0.19.23`](https://github.com/tan886/qibianci/releases/tag/v0.19.23) **`Latest`** | `2026-12-24` | Git 完整源码 |
+| `44` | `0.19.24` | R11.2.24 | [`v0.19.24`](https://github.com/tan886/qibianci/releases/tag/v0.19.24) **`Latest`** | `2026-12-27` | Git 完整源码 |
+| `43` | `0.19.23` | R11.2.23 | [`v0.19.23`](https://github.com/tan886/qibianci/releases/tag/v0.19.23) | `2026-12-24` | Git 完整源码 |
 | `42` | `0.19.22` | R11.2.22 | [`v0.19.22`](https://github.com/tan886/qibianci/releases/tag/v0.19.22) | `2026-12-24` | Git 完整源码 |
 | `41` | `0.19.21` | R11.2.21 | [`v0.19.21`](https://github.com/tan886/qibianci/releases/tag/v0.19.21) | `2026-12-22` | Git 完整源码 |
 | `40` | `0.19.20` | R11.2.20 | [`v0.19.20`](https://github.com/tan886/qibianci/releases/tag/v0.19.20) | `2026-12-22` | Git 完整源码 |
@@ -144,7 +145,8 @@
 | `0.19.20`（R11.2.20） | 40 | `20c2c9f` 难词本三阶过渡体系（`难词` → `观察中` 隔天 12h / 第 3 天 72h / 第 7 天 168h → `已毕业`，支持保留记录与「拉回难词」）；难词/观察复测独立默认 **5s**（1–30s 可调）及超时 **>70%** 犹豫判定；跨词库**易混词防串系统**（离线 Damerau-Levenshtein + 辅音骨架自动识别差异高亮 + 手动绑定，检测队列自动穿插）；分份弹窗新增**专升本+四级+扩展离线考频**与「高频词集中前几份」/「均匀分配到每份（默认）」/「不打乱单词顺序」 |
 | `0.19.21`（R11.2.21） | 41 | `2334a63` 实机截图反馈精修：收紧易混词自动匹配门槛（剔除 `evade→ease/trade/evoke` 误报，默认上限改为 `2`）；修复 `.mc-diff-hl` 劈碎单词（去左右 `padding` 改下划线）；简化易混词卡片UI（去 `拼写相近` 吵闹标签、无易混词折叠为单按钮）；删除「有点犹豫」手动按钮恢复清爽 3 按钮栏（保留 >70% 耗时自动判定犹豫）；修复超时态卡片底注自相矛盾并精简顶部栏重复标签保证 `lessonX` 完整显示 |
 | `0.19.22`（R11.2.22） | 42 | `444fa15` 修复首页学习/复习页翻牌后易混词与固定搭配点不动、不发音（`deckCard.js` `BYPASS_SELECTOR` 放行并加翻转态 `z-index: 3`）；新增**方案 A 固定搭配系统**（内置专升本+四级高频搭配表 + 有道 `phrs`/`web_trans` 轻量联网补齐并永久缓存于 `kv` `wordCollocations`；支持词表页与难词复测页一键批量导入搭配、CSV/JSON `搭配` 列导入、背词页与词表页单条点读及编辑/联网获取推荐） |
-| `0.19.23`（R11.2.23） | 43 | 词表页重构为清爽上下双层全宽布局（彻底解决竖排挤面条问题、新增 `原序 / A–Z` 排序、隐藏重复标签、难词本改为 `×` 移出、删除移至编辑弹窗）并加固 `.mc-hard-row`/`.prow`；全链路支持重音拉丁字母（`résumé`/`café`/`naïve`）及启动无损自愈 `repairBrokenAccentedWords`（自动把旧的 `r`+`ésumé` 拼回不丢进度）；固定搭配升级有道 `individual`+`expand_ec.usages` 考试用法优先（降权工业术语、自然 TTS 清洗、刷新旧 v1 缓存），卡片改图 2 极简 `[搭配] be aware of 意识到 [+ 更多]` 并全场景预取后 3 词（已完成单元测试与构建签名校验，待真机实测） |
+| `0.19.23`（R11.2.23） | 43 | `3bee08d` 词表页重构为清爽上下双层全宽布局（彻底解决竖排挤面条问题、新增 `原序 / A–Z` 排序、隐藏重复标签、难词本改为 `×` 移出、删除移至编辑弹窗）并加固 `.mc-hard-row`/`.prow`；全链路支持重音拉丁字母（`résumé`/`café`/`naïve`）及启动无损自愈 `repairBrokenAccentedWords`（自动把旧的 `r`+`ésumé` 拼回不丢进度）；固定搭配升级有道 `individual`+`expand_ec.usages` 考试用法优先（降权工业术语、自然 TTS 清洗、刷新旧 v1 缓存），卡片改图 2 极简 `[搭配] be aware of 意识到 [+ 更多]` 并全场景预取后 3 词 |
+| `0.19.24`（R11.2.24） | 44 | 代码细节加固（B1–B4）：总难词本手动删除同步清理 `watching` 状态、单元重标重置过期状态、`deleteWordFromBank`/`deleteBank` 清理孤儿词与 `markedReviewLog:*`、改词拼写与重音自愈自动迁移 `hardWordMeta`/`wordCollocations`/`confusablePairs` 键、明确本地备份不含离线词典、`main.js` 异常兜底补齐 `esc()` 转义；新增**翻牌前纯英文主考搭配提示**（隐藏中文、仅英→中单词模式、支持点读不翻牌）并在设置页提供**5 大场景独立开关**（新词学习/复习卡片/速刷/记忆检测/极速自测，默认全开），同时为速刷补齐背面搭配条与预取（已完成 53 文件/400 用例单测与构建签名校验，待真机实测） |
 
 ---
 
@@ -153,7 +155,7 @@
 ```text
 qibianci-android-github/
 ├── src/
-│   ├── main.js                       # 15 条 Hash 路由与串行页面渲染调度
+│   ├── main.js                       # 16 条 Hash 路由与串行页面渲染调度
 │   ├── styles.css                    # 8 套主题变量、Liquid Glass、3D 掀牌与动效样式
 │   ├── core/                         # 纯算法：scheduler/review/selftest/memoryCheck/stats/trend/aiPrompt/modelCatalog 等
 │   ├── data/                         # IndexedDB qibianci v3 (db.js)、settings.js、ttsCache.js、dict.js、diagnosticLog.js 等
@@ -161,12 +163,12 @@ qibianci-android-github/
 │   ├── platform/                     # 备份、通知、haptics.js、soundEffects.js、tts/(baidu/tencent/system/engine)、llm/(backendPolicy/localLlm/modelManager)
 │   └── ui/                           # 页面与组件：home、study、reviewPage、quickbrush、selfTest、memoryCheck、deckCard、themes、motion、liquidGlass、settings、modelCenter、aiAssistant、aiFab、diagnosticsPage 等
 ├── android/app/src/main/
-│   ├── java/com/qibianci/app/        # 12 个原生类（MainActivity/LocalLlmPlugin/ModelOperationCoordinator/ModelDownloadManager/SystemTtsPlugin 等）
+│   ├── java/com/qibianci/app/        # 18 个原生类（MainActivity/LocalLlmPlugin/ModelOperationCoordinator/ModelDownloadManager/SystemTtsPlugin/WebDavPlugin/AppIconPlugin/ReminderScheduler 等）
 │   ├── cpp/                          # qibianci_llm.cpp、CMakeLists.txt、host-toolchain-zig.cmake.in
 │   └── assets/model-catalog.json     # 内置模型清单（与 MODEL_CATALOG/model-catalog.json 一致）
 ├── android/app/src/test/java/...     # ModelOperationCoordinatorTest.java + ModelErrorCodesTest.java（17 个 @Test）
 ├── third_party/                      # llama.cpp (1.1.0 / ggml 1.1.1) 与 vulkan-headers
-├── tests/                            # Vitest 单元测试（52 个文件 / 395 个用例）
+├── tests/                            # Vitest 单元测试（53 个文件 / 400 个用例）
 ├── MODEL_CATALOG/                    # 模型清单、校验哈希与下载说明
 ├── DIAGNOSTICS/ & RELEASES/          # 诊断文档、APK SHA256SUMS.txt 与发布记录
 ├── docs/handoff/ & docs/history/     # 交接指南与 R5–R11.2.2 历史快照
@@ -176,7 +178,7 @@ qibianci-android-github/
 └── AGENTS.md / GEMINI.md / .agents/  # 项目工程保护与开发规则
 ```
 
-- 仓外交付目录：`C:\Users\aikun\Desktop\qibianci-android-github-artifacts\`（不入 Git），存放各版测试 APK、调试签名 `signing/qibianci-debug.keystore` 与 `SHA256SUMS.txt`。
+- 仓外交付目录：`C:\Users\aikun\Desktop\映像文件\qibianci-android-github-artifacts\`（不入 Git），存放各版测试 APK、调试签名 `signing/qibianci-debug.keystore` 与 `SHA256SUMS.txt`。
 
 ---
 

@@ -136,14 +136,14 @@ describe('0.19.23 compact 2-row wordlist, accented Latin support & usage-first c
     expect(mcJs).toContain('prefetchCollocations');
   });
 
-  it('keeps version synced at 0.19.23 / versionCode 43 across all 3 files', () => {
+  it('keeps version synced across all 3 files (>= 0.19.23 / versionCode 43)', () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const gradle = readFileSync(resolve('android/app/build.gradle'), 'utf8');
     const diag = readFileSync(resolve('src/ui/diagnosticsPage.js'), 'utf8');
 
-    expect(pkg.version).toBe('0.19.23');
-    expect(gradle.match(/versionName\s+"([^"]+)"/)?.[1]).toBe('0.19.23');
-    expect(diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1]).toBe('0.19.23');
-    expect(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])).toBe(43);
+    expect(pkg.version).toBeTruthy();
+    expect(gradle.match(/versionName\s+"([^"]+)"/)?.[1]).toBe(pkg.version);
+    expect(diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1]).toBe(pkg.version);
+    expect(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])).toBeGreaterThanOrEqual(43);
   });
 });

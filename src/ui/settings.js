@@ -1,5 +1,10 @@
 import { listBanks, getTrack, shuffleTrackId } from '../data/db.js';
-import { getSettings, saveSettings } from '../data/settings.js';
+import {
+  getSettings,
+  saveSettings,
+  FRONT_COLLOCATION_SCENES,
+  normalizeFrontCollocationScenes,
+} from '../data/settings.js';
 import { setTimeOffset, formatOffset } from '../core/clock.js';
 import { MINUTE, HOUR, DAY } from '../core/constants.js';
 import { esc, toast, confirmDialog, openSheet } from './dom.js';
@@ -114,6 +119,8 @@ export async function renderSettings(app) {
   const activeTheme = normalizeTheme(settings.theme);
   const activeThemeMeta = THEMES.find((t) => t.id === activeTheme) || THEMES[0];
   const activeSoundPack = normalizeSoundPack(settings.soundEffectPack);
+  const frontCollocScenes = normalizeFrontCollocationScenes(settings.frontCollocationScenes);
+  const anyFrontColloc = Object.values(frontCollocScenes).some(Boolean);
   const reminderTime = parseReminderTime(settings.reminderTime).formatted;
   const reminderBanner = settings.reminder
     ? { text: `每天 ${reminderTime} · 正在检测排程状态…`, warn: false }
@@ -224,6 +231,15 @@ export async function renderSettings(app) {
               ${switchRow('smartRepeat', '智能加练', '卡壳的词自动加练，每词最多 3 次', settings.smartRepeat)}
               ${switchRow('autoSpeakWord', '单词自动发音', '学习/复习/速刷英→中/自测时自动读，中→英展开后再读', settings.autoSpeakWord)}
               ${switchRow('autoSpeakSentence', '句子自动发音', '句子学习/复习与中→英速刷在点开英文答案后自动读，英→中速刷出句即读', settings.autoSpeakSentence !== false)}
+              ${switchRow('frontCollocationMaster', '翻牌前显示主考英文搭配', '英→中正面显示 1 条纯英文常考用法（隐藏中文），可按下方场景独立开关', anyFrontColloc)}
+              <div class="front-colloc-scene-box" data-front-colloc-scenes>
+                <div class="front-colloc-scene-grid">
+                  ${FRONT_COLLOCATION_SCENES.map((sc) => {
+                    const on = frontCollocScenes[sc.id] !== false;
+                    return `<button class="mini-chip front-colloc-pill ${on ? 'active' : ''}" type="button" data-front-colloc-scene="${sc.id}" aria-pressed="${on ? 'true' : 'false'}">${on ? '✓ ' : ''}${esc(sc.label)}</button>`;
+                  }).join('')}
+                </div>
+              </div>
               ${switchRow('studyTimer', '学习计时', '每组 5 分钟学习，整份 30 分钟上限', settings.studyTimer)}
               ${switchRow('haptics', '按键震动反馈', '学习、复习、速刷、自测、记忆检测按键轻触反馈', settings.haptics)}
               ${switchRow('soundEffectsEnabled', '答对 / 答错提示音效', '离线本地合成，不抢单词发音，随时可开关', settings.soundEffectsEnabled !== false)}
@@ -574,6 +590,42 @@ export async function renderSettings(app) {
     toast(e.target.checked ? '已开启句子自动发音' : '已关闭句子自动发音');
   });
 
+  const syncFrontCollocUi = (nextMap) => {
+    const anyOn = Object.values(nextMap).some(Boolean);
+    const masterBox = app.root.querySelector('[data-setting="frontCollocationMaster"]');
+    if (masterBox) masterBox.checked = anyOn;
+    app.root.querySelectorAll('[data-front-colloc-scene]').forEach((btn) => {
+      const id = btn.dataset.frontCollocScene;
+      const meta = FRONT_COLLOCATION_SCENES.find((s) => s.id === id);
+      const on = nextMap[id] !== false;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (meta) btn.textContent = `${on ? '✓ ' : ''}${meta.label}`;
+    });
+  };
+
+  app.root.querySelector('[data-setting="frontCollocationMaster"]')?.addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    const nextMap = {};
+    for (const sc of FRONT_COLLOCATION_SCENES) nextMap[sc.id] = on;
+    await saveSettings({ frontCollocationScenes: nextMap });
+    syncFrontCollocUi(nextMap);
+    toast(on ? '已在所有英→中场景开启翻牌前英文搭配' : '已在所有场景关闭翻牌前英文搭配');
+  });
+
+  app.root.querySelectorAll('[data-front-colloc-scene]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.frontCollocScene;
+      const latest = await getSettings();
+      const cur = normalizeFrontCollocationScenes(latest.frontCollocationScenes);
+      const nextMap = { ...cur, [id]: !(cur[id] !== false) };
+      await saveSettings({ frontCollocationScenes: nextMap });
+      syncFrontCollocUi(nextMap);
+      const meta = FRONT_COLLOCATION_SCENES.find((s) => s.id === id);
+      toast(`${meta?.label || id}：${nextMap[id] ? '翻牌前显示英文搭配' : '已关闭翻牌前搭配'}`);
+    });
+  });
+
   app.root.querySelector('[data-setting="studyTimer"]').addEventListener('change', async (e) => {
     await saveSettings({ studyTimer: e.target.checked });
   });
@@ -899,7 +951,7 @@ function openExportSheet(app) {
       <span><b>包含语音密钥</b><small>默认关；打开后密钥会明文保存在备份里</small></span>
     </label>
     <div class="key-warn" data-key-warn hidden>密钥会以明文保存在备份里，不要把备份发给别人。</div>
-    <div class="muted settings-note">备份包含：词库、句库、学习进度、复习进度、打卡、设置，以及可选的发音缓存。不包含：AI 聊天记录、词典库、模型文件、模型校验记录。语音密钥默认不包含。</div>
+    <div class="muted settings-note">备份包含：词库、句库、学习进度、复习进度、打卡、设置，以及可选的发音缓存。不包含：AI 聊天记录、离线词典库（换机请在「云端自动备份」单独上传/恢复词典或重新导入）、模型文件、模型校验记录。语音密钥默认不包含。</div>
     <div class="tts-size-line" data-size>正在计算备份大小…</div>
     <div class="key-warn" data-large hidden>文件较大，分享可能较慢，但可以继续。</div>
   `;

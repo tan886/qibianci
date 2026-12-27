@@ -1,6 +1,13 @@
 import { getBank, getCurrentTrackId, getTrack, saveProgressEntry, restoreProgressEntry } from '../data/db.js';
 import { enrichWords } from '../data/dict.js';
-import { getSettings, saveSettings } from '../data/settings.js';
+import { getSettings, saveSettings, isFrontCollocationEnabled } from '../data/settings.js';
+import { getWordCollocationsMap, prefetchCollocations } from '../data/collocationsStore.js';
+import {
+  buildFrontCollocationHintHtml,
+  wireFrontCollocationHint,
+  buildCollocationBarHtml,
+  wireCollocationBar,
+} from './collocationSheet.js';
 import { now } from '../core/clock.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
@@ -41,6 +48,7 @@ export async function renderQuickBrush(app) {
 
   const progress = track.progress || {};
   const displayMap = sentence ? null : await enrichWords(track.words);
+  let collocationsMap = sentence ? null : await getWordCollocationsMap();
   const displayOf = (word) => {
     if (!word) return word;
     return displayMap?.get(word.id) || word;
@@ -125,6 +133,38 @@ export async function renderQuickBrush(app) {
     if (word && !speak(word.word)) toast('系统 TTS 不可用');
   }
 
+  function mountQuickBrushCollocations(display, cnToEn) {
+    if (sentence || !display || !collocationsMap) return;
+    const frontSlot = frontFaceEl.querySelector('[data-qb-front-colloc-slot]');
+    const backSlot = backFaceEl.querySelector('[data-qb-back-colloc-slot]');
+    const showFront = !cnToEn && isFrontCollocationEnabled(settings, 'quickbrush');
+    if (frontSlot) {
+      if (showFront) {
+        frontSlot.innerHTML = buildFrontCollocationHintHtml(display, collocationsMap, { enabled: true });
+        wireFrontCollocationHint(frontSlot, display, collocationsMap, {
+          autoFetchIfEmpty: true,
+          onFetched: (nextMap) => {
+            if (nextMap) collocationsMap = nextMap;
+            mountQuickBrushCollocations(display, cnToEn);
+          },
+        });
+      } else {
+        frontSlot.innerHTML = '';
+      }
+    }
+    if (backSlot) {
+      backSlot.innerHTML = buildCollocationBarHtml(display, collocationsMap, { limit: 1, showEditBtn: true });
+      wireCollocationBar(backSlot, display, collocationsMap, {
+        bankId,
+        autoFetchIfEmpty: false,
+        onChanged: (nextMap) => {
+          if (nextMap) collocationsMap = nextMap;
+          mountQuickBrushCollocations(display, cnToEn);
+        },
+      });
+    }
+  }
+
   function renderCardFaces(word) {
     const display = displayOf(word);
     if (!display) return;
@@ -142,6 +182,7 @@ export async function renderQuickBrush(app) {
           : `
             <div class="big-card-word ${sentence ? 'sentence' : ''}">${esc(display.word)}</div>
             ${display.phonetic && !sentence ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
+            ${!sentence ? '<div class="mc-front-colloc-slot" data-qb-front-colloc-slot></div>' : ''}
           `}
       </div>
       <div class="big-card-foot">轻点卡片掀牌翻面</div>
@@ -153,16 +194,19 @@ export async function renderQuickBrush(app) {
         <button class="cz-speaker qb-speaker" type="button" data-speak-back aria-label="发音">🔊</button>
       </div>
       <div class="cz-divider"></div>
-      <div class="big-card-center">
+      <div class="big-card-center cz-back-scroll">
         ${cnToEn
           ? `
             <div class="big-card-word ${sentence ? 'sentence' : ''}">${esc(display.word)}</div>
             ${display.phonetic && !sentence ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
           `
           : `<div class="big-card-meaning ${sentence ? 'sentence' : ''}">${esc(display.meaning) || '<span class="muted">（暂无释义）</span>'}</div>`}
+        ${!sentence ? '<div class="mc-colloc-slot" data-qb-back-colloc-slot></div>' : ''}
       </div>
       <div class="big-card-foot">轻点可翻回正面</div>
     `;
+
+    mountQuickBrushCollocations(display, cnToEn);
   }
 
   function snapFlipToFront(el) {
@@ -252,6 +296,12 @@ export async function renderQuickBrush(app) {
     state.showMeaning = false;
     snapFlipToFront(flipCardEl);
     renderCardFaces(word);
+    if (!sentence && collocationsMap) {
+      prefetchCollocations(
+        state.queue.slice(state.index + 1, state.index + 4).map((w) => w?.word).filter(Boolean),
+        collocationsMap,
+      );
+    }
 
     if (!cnToEn && shouldAutoSpeak()) {
       speakCurrent();

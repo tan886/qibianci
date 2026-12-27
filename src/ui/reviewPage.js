@@ -8,7 +8,7 @@ import {
   updateWordMeaning,
   appendMarkedReviewLog,
 } from '../data/db.js';
-import { getSettings } from '../data/settings.js';
+import { getSettings, isFrontCollocationEnabled } from '../data/settings.js';
 import { now } from '../core/clock.js';
 import { calcUpcomingReviews, findEarlyStage, getRoundLabel } from '../core/scheduler.js';
 import { applyReviewRating, applyFreeReviewRating } from '../core/review.js';
@@ -186,6 +186,7 @@ function runSession({
     spell,
     sentence,
     bankId: bank?.id || '',
+    showFrontCollocation: !sentence && isFrontCollocationEnabled(settings, 'review'),
     getConfusableCtx: () => confusableCtx,
     getCollocationsMap: () => collocationsMap,
     onAnswer: (rating, _w, meta) => handleAnswer(rating, meta),

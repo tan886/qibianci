@@ -40,11 +40,13 @@ import {
   prefetchCollocations,
 } from '../data/collocationsStore.js';
 import {
+  buildFrontCollocationHintHtml,
+  wireFrontCollocationHint,
   buildCollocationBarHtml,
   wireCollocationBar,
 } from './collocationSheet.js';
 import { enrichWords } from '../data/dict.js';
-import { getSettings, saveSettings } from '../data/settings.js';
+import { getSettings, saveSettings, isFrontCollocationEnabled } from '../data/settings.js';
 import {
   MEMORY_CHECK_MODES,
   MEMORY_CHECK_MODE_META,
@@ -173,6 +175,7 @@ function buildBigFrontHtml(cardMode, display, copy) {
     <div class="big-card-center">
       <div class="big-card-word">${esc(display.word)}</div>
       ${display.phonetic ? `<div class="mc-check-phonetic">${esc(display.phonetic)}</div>` : ''}
+      <div class="mc-front-colloc-slot" data-mc-front-colloc-slot></div>
     </div>
     <div class="big-card-foot mc-flip-cue">${esc(copy.revealBtn)}</div>
   `;
@@ -949,7 +952,7 @@ export async function renderMemoryCheck(app) {
         historyEntry.dbAction = 'graduated-removed';
         historyEntry.bankId = hardBankId;
         historyEntry.wordPayload = buildHardWordPayload(item, display);
-        const write = deleteWordFromBank(hardBankId, wordId).catch((err) => {
+        const write = deleteWordFromBank(hardBankId, wordId, { clearHardMeta: false }).catch((err) => {
           console.error('移出难词本失败', err);
           if (!disposed && sid === state.sessionId) toast(err?.message || '移出难词本失败');
         });
@@ -988,7 +991,7 @@ export async function renderMemoryCheck(app) {
 
     if (last.dbAction === 'added-to-hard' && last.bankId && last.addedWordId) {
       try {
-        await deleteWordFromBank(last.bankId, last.addedWordId, { syncUnits: false });
+        await deleteWordFromBank(last.bankId, last.addedWordId, { syncUnits: false, clearHardMeta: false });
         state.hardAddedCount = Math.max(0, state.hardAddedCount - 1);
       } catch (err) {
         console.warn('撤回难词写入失败', err);
@@ -1136,6 +1139,22 @@ export async function renderMemoryCheck(app) {
     const speakCurrent = () => speak(display.word);
 
     const mountCollocationSlot = () => {
+      const frontSlot = app.root.querySelector('[data-mc-front-colloc-slot]');
+      if (frontSlot) {
+        const showFront = cardMode === 'en-cn' && isFrontCollocationEnabled(settings, 'memoryCheck');
+        if (showFront) {
+          frontSlot.innerHTML = buildFrontCollocationHintHtml(display, collocationsMap, { enabled: true });
+          wireFrontCollocationHint(frontSlot, display, collocationsMap, {
+            autoFetchIfEmpty: !item.isConfusableCompanion,
+            onFetched: (nextMap) => {
+              if (nextMap) collocationsMap = nextMap;
+              mountCollocationSlot();
+            },
+          });
+        } else {
+          frontSlot.innerHTML = '';
+        }
+      }
       const slot = app.root.querySelector('[data-mc-colloc-slot]');
       if (!slot) return;
       slot.innerHTML = buildCollocationBarHtml(display, collocationsMap, { limit: 1, showEditBtn: true });

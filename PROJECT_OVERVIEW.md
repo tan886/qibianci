@@ -1,6 +1,6 @@
 # 七遍词（Qibianci）项目总览
 
-> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-27** 实测源码（`0.19.24`）与本地构建产物为准。
+> 本文档为 Antigravity 接管与持续开发总览，事实基线以 **2026-12-28** 实测源码（`0.19.26`）与本地构建产物为准。
 
 ## 一、项目身份与基线
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名称 | 七遍词（自用离线优先 Android 英语背词与句子学习应用） |
 | `applicationId` / `namespace` | `com.qibianci.app` |
-| `versionName` | `0.19.25`（**R11.2.25**，一键导出任意词库 TXT + 记忆检测难词本置顶第 1 行） |
-| `versionCode` | `45` |
+| `versionName` | `0.19.26`（**R11.2.26**，免配置 4 源在线发音 + 自动离线 MP3 缓存） |
+| `versionCode` | `46` |
 | 技术栈 | Capacitor 8.6.2 + Vite 7.1.5 + 原生 ES Module 前端（无框架）+ Android Java 插件 + JNI / `llama.cpp` 1.1.0 (`ggml` 1.1.1) |
 | 目标 ABI | `arm64-v8a` |
 | SDK 范围 | `minSdkVersion = 24` / `targetSdkVersion = 36` / `compileSdkVersion = 36` |
@@ -29,9 +29,8 @@
 2. **离线词典与本地英语 NLP**
    - 支持导入离线词典至 IndexedDB `dict` 表，学习卡片与导入阶段自动补全音标和释义。
    - 集成 `wink-nlp@2.4.0` + `wink-eng-lite-web-model@1.8.1`，完全离线完成句子分词、词性标注、词形还原、浅层句法成分识别与点击查词。
-3. **三提供方 TTS 语音与本地缓存**
-   - 统一封装百度智能云 TTS、腾讯云 TTS（TC3-HMAC-SHA256 签名）与 Android 系统 `TextToSpeech`（`SystemTtsPlugin`）。
-   - 云端音频缓存在 IndexedDB `tts` 表，支持批量预下载与多音色/语速参数隔离缓存；密钥由用户在 APP 内填写并保存在本机，默认导出备份自动剥离。
+3. **四提供方 TTS 语音与本地离线 MP3 缓存**
+   - 默认提供**免配置在线语音**（`freeOnline.js`：`有道词典 → 百度翻译 → DictionaryAPI → Google 语音` 4 源接力，支持美音/英音与 `0.75x–1.35x` 实时变速，安装即用无需密钥），播过或一键预下载后存入 IndexedDB `tts` 表供飞行模式离线播放，断网未缓存自动回退系统 TTS；同时保留百度智能云 TTS、腾讯云 TTS（TC3-HMAC-SHA256 签名）与 Android 系统 `TextToSpeech`（`SystemTtsPlugin`）。
 4. **本地 GGUF 大模型 AI 英语助手**
    - 通过 JNI 集成 `llama.cpp 1.1.0`（支持 CPU NEON 与可选 Vulkan GPU 后端），面向 Qwen2.5 Instruct 系列（0.5B / 1.5B / 3B / 7B 分片版 / 7B R10 单文件兼容版）。
    - 支持断点续传下载（固定 `hf-mirror.com` revision）、本地 GGUF 文件导入、加载前全量 SHA-256 校验、`ModelOperationCoordinator` 单模型串行状态机、CPU / GPU / 自动 / 混合四模式策略、悬浮球上下文问答与流式输出。
@@ -57,7 +56,7 @@
 | `android/app/src/main/cpp/` | C++ JNI 推理桥接（`qibianci_llm.cpp`）、`CMakeLists.txt`、`host-toolchain-zig.cmake.in` |
 | `android/app/src/test/java/com/qibianci/app/` | Android JVM 单元测试（`ModelOperationCoordinatorTest`、`ModelErrorCodesTest`） |
 | `third_party/` | `llama.cpp`（1.1.0 / `ggml` 1.1.1）与 `vulkan-headers` 源码 |
-| `tests/` | Vitest 前端单元测试（54 个文件，405 个用例） |
+| `tests/` | Vitest 前端单元测试（55 个文件，413 个用例） |
 | `scripts/` | 历史阶段 Playwright 冒烟脚本（15 个 `.mjs` 文件） |
 | `MODEL_CATALOG/` | `model-catalog.json`（与 `android/app/src/main/assets/model-catalog.json` 一致）及下载校验说明 |
 | `DIAGNOSTICS/`、`RELEASES/` | 诊断说明、APK 版本与 SHA-256 记录 |

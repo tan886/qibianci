@@ -11,7 +11,7 @@ import {
 import { now } from '../core/clock.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
-import { stopPlaying } from '../platform/tts/engine.js';
+import { prefetchTts, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { playFeedbackSound } from '../platform/soundEffects.js';
 import { attachDeckController } from './deckCard.js';
@@ -296,11 +296,12 @@ export async function renderQuickBrush(app) {
     state.showMeaning = false;
     snapFlipToFront(flipCardEl);
     renderCardFaces(word);
+    const upcomingWords = state.queue.slice(state.index + 1, state.index + 4).map((w) => w?.word).filter(Boolean);
     if (!sentence && collocationsMap) {
-      prefetchCollocations(
-        state.queue.slice(state.index + 1, state.index + 4).map((w) => w?.word).filter(Boolean),
-        collocationsMap,
-      );
+      prefetchCollocations(upcomingWords, collocationsMap);
+    }
+    if (upcomingWords.length) {
+      prefetchTts(upcomingWords).catch(() => {});
     }
 
     if (!cnToEn && shouldAutoSpeak()) {

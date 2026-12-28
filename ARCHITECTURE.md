@@ -1,4 +1,4 @@
-# 七遍词系统架构（基于 0.19.25 / R11.2.25 源码实测）
+# 七遍词系统架构（基于 0.19.26 / R11.2.26 源码实测）
 
 ## 一、总体分层架构
 
@@ -52,6 +52,7 @@ flowchart TD
   - `updateWordInBank()` 与 `repairBrokenAccentedWords()`（`0.19.23`–`0.19.24`）：全链路支持 `\u00C0-\u024F` 重音拉丁字母，改词或自愈修复时自动将 `hardWordMeta`/`wordCollocations`/`confusablePairs` 旧词形键迁移至新键。
   - `src/platform/bankExport.js`（`0.19.25`）：一键导出任意词库/句库/难词本为 `<词库名字>.txt`（双空格分隔、复用 `enrichWords()` 所见即所得导出、改后释义优先、无损回导；原生端 `Filesystem.writeFile(Encoding.UTF8)` + `Share.share` 并在 `finally` 清理缓存），并在首页切换列表、词表页工具栏与本词库管理抽屉提供 3 处入口。
   - `buildSelectableCheckEntries()`（`0.19.25`）：记忆检测单元列表将 `📕 难词本` 置顶排在第 1 位（首个 Lesson 之前），单选难词本自动按难词复测规则（默认 5s + 到期优先/可选随机打乱）启动，混选/普通单元按首轮筛查（默认 3s）启动。
+  - `src/platform/tts/freeOnline.js`（`0.19.26`）：新增默认免配置 4 源在线发音引擎（`有道词典 → 百度翻译 → DictionaryAPI → Google 语音`），下载音频经魔数校验后缓存至 IndexedDB `tts`（`us`/`uk` 隔离，`playbackRate` 实时调速复用缓存），断网未缓存静默回退系统 TTS；全学习场景统一接入后 3 词 `prefetchTts()`，启动一次性迁移未配置密钥的旧云端默认项。
 - **AI 悬浮球与面板**：`mountAiFab`（`src/ui/aiFab.js`）维护当前学习词/句上下文（`setWordAiContext`），`openAiAssistant`（`src/ui/aiAssistant.js`）以全屏浮层挂载，关闭时主动调用 `stopLocalGeneration()` / `cancelLocalModelLoad()` 并清理事件监听器。
 
 ---

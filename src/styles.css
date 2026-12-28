@@ -3318,7 +3318,8 @@ html[data-theme="light"] .cz-example {
 }
 
 .tts-provider-switch {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   padding: 4px;
   border-radius: 12px;
@@ -3326,15 +3327,49 @@ html[data-theme="light"] .cz-example {
 }
 
 .tts-provider-btn {
-  flex: 1;
-  padding: 8px;
+  padding: 8px 6px;
   border-radius: 9px;
   color: var(--hint);
   font-size: 12px;
   font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .tts-provider-btn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.free-tts-hint {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+}
+
+.free-accent-switch {
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+}
+
+.free-accent-btn {
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hint);
+  white-space: nowrap;
+}
+
+.free-accent-btn.active {
   background: var(--primary-soft);
   color: var(--primary);
 }
@@ -3425,7 +3460,7 @@ html[data-theme="light"] .cz-example {
 }
 
 .tts-slider-row b {
-  flex: 0 0 18px;
+  flex: 0 0 40px;
   text-align: right;
   color: var(--text);
   font-variant-numeric: tabular-nums;

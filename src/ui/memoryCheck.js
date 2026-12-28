@@ -69,7 +69,7 @@ import {
 import { now } from '../core/clock.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
-import { stopPlaying } from '../platform/tts/engine.js';
+import { prefetchTts, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { playFeedbackSound } from '../platform/soundEffects.js';
 import { attachDeckController } from './deckCard.js';
@@ -1207,10 +1207,11 @@ export async function renderMemoryCheck(app) {
       });
     };
     mountCollocationSlot();
-    prefetchCollocations(
-      state.queue.slice(currentIndex + 1, currentIndex + 4).map((q) => q?.word?.word).filter(Boolean),
-      collocationsMap,
-    );
+    const upcomingWords = state.queue.slice(currentIndex + 1, currentIndex + 4).map((q) => q?.word?.word).filter(Boolean);
+    prefetchCollocations(upcomingWords, collocationsMap);
+    if (upcomingWords.length) {
+      prefetchTts(upcomingWords).catch(() => {});
+    }
 
     const mountConfusableSlot = () => {
       const slot = app.root.querySelector('[data-mc-cf-slot]');

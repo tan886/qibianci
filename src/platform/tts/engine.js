@@ -1,4 +1,5 @@
-import { getSettings } from '../../data/settings.js';
+import { kvGet, kvSet } from '../../data/db.js';
+import { getSettings, saveSettings, SETTINGS_KEY } from '../../data/settings.js';
 import {
   normalizeTtsText,
   cacheKeysFor,
@@ -6,9 +7,22 @@ import {
   putTtsEntry,
 } from '../../data/ttsCache.js';
 import {
+  FREE_PROVIDER_ID,
+  FREE_PROVIDER_LABEL,
+  getFreeConfig,
+  isFreeConfigured,
+  splitTextForFreeTts,
+  synthesizeFreeOnlineSegment,
+  testFreeConnection,
+  freeCacheParams,
+  freeSummary,
+  normalizeFreeRate,
+} from './freeOnline.js';
+import {
   BAIDU_PROVIDER_ID,
   BAIDU_PROVIDER_LABEL,
   getBaiduConfig,
+  getBaiduKeys,
   isBaiduConfigured,
   splitBaiduText,
   synthesizeBaidu,
@@ -18,6 +32,7 @@ import {
 } from './baidu.js';
 import {
   getTencentConfig,
+  getTencentKeys,
   isTencentConfigured,
   splitTextForTencent,
   synthesizeTencentSegment,
@@ -30,11 +45,25 @@ import {
   stopSystemTts,
 } from './system.js';
 
+export const TTS_PROVIDER_FREE = FREE_PROVIDER_ID;
 export const TTS_PROVIDER_BAIDU = BAIDU_PROVIDER_ID;
 export const TTS_PROVIDER_TENCENT = 'tencent';
 export const TTS_PROVIDER_SYSTEM = 'system';
 
+const TTS_FREE_MIGRATION_KEY = 'ttsFreeMigratedV1';
+
 const PROVIDERS = {
+  [FREE_PROVIDER_ID]: {
+    id: FREE_PROVIDER_ID,
+    label: FREE_PROVIDER_LABEL,
+    getConfig: getFreeConfig,
+    isConfigured: isFreeConfigured,
+    splitText: splitTextForFreeTts,
+    synthesize: synthesizeFreeOnlineSegment,
+    test: testFreeConnection,
+    cacheParams: freeCacheParams,
+    summary: freeSummary,
+  },
   [BAIDU_PROVIDER_ID]: {
     id: BAIDU_PROVIDER_ID,
     label: BAIDU_PROVIDER_LABEL,
@@ -98,7 +127,32 @@ const PROVIDERS = {
 export function normalizeProviderId(value) {
   if (value === TTS_PROVIDER_TENCENT) return TTS_PROVIDER_TENCENT;
   if (value === TTS_PROVIDER_SYSTEM) return TTS_PROVIDER_SYSTEM;
-  return BAIDU_PROVIDER_ID;
+  if (value === BAIDU_PROVIDER_ID) return BAIDU_PROVIDER_ID;
+  return FREE_PROVIDER_ID;
+}
+
+/**
+ * 覆盖升级一次性迁移：仅当旧版停留在未配置密钥的云端 TTS 时，自动切到「免配置在线语音」。
+ * 已填写百度/腾讯密钥或已主动选择手机本地语音的用户配置保持不变。
+ */
+export async function migrateUnconfiguredCloudTtsToFree() {
+  const migrated = await kvGet(TTS_FREE_MIGRATION_KEY, false);
+  if (migrated) return false;
+  const saved = await kvGet(SETTINGS_KEY, null);
+  let shouldSwitch = false;
+  const current = saved?.ttsProvider;
+  if (!saved || !current || current === BAIDU_PROVIDER_ID) {
+    const baiduKeys = await getBaiduKeys();
+    if (!(baiduKeys.apiKey && baiduKeys.secretKey)) shouldSwitch = true;
+  } else if (current === TTS_PROVIDER_TENCENT) {
+    const tencentKeys = await getTencentKeys();
+    if (!(tencentKeys.secretId && tencentKeys.secretKey)) shouldSwitch = true;
+  }
+  if (shouldSwitch) {
+    await saveSettings({ ttsProvider: FREE_PROVIDER_ID });
+  }
+  await kvSet(TTS_FREE_MIGRATION_KEY, true);
+  return shouldSwitch;
 }
 
 export function getActiveProviderId(settings = {}) {
@@ -128,7 +182,7 @@ export async function testProviderConnection(settingsInput = null) {
   }
   try {
     if (provider.id === TTS_PROVIDER_SYSTEM) await provider.test();
-    else if (provider.id === TTS_PROVIDER_TENCENT) await provider.test(config);
+    else if (provider.id === TTS_PROVIDER_TENCENT || provider.id === FREE_PROVIDER_ID) await provider.test(config);
     else await provider.test();
     return { ok: true, message: '连接成功' };
   } catch (err) {
@@ -242,7 +296,7 @@ export function stopPlaying() {
   stopSystemTts().catch(() => {});
 }
 
-function playRecords(records) {
+function playRecords(records, { playbackRate = 1 } = {}) {
   if (typeof Audio === 'undefined' || !records?.length) {
     return Promise.reject(new Error('当前环境不支持音频播放'));
   }
@@ -261,6 +315,14 @@ function playRecords(records) {
     const url = URL.createObjectURL(blob);
     currentUrl = url;
     const audio = new Audio(url);
+    if (Number.isFinite(playbackRate) && Math.abs(playbackRate - 1) > 0.001) {
+      try {
+        if ('preservesPitch' in audio) audio.preservesPitch = true;
+        audio.playbackRate = playbackRate;
+      } catch (err) {
+        // 忽略旧 WebView 语速设置异常
+      }
+    }
     currentAudio = audio;
     const cleanup = () => {
       if (currentUrl === url) {
@@ -322,9 +384,10 @@ export async function speakText(text, { settings: settingsOverride = null } = {}
 
   const cached = await getCachedTtsRecords(normalized, settings);
   if (gen !== speakGeneration) return { ok: true, superseded: true };
+  const playbackRate = provider.id === FREE_PROVIDER_ID ? normalizeFreeRate(config.rate) : 1;
   if (cached) {
     try {
-      await playRecords(cached);
+      await playRecords(cached, { playbackRate });
       return { ok: true, fromCache: true, provider: provider.id };
     } catch (err) {
       return { ok: false, message: '音频播放失败' };
@@ -342,10 +405,19 @@ export async function speakText(text, { settings: settingsOverride = null } = {}
   const res = await ensureTtsCached(normalized, { settings, allowNetwork: true });
   if (gen !== speakGeneration) return { ok: true, superseded: true };
   if (!res.ok) {
+    if (provider.id === FREE_PROVIDER_ID) {
+      const sys = await speakSystem(normalized, {
+        ...systemConfigFromSettings(settings),
+        language: config.accent === 'uk' ? 'en-GB' : 'en-US',
+        rate: normalizeFreeRate(config.rate),
+      });
+      if (gen !== speakGeneration) return { ok: true, superseded: true, provider: provider.id };
+      if (sys.ok) return { ok: true, system: true, offlineFallback: true, provider: provider.id };
+    }
     return { ok: false, message: res.message || '发音下载失败', code: res.code, provider: provider.id };
   }
   try {
-    await playRecords(res.records);
+    await playRecords(res.records, { playbackRate });
     return { ok: true, downloaded: res.downloaded > 0, provider: provider.id };
   } catch (err) {
     return { ok: false, message: '音频播放失败' };

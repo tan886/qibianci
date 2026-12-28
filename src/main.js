@@ -24,6 +24,7 @@ import { renderAiPerformance } from './ui/aiPerfPage.js';
 import { renderDiagnostics } from './ui/diagnosticsPage.js';
 import { renderCloudBackup } from './ui/cloudBackupPage.js';
 import { maybeAutoCloudBackup } from './platform/cloudBackup.js';
+import { migrateUnconfiguredCloudTtsToFree } from './platform/tts/engine.js';
 import { syncReminder } from './platform/notifications.js';
 import { popBackHandler, closeAllBackHandlers, resolveParentRoute } from './ui/backStack.js';
 import { toast, esc } from './ui/dom.js';
@@ -168,6 +169,7 @@ async function render() {
 installFlushHooks(window);
 
 async function boot() {
+  await migrateUnconfiguredCloudTtsToFree().catch(() => {});
   const settings = await getSettings();
   setTimeOffset(settings.timeOffsetMs || 0);
   applyTheme(settings.theme);

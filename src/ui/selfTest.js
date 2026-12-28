@@ -7,7 +7,7 @@ import { now } from '../core/clock.js';
 import { buildQuestions, scopeWords, SELFTEST_COUNT, SELFTEST_COUNTS } from '../core/selftest.js';
 import { esc, toast } from './dom.js';
 import { speak } from '../platform/speech.js';
-import { stopPlaying } from '../platform/tts/engine.js';
+import { prefetchTts, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
 import { playFeedbackSound } from '../platform/soundEffects.js';
 import { animateNumber, burstCheckSparkle, burstFireworks, burstParticles, checkSvgHtml } from './motion.js';
@@ -248,10 +248,11 @@ export async function renderSelfTest(app) {
       });
     };
     mountStFrontColloc();
-    prefetchCollocations(
-      state.questions.slice(state.index + 1, state.index + 4).map((x) => x?.word?.word).filter(Boolean),
-      collocationsMap,
-    );
+    const upcomingWords = state.questions.slice(state.index + 1, state.index + 4).map((x) => x?.word?.word).filter(Boolean);
+    prefetchCollocations(upcomingWords, collocationsMap);
+    if (upcomingWords.length) {
+      prefetchTts(upcomingWords).catch(() => {});
+    }
     app.root.querySelectorAll('[data-opt]').forEach((btn) => {
       btn.addEventListener('click', () => choose(Number(btn.dataset.opt)));
     });

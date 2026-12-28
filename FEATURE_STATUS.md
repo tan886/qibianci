@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.25 / R11.2.25 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.26 / R11.2.26 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已完成单元测试与构建签名校验，待真机实测** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.25`（一键导出任意词库 `<词库名字>.txt` + 记忆检测单元列表置顶 `📕 难词本`）已完成 Vitest（54 文件 / 405 用例）与 `assembleDebug` 编译签名校验，**待真机安装 `qibianci-r11.2.25.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.26`（免配置 4 源在线发音 + 自动离线 MP3 缓存）已完成 Vitest（55 文件 / 413 用例）与 `assembleDebug` 编译签名校验，**待真机安装 `qibianci-r11.2.26.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -39,7 +39,8 @@
 | | 分份弹窗离线考频分配（专升本+四级+扩展词频表 + CSV `frq/freq/考频` 覆盖 + `freq-front` 高频在前 / `freq-even` 蛇形均分 / `sequential` 原序） | 已实现 | 已通过（`upgrade-01920.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/core/wordFrequency.js`、`src/core/split.js`、`src/core/importer.js`、`src/core/dictParser.js`、`src/data/db.js`、`src/ui/splitDialog.js` |
 | | 自定义桌面图标（6 套 `<activity-alias>` 预设主图标 + 上传相册任意图片固定桌面快捷图标） | 已实现 | 已通过图标常量与 manifest 别名验证（`aapt2`） | **已提交，待真机验证** | `AppIconPlugin.java`、`AndroidManifest.xml`、`src/platform/appIcon.js` |
 | | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测/底栏滑动）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **已提交，待真机验证** | `src/platform/haptics.js` |
-| **TTS 语音系统** | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |
+| **TTS 语音系统** | 免配置 4 源在线语音（默认 `free`：`有道 → 百度翻译 → DictionaryAPI → Google`，US/UK 隔离缓存、`0.75x–1.35x` 实时变速复用缓存、音频魔数校验、长句分段、全场景 3 词预取、离线未缓存自动回退系统 TTS、空密钥一次性迁移） | 已实现 | 已通过（`upgrade-01926.test.js` 8、`tts-provider.test.js` 9） | **已完成单元测试与构建签名校验，待真机实测** | `src/platform/tts/freeOnline.js`、`engine.js`、`src/data/settings.js`、`src/ui/ttsSettings.js`、`src/main.js` |
+| | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |
 | | 腾讯云语音（TC3-HMAC-SHA256 签名 + 140 字符分段） | 已实现 | 已通过签名与分段测试（`tts-provider.test.js`） | **未验证** | `src/platform/tts/tencent.js` |
 | | Android 系统 TTS（音色枚举、语速持久化修复） | 已实现（缺播完回调） | 已通过 JS 语速映射测试（`r11-tts-speed.test.js` 4） | **未验证** | `src/platform/tts/system.js`、`SystemTtsPlugin.java` |
 | | TTS 批量预下载（并发 2、重试 3 次、配额熔断） | 已实现 | 部分覆盖（无真实网络/Android 实测） | **未验证** | `src/platform/tts/engine.js`、`src/platform/ttsBulk.js` |

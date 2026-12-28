@@ -1,6 +1,11 @@
 import { getSettings, saveSettings } from '../data/settings.js';
 import { esc, toast, openSheet } from './dom.js';
 import {
+  getFreeConfig,
+  normalizeFreeAccent,
+  normalizeFreeRate,
+} from '../platform/tts/freeOnline.js';
+import {
   getBaiduKeys,
   saveBaiduKeys,
 } from '../platform/tts/baidu.js';
@@ -15,6 +20,7 @@ import {
   downloadTtsTexts,
   testProviderConnection,
   getProviderRuntime,
+  normalizeProviderId,
 } from '../platform/tts/engine.js';
 import {
   getSystemTtsStatus,
@@ -71,12 +77,37 @@ function tencentVoiceLabel(voiceType) {
     || `自定义 VoiceType=${voiceType}`;
 }
 
-function sliderRow({ key, label, value, min, max, step = 1, attr = 'data-tts-range' }) {
+function resolveUiProvider(raw) {
+  return normalizeProviderId(raw);
+}
+
+function providerDisplayName(provider) {
+  if (provider === 'free') return '免配置在线语音';
+  if (provider === 'tencent') return '腾讯云语音';
+  if (provider === 'system') return '手机本地语音';
+  return '百度语音';
+}
+
+function freeAccentShortLabel(settings = {}) {
+  return normalizeFreeAccent(settings.freeAccent) === 'uk' ? '英音' : '美音';
+}
+
+function providerDrawerSummary(provider, settings = {}, countText = '') {
+  if (provider === 'system') return '手机本地语音';
+  const base = provider === 'free'
+    ? `免配置在线（${freeAccentShortLabel(settings)}）`
+    : providerDisplayName(provider);
+  const validCount = countText != null && countText !== '' && countText !== '—';
+  return validCount ? `${base} · 已缓存 ${countText} 条` : base;
+}
+
+function sliderRow({ key, label, value, min, max, step = 1, attr = 'data-tts-range', suffix = '' }) {
+  const numVal = Number(value);
   return `
     <div class="tts-slider-row">
       <span>${label}</span>
-      <input type="range" min="${min}" max="${max}" step="${step}" value="${Number(value)}" ${attr}="${key}" />
-      <b data-tts-value="${key}">${Number(value)}</b>
+      <input type="range" min="${min}" max="${max}" step="${step}" value="${numVal}" ${attr}="${key}" />
+      <b data-tts-value="${key}">${numVal}${suffix}</b>
     </div>
   `;
 }
@@ -84,9 +115,35 @@ function sliderRow({ key, label, value, min, max, step = 1, attr = 'data-tts-ran
 function providerSwitch(provider) {
   return `
     <div class="tts-provider-switch">
-      <button class="tts-provider-btn ${provider === 'baidu' ? 'active' : ''}" type="button" data-tts-provider="baidu">百度语音</button>
-      <button class="tts-provider-btn ${provider === 'tencent' ? 'active' : ''}" type="button" data-tts-provider="tencent">腾讯云语音</button>
-      <button class="tts-provider-btn ${provider === 'system' ? 'active' : ''}" type="button" data-tts-provider="system">手机本地语音</button>
+      <button class="tts-provider-btn ${provider === 'free' ? 'active' : ''}" type="button" data-tts-provider="free">免配置在线</button>
+      <button class="tts-provider-btn ${provider === 'system' ? 'active' : ''}" type="button" data-tts-provider="system">手机本地</button>
+      <button class="tts-provider-btn ${provider === 'baidu' ? 'active' : ''}" type="button" data-tts-provider="baidu">百度密钥</button>
+      <button class="tts-provider-btn ${provider === 'tencent' ? 'active' : ''}" type="button" data-tts-provider="tencent">腾讯密钥</button>
+    </div>
+  `;
+}
+
+function freePanel(settings) {
+  const accent = normalizeFreeAccent(settings.freeAccent);
+  const rate = normalizeFreeRate(settings.freeRate);
+  return `
+    <div class="tts-provider-panel" data-tts-panel="free">
+      <div class="tts-hint free-tts-hint">
+        装上即用 · 无需填写任何密钥，自动从有道 / 百度词典等多源获取真人发音，播过一次即存入本机离线缓存；完全断网且未缓存时自动回退手机本地语音。
+      </div>
+      <div class="tts-field">
+        <span>发音口音</span>
+        <div class="free-accent-switch">
+          <button class="free-accent-btn ${accent === 'us' ? 'active' : ''}" type="button" data-free-accent="us">美音 (US)</button>
+          <button class="free-accent-btn ${accent === 'uk' ? 'active' : ''}" type="button" data-free-accent="uk">英音 (UK)</button>
+        </div>
+      </div>
+      ${sliderRow({ key: 'freeRate', label: '播放语速', value: rate, min: 0.75, max: 1.35, step: 0.05, attr: 'data-free-range', suffix: 'x' })}
+      <div class="tts-key-hint">调整语速实时生效，无需重新下载已缓存的离线音频。切换美音/英音会分别缓存，互不覆盖。</div>
+      <div class="tts-inline-btns">
+        <button class="mini-chip" type="button" data-free-audition>试听 apple</button>
+        <button class="mini-chip" type="button" data-free-test>检测在线音源</button>
+      </div>
     </div>
   `;
 }
@@ -228,18 +285,12 @@ function buildTtsSection(settings, {
   systemVoices = [],
   options = {},
 } = {}) {
-  const provider = settings.ttsProvider === 'tencent'
-    ? 'tencent'
-    : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
-  const providerName = provider === 'tencent'
-    ? '腾讯云语音'
-    : (provider === 'system' ? '手机本地语音' : '百度语音');
+  const provider = resolveUiProvider(settings.ttsProvider);
+  const providerName = providerDisplayName(provider);
   const providerLabel = `当前：${providerName}`;
   const countStr = stats ? String(stats.count) : '—';
   const sizeStr = stats ? formatMb(stats.bytes) : '—';
-  const summary = provider === 'system'
-    ? providerName
-    : (stats ? `${providerName} · 已缓存 ${stats.count} 条` : providerName);
+  const summary = providerDrawerSummary(provider, settings, stats ? String(stats.count) : '');
   const innerHtml = `
       <div class="card settings-card tts-card">
         <div class="tts-key-head">
@@ -247,9 +298,10 @@ function buildTtsSection(settings, {
           <span class="tts-current-provider" data-tts-current>${providerLabel}</span>
         </div>
         ${providerSwitch(provider)}
+        ${freePanel(settings)}
+        ${systemPanel(settings, systemStatus, systemVoices)}
         ${baiduPanel(settings, baiduKeys)}
         ${tencentPanel(settings, tencentKeys)}
-        ${systemPanel(settings, systemStatus, systemVoices)}
 
         ${provider === 'system' ? '' : `
         <div class="tts-divider"></div>
@@ -270,7 +322,7 @@ function buildTtsSection(settings, {
         </div>
         `}
       </div>`;
-  const note = '百度和腾讯云的密钥、音色/参数分别保存，切换服务不会清空另一家配置。手机本地语音不需要密钥、不生成云端缓存；部分系统音色可能要求联网下载语音包（取决于手机厂商）。导出备份默认包含发音缓存、不包含密钥。';
+  const note = '默认使用免配置在线语音，安装即用并自动离线缓存真人 MP3；百度/腾讯云自定义密钥与音色参数分别保存，切换服务不会清空既有配置。导出备份与坚果云每日备份默认包含全部发音缓存、不包含任何密钥。';
   if (options?.embedded) {
     return { html: innerHtml, note, summary };
   }
@@ -343,27 +395,22 @@ export async function hydrateTtsSettings(app, settings, { isDisposed = () => fal
     const size = app.root.querySelector('[data-tts-size]');
     if (count) count.textContent = String(stats.count);
     if (size) size.textContent = formatMb(stats.bytes);
-    const provider = settings.ttsProvider === 'tencent'
-      ? 'tencent'
-      : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
+    const provider = resolveUiProvider(settings.ttsProvider);
     if (provider !== 'system') {
-      const providerName = provider === 'tencent' ? '腾讯云语音' : '百度语音';
       const drawerSummary = app.root.querySelector('[data-drawer-summary="tts"]');
-      if (drawerSummary) drawerSummary.textContent = `${providerName} · 已缓存 ${stats.count} 条`;
+      if (drawerSummary) drawerSummary.textContent = providerDrawerSummary(provider, settings, String(stats.count));
     }
   }
 }
 
-function setPanelVisibility(app, provider) {
+function setPanelVisibility(app, provider, settings = null) {
   app.root.querySelectorAll('[data-tts-panel]').forEach((el) => {
     el.hidden = el.dataset.ttsPanel !== provider;
   });
   app.root.querySelectorAll('[data-tts-provider]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.ttsProvider === provider);
   });
-  const providerName = provider === 'tencent'
-    ? '腾讯云语音'
-    : (provider === 'system' ? '手机本地语音' : '百度语音');
+  const providerName = providerDisplayName(provider);
   const current = app.root.querySelector('[data-tts-current]');
   if (current) {
     current.textContent = `当前：${providerName}`;
@@ -371,10 +418,15 @@ function setPanelVisibility(app, provider) {
   const drawerSummary = app.root.querySelector('[data-drawer-summary="tts"]');
   if (drawerSummary) {
     const countText = app.root.querySelector('[data-tts-count]')?.textContent;
-    drawerSummary.textContent = provider === 'system'
-      ? providerName
-      : (countText ? `${providerName} · 已缓存 ${countText} 条` : providerName);
+    drawerSummary.textContent = providerDrawerSummary(provider, settings || app.__ttsSettings || {}, countText);
   }
+}
+
+function syncFreeAccentButtons(app, accent) {
+  const norm = normalizeFreeAccent(accent);
+  app.root.querySelectorAll('[data-free-accent]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.freeAccent === norm);
+  });
 }
 
 async function refreshStats(app) {
@@ -383,11 +435,11 @@ async function refreshStats(app) {
   const size = app.root.querySelector('[data-tts-size]');
   if (count) count.textContent = String(stats.count);
   if (size) size.textContent = formatMb(stats.bytes);
-  const current = app.__ttsSettings?.ttsProvider;
+  const currentSettings = app.__ttsSettings || {};
+  const current = resolveUiProvider(currentSettings.ttsProvider);
   if (current !== 'system') {
-    const providerName = current === 'tencent' ? '腾讯云语音' : '百度语音';
     const drawerSummary = app.root.querySelector('[data-drawer-summary="tts"]');
-    if (drawerSummary) drawerSummary.textContent = `${providerName} · 已缓存 ${stats.count} 条`;
+    if (drawerSummary) drawerSummary.textContent = providerDrawerSummary(current, currentSettings, String(stats.count));
   }
 }
 
@@ -422,6 +474,10 @@ function readTencentForm(app) {
 
 function confirmDownload(app, { title, texts, label }) {
   const settings = app.__ttsSettings || {};
+  const providerId = resolveUiProvider(settings.ttsProvider);
+  const tipMsg = providerId === 'free'
+    ? '将自动预下载词库真人发音到本机离线缓存（免密钥、不扣费），下载后飞行模式也能离线播放；已有缓存会自动跳过。'
+    : '换服务商或音色后需要重新下载；旧缓存仍会保留。建议先试听再批量下载，避免白白消耗额度。';
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="sheet-info">
@@ -430,7 +486,7 @@ function confirmDownload(app, { title, texts, label }) {
       <div class="sheet-kv"><span>服务</span><b data-dl-provider>正在读取…</b></div>
       <div class="sheet-kv"><span>音色/参数</span><b data-dl-summary></b></div>
     </div>
-    <p class="dialog-message">换服务商或音色后需要重新下载；旧缓存仍会保留。建议先试听再批量下载，避免白白消耗额度。</p>
+    <p class="dialog-message">${tipMsg}</p>
   `;
   const sheet = openSheet({
     title,
@@ -518,26 +574,71 @@ async function startDownload(app, texts, label) {
 export async function wireTtsSettings(app) {
   let settings = await getSettings();
   app.__ttsSettings = settings;
-  const initialProvider = settings.ttsProvider === 'tencent'
-    ? 'tencent'
-    : (settings.ttsProvider === 'system' ? 'system' : 'baidu');
-  setPanelVisibility(app, initialProvider);
+  const initialProvider = resolveUiProvider(settings.ttsProvider);
+  setPanelVisibility(app, initialProvider, settings);
+  syncFreeAccentButtons(app, settings.freeAccent);
 
   app.root.querySelectorAll('[data-tts-provider]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const raw = btn.dataset.ttsProvider;
-      const provider = raw === 'tencent' ? 'tencent' : (raw === 'system' ? 'system' : 'baidu');
+      const provider = resolveUiProvider(btn.dataset.ttsProvider);
       await saveSettings({ ttsProvider: provider });
       settings = await getSettings();
       app.__ttsSettings = settings;
-      setPanelVisibility(app, provider);
+      setPanelVisibility(app, provider, settings);
       if (provider === 'system') {
         ensureSystemTtsLoaded(app, settings).catch(() => {});
       }
-      toast(provider === 'tencent'
-        ? '已切换到腾讯云语音'
-        : (provider === 'system' ? '已切换到手机本地语音' : '已切换到百度语音'));
+      toast(`已切换到${providerDisplayName(provider)}`);
     });
+  });
+
+  app.root.querySelectorAll('[data-free-accent]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const accent = normalizeFreeAccent(btn.dataset.freeAccent);
+      await saveSettings({ ttsProvider: 'free', freeAccent: accent });
+      settings = await getSettings();
+      app.__ttsSettings = settings;
+      syncFreeAccentButtons(app, accent);
+      setPanelVisibility(app, 'free', settings);
+      toast(`已切换为${accent === 'uk' ? '英音 (UK)' : '美音 (US)'}`);
+    });
+  });
+
+  app.root.querySelectorAll('[data-free-range]').forEach((input) => {
+    const key = input.dataset.freeRange;
+    const valueEl = app.root.querySelector(`[data-tts-value="${key}"]`);
+    input.addEventListener('input', () => {
+      if (valueEl) valueEl.textContent = `${normalizeFreeRate(input.value)}x`;
+    });
+    input.addEventListener('change', async () => {
+      await saveSettings({ [key]: normalizeFreeRate(input.value) });
+      settings = await getSettings();
+      app.__ttsSettings = settings;
+    });
+  });
+
+  app.root.querySelector('[data-free-audition]')?.addEventListener('click', async () => {
+    const cfg = await getFreeConfig(settings);
+    await saveSettings({ ttsProvider: 'free', freeAccent: cfg.accent, freeRate: cfg.rate });
+    settings = await getSettings();
+    app.__ttsSettings = settings;
+    const res = await speakText('apple', { settings });
+    if (res.offlineFallback) {
+      toast('当前离线或音源不可用，已回退手机本地语音');
+    } else {
+      toast(res.ok ? `正在试听 apple（${cfg.accent === 'uk' ? '英音' : '美音'}）` : (res.message || '试听失败'));
+    }
+    await refreshStats(app);
+  });
+
+  app.root.querySelector('[data-free-test]')?.addEventListener('click', async () => {
+    const cfg = await getFreeConfig(settings);
+    await saveSettings({ ttsProvider: 'free', freeAccent: cfg.accent, freeRate: cfg.rate });
+    settings = await getSettings();
+    app.__ttsSettings = settings;
+    toast('正在检测免配置在线音源…');
+    const res = await testProviderConnection(settings);
+    toast(res.ok ? '在线音源连接正常，可直接使用并离线缓存' : (res.message || '在线音源暂不可用'));
   });
 
   app.root.querySelector('[data-system-voice]')?.addEventListener('change', async (e) => {
@@ -757,11 +858,14 @@ export async function wireTtsSettings(app) {
   app.root.querySelector('[data-tts-clear]')?.addEventListener('click', async () => {
     const current = await getSettings();
     const { provider, config } = await getProviderRuntime(current);
-    const voiceId = provider.id === 'tencent' ? String(config.voiceType) : String(config.per);
+    const voiceId = String(provider.cacheParams(config).voiceId ?? '');
+    const hintText = provider.id === 'free'
+      ? '清理后下次播放会重新联网免费缓存（已下载的其它口音或服务商缓存可按需保留）。'
+      : '清理后播放会重新联网下载并消耗额度。';
     const body = document.createElement('div');
     body.innerHTML = `
-      <p class="dialog-message">清理后播放会重新联网下载并消耗额度。</p>
-      <button class="action-row" type="button" data-kind="other"><span>只清理当前服务商非当前音色的缓存</span><span class="chev">›</span></button>
+      <p class="dialog-message">${hintText}</p>
+      <button class="action-row" type="button" data-kind="other"><span>只清理当前服务商非当前音色/口音的缓存</span><span class="chev">›</span></button>
       <button class="action-row danger" type="button" data-kind="all"><span>清理全部发音缓存</span><span class="chev">›</span></button>
     `;
     const sheet = openSheet({ title: '清理发音缓存', body });

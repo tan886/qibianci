@@ -8,11 +8,12 @@ import {
 import { MODEL_INFO } from '../src/platform/llm/modelManager.js';
 
 describe('R10 系统 TTS 提供商', () => {
-  it('system 不再被归一化成 baidu', () => {
+  it('system/free/tencent/baidu 各自归一化，未知值默认回退 free', () => {
+    expect(normalizeProviderId('free')).toBe('free');
     expect(normalizeProviderId('system')).toBe('system');
     expect(normalizeProviderId('tencent')).toBe('tencent');
     expect(normalizeProviderId('baidu')).toBe('baidu');
-    expect(normalizeProviderId('unknown')).toBe('baidu');
+    expect(normalizeProviderId('unknown')).toBe('free');
   });
 
   it('system 有独立元数据与摘要', () => {

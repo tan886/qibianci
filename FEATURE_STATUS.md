@@ -1,7 +1,7 @@
-# 七遍词功能实现状态审计表（基于 0.19.26 / R11.2.26 源码实测）
+# 七遍词功能实现状态审计表（基于 0.19.27 / R11.2.27 源码实测）
 
 > 严格区分**源码实现**、**自动化测试**与**真机实测**三类证据。凡未经真机实际运行检验的新增或修改项，真机栏均如实标注为 **已完成单元测试与构建签名校验，待真机实测** 或 **未验证**。
-> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证（混合模式暂搁置），并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.26`（免配置 4 源在线发音 + 自动离线 MP3 缓存）已完成 Vitest（55 文件 / 413 用例）与 `assembleDebug` 编译签名校验，**待真机安装 `qibianci-r11.2.26.apk` 实测**。
+> 真机反馈基线：用户已在手机完成 **0.19.3 (`vc23`)** 常规学习与 CPU/GPU/自动 AI 验证，并已通过 Via 下载覆盖安装 **0.19.9 (`vc29`)** 与配置坚果云，且已实测确认 **0.19.18 (`vc38`)** 滑块表现满意；`0.19.27`（检测进度存档防误滑 + 难词分组防误判 + 移除付费语音与混合模式）已完成 Vitest（56 文件 / 411 用例）与 `assembleDebug` 编译签名校验，**待真机安装 `qibianci-r11.2.27.apk` 实测**。
 
 ## 一、功能模块总表
 
@@ -39,9 +39,7 @@
 | | 分份弹窗离线考频分配（专升本+四级+扩展词频表 + CSV `frq/freq/考频` 覆盖 + `freq-front` 高频在前 / `freq-even` 蛇形均分 / `sequential` 原序） | 已实现 | 已通过（`upgrade-01920.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/core/wordFrequency.js`、`src/core/split.js`、`src/core/importer.js`、`src/core/dictParser.js`、`src/data/db.js`、`src/ui/splitDialog.js` |
 | | 自定义桌面图标（6 套 `<activity-alias>` 预设主图标 + 上传相册任意图片固定桌面快捷图标） | 已实现 | 已通过图标常量与 manifest 别名验证（`aapt2`） | **已提交，待真机验证** | `AppIconPlugin.java`、`AndroidManifest.xml`、`src/platform/appIcon.js` |
 | | 全学习界面统一原生触感反馈（学习/复习/速刷/自测/记忆检测/底栏滑动）与 90ms 去重 | 已实现 | 已通过（`haptics.test.js` 3） | **已提交，待真机验证** | `src/platform/haptics.js` |
-| **TTS 语音系统** | 免配置 4 源在线语音（默认 `free`：`有道 → 百度翻译 → DictionaryAPI → Google`，US/UK 隔离缓存、`0.75x–1.35x` 实时变速复用缓存、音频魔数校验、长句分段、全场景 3 词预取、离线未缓存自动回退系统 TTS、空密钥一次性迁移） | 已实现 | 已通过（`upgrade-01926.test.js` 8、`tts-provider.test.js` 9） | **已完成单元测试与构建签名校验，待真机实测** | `src/platform/tts/freeOnline.js`、`engine.js`、`src/data/settings.js`、`src/ui/ttsSettings.js`、`src/main.js` |
-| | 百度语音（OAuth + 合成 + 音色/语速参数 + R5 旧缓存兼容） | 已实现 | 已通过逻辑（`tts.test.js` 5、`tts-provider.test.js` 9） | **未验证** | `src/platform/tts/baidu.js`、`src/platform/baiduTts.js` |
-| | 腾讯云语音（TC3-HMAC-SHA256 签名 + 140 字符分段） | 已实现 | 已通过签名与分段测试（`tts-provider.test.js`） | **未验证** | `src/platform/tts/tencent.js` |
+| **TTS 语音系统** | 在线语音（默认 `free`：`有道 → 百度翻译 → DictionaryAPI → Google`，US/UK 隔离缓存、`0.75x–1.35x` 实时变速复用缓存、音频魔数校验、长句分段、全场景 3 词预取、离线未缓存自动回退系统 TTS；`0.19.27` 已移除百度/腾讯付费密钥语音） | 已实现 | 已通过（`upgrade-01926.test.js` 8、`upgrade-01927.test.js` 5、`tts-provider.test.js` 4） | **已完成单元测试与构建签名校验，待真机实测** | `src/platform/tts/freeOnline.js`、`engine.js`、`src/data/settings.js`、`src/ui/ttsSettings.js`、`src/main.js` |
 | | Android 系统 TTS（音色枚举、语速持久化修复） | 已实现（缺播完回调） | 已通过 JS 语速映射测试（`r11-tts-speed.test.js` 4） | **未验证** | `src/platform/tts/system.js`、`SystemTtsPlugin.java` |
 | | TTS 批量预下载（并发 2、重试 3 次、配额熔断） | 已实现 | 部分覆盖（无真实网络/Android 实测） | **未验证** | `src/platform/tts/engine.js`、`src/platform/ttsBulk.js` |
 | **本地 AI 模型管理** | 5 款 Qwen2.5 GGUF 模型目录与按模型独立参数配置 | 已实现 | 已通过（`r11-model-catalog.test.js` 8、`r11-2-backend.test.js` 13） | **未验证** | `MODEL_CATALOG/model-catalog.json`、`src/core/modelCatalog.js`、`src/data/modelSettings.js` |
@@ -49,7 +47,8 @@
 | | 本地 GGUF 导入与加载前全量 SHA-256 校验（可取消） | 已实现 | 未覆盖（Java `ModelVerifier` 无单测） | **未验证** | `ModelVerifier.java`、`ModelManagerPlugin.java` |
 | | 跨插件串行操作状态机（支持热切换防旧任务覆写） | 已实现（`READY` 时支持管理其他未加载模型） | 已通过 JUnit（`ModelOperationCoordinatorTest` 14） | 已通过（0.19.3 真机反馈正常） | `ModelOperationCoordinator.java`、`ModelOperationState.java` |
 | **本地 AI 推理与助手** | AI 悬浮球（位置几何保护）、聊天面板、4 模式 Prompt 与历史管理 | 已实现 | 已通过（`r11-ai-prompt.test.js` 8、`r11-fab-geometry.test.js` 6、`r11-2-1-chat.test.js` 8、`r10.test.js` 3） | 已通过（0.19.3 真机反馈正常） | `src/ui/aiAssistant.js`、`aiFab.js`、`aiHistoryPage.js`、`src/core/aiPrompt.js` |
-| | CPU / GPU(Vulkan) / 自动 / CPU+GPU 混合 四模式决策与执行 | 已实现（混合模式在当前设备已知存在兼容性报错） | 已通过 JS 策略与 C++ 源码级静态/单元测试 | CPU/GPU/自动正常，混合模式报错（0.19.3 实测） | `backendPolicy.js`、`LocalLlmPlugin.java`、`qibianci_llm.cpp` |
+| | 检测进度实时存档（`memoryCheckDraft`、重启续测、首页角标、侧滑暂停防误触）与难词分组防误判（最低 `20` 词/组、默认 `30`、`lastCheckedAt` 轮转、收尾 `6` 张干扰垫词） | 已实现 | 已通过（`upgrade-01927.test.js` 5） | **已完成单元测试与构建签名校验，待真机实测** | `src/core/memoryCheck.js`、`src/data/hardMeta.js`、`src/data/db.js`、`src/ui/memoryCheck.js`、`src/ui/home.js` |
+| | CPU / GPU(Vulkan) / 自动 三模式决策与执行（`0.19.27` 已移除从未成功的 `CPU+GPU 混合` 模式） | 已实现 | 已通过（`r11-2-backend.test.js` 13、`r11-2-1-chat.test.js` 8） | CPU/GPU/自动正常（0.19.3 实测） | `backendPolicy.js`、`LocalLlmPlugin.java`、`qibianci_llm.cpp` |
 | | C++ 显式 CPU 设备隔离、按 `n_batch` 分块 prefill、显存预检、warmup 与 CPU 回退 | 已实现 | 未真机运行（依赖 Android NDK + 真机 Vulkan 驱动） | **未验证** | `android/app/src/main/cpp/qibianci_llm.cpp` |
 | **诊断与排障** | 三端环形日志（JS 1500 / Java 300 / C++ 500）、19 细分原生错误码、导出系统分享 | 已实现（0.19.3 修复 JSON 截断、`system_clock` 与导出分享临时文件清理） | 已通过（`r11-2-2-diagnostics.test.js` 10、`ModelErrorCodesTest` 3） | **未验证** | `src/data/diagnosticLog.js`、`src/ui/diagnosticsPage.js`、`ModelErrorCodes.java` |
 

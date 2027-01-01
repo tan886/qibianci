@@ -7,6 +7,9 @@ import {
   setWordMarkedInBank,
   syncUnitHardMarksToUnifiedBank,
   isNormalWordBank,
+  saveMemoryCheckDraft,
+  getMemoryCheckDraft,
+  clearMemoryCheckDraft,
   flushAll,
 } from '../data/db.js';
 import {
@@ -55,8 +58,16 @@ import {
   MEMORY_CHECK_MIN_SEC,
   MEMORY_CHECK_MAX_SEC,
   HARD_ELIMINATION_TARGET_PASSES,
+  MIN_HARD_BATCH_SIZE,
+  MAX_HARD_BATCH_SIZE,
+  DEFAULT_HARD_BATCH_SIZE,
+  HARD_BATCH_PRESETS,
+  MIN_REQUEUE_GAP,
   normalizeMemoryCheckMode,
   normalizeMemoryCheckSec,
+  normalizeHardBatchSize,
+  splitHardWordsIntoBatches,
+  appendRequeuedItemWithSpacer,
   memoryCheckSecToMs,
   formatSecLabel,
   filterSelectableUnitBanks,
@@ -67,7 +78,7 @@ import {
   nextHardEliminationState,
 } from '../core/memoryCheck.js';
 import { now } from '../core/clock.js';
-import { esc, toast } from './dom.js';
+import { esc, toast, openSheet } from './dom.js';
 import { speak } from '../platform/speech.js';
 import { prefetchTts, stopPlaying } from '../platform/tts/engine.js';
 import { triggerRatingHaptic } from '../platform/haptics.js';
@@ -273,7 +284,49 @@ export async function renderMemoryCheck(app) {
     }
   }
 
+  function isValidDraft(d) {
+    return Boolean(
+      d
+      && Array.isArray(d.queue)
+      && d.queue.length > 0
+      && Number.isInteger(d.index)
+      && d.index >= 0
+      && d.index < d.queue.length,
+    );
+  }
+
+  function buildDraftPayload() {
+    return {
+      version: 1,
+      sessionKind: state.sessionKind,
+      mode: state.mode,
+      timeoutSec: state.timeoutSec,
+      hardTimeoutSec: state.hardTimeoutSec,
+      shuffle: state.shuffle,
+      selectedIds: Array.from(state.selectedIds),
+      batchMeta: state.batchMeta || null,
+      queue: state.queue,
+      index: state.index,
+      streakEntries: Array.from(state.streakMap.entries()),
+      records: state.records,
+      history: state.history.slice(-20),
+      hardAddedCount: state.hardAddedCount,
+      toWatchCount: state.toWatchCount,
+      graduatedCount: state.graduatedCount,
+    };
+  }
+
+  async function persistActiveDraft() {
+    if (state.view !== 'testing' || state.index >= state.queue.length) return;
+    const payload = buildDraftPayload();
+    state.activeDraft = payload;
+    await saveMemoryCheckDraft(payload).catch(() => {});
+  }
+
   app.setCleanup(() => {
+    if (state.view === 'testing' && state.index < state.queue.length) {
+      saveMemoryCheckDraft(buildDraftPayload()).catch(() => {});
+    }
     disposed = true;
     activeDeckCtrl?.destroy?.();
     activeDeckCtrl = null;
@@ -283,7 +336,7 @@ export async function renderMemoryCheck(app) {
   });
 
   await syncUnitHardMarksToUnifiedBank().catch(() => {});
-  const [allBanks, initialHardInfo, initialMetaMap, initialPairsMap, initialCollocMap, settings, currentBankId] = await Promise.all([
+  const [allBanks, initialHardInfo, initialMetaMap, initialPairsMap, initialCollocMap, settings, currentBankId, savedDraft] = await Promise.all([
     listBanks(),
     getUnifiedHardBank(),
     getHardMetaMap(),
@@ -291,6 +344,7 @@ export async function renderMemoryCheck(app) {
     getWordCollocationsMap(),
     getSettings(),
     app.getCurrentBankId(),
+    getMemoryCheckDraft().catch(() => null),
   ]);
   if (disposed) return;
   let collocationsMap = initialCollocMap || {};
@@ -347,6 +401,10 @@ export async function renderMemoryCheck(app) {
     mode: normalizeMemoryCheckMode(settings.memoryCheckMode),
     timeoutSec: normalizeMemoryCheckSec(settings.memoryCheckSec),
     hardTimeoutSec: normalizeMemoryCheckSec(settings.hardMemoryCheckSec ?? HARD_CHECK_DEFAULT_SEC),
+    hardBatchSize: normalizeHardBatchSize(settings.hardBatchSize ?? DEFAULT_HARD_BATCH_SIZE),
+    selectedHardBatchIdx: 0,
+    batchMeta: null,
+    activeDraft: isValidDraft(savedDraft) ? savedDraft : null,
     shuffle: settings.memoryCheckOrder === 'rnd',
     queue: [],
     enrichedMap: new Map(),
@@ -445,12 +503,31 @@ export async function renderMemoryCheck(app) {
     const hardWords = state.hardInfo?.track?.words || [];
     const tiers = summarizeHardTiers(hardWords, state.hardMetaMap, now());
     const dueAndHardCount = tiers.dueWatchList.length + tiers.hardList.length;
+    const { ordered: orderedDueAndHard } = buildHardReviewWords({ includeWaitingWatch: false });
+    const hardBatches = splitHardWordsIntoBatches(orderedDueAndHard, state.hardBatchSize);
+    if (state.selectedHardBatchIdx >= hardBatches.length) {
+      state.selectedHardBatchIdx = 0;
+    }
+    const activeBatch = hardBatches[state.selectedHardBatchIdx] || orderedDueAndHard;
+    const { ordered: orderedAllHard } = buildHardReviewWords({ includeWaitingWatch: true });
+    const allHardBatches = splitHardWordsIntoBatches(orderedAllHard, state.hardBatchSize);
     const secText = formatSecLabel(state.timeoutSec);
     const hardSecText = formatSecLabel(state.hardTimeoutSec);
     const modeMeta = MEMORY_CHECK_MODE_META[state.mode];
+    const isUsingBatch = isHardOnlySelection && hardBatches.length > 1;
+    const hardStartCount = dueAndHardCount > 0
+      ? (activeBatch?.length || 0)
+      : (allHardBatches[0]?.length || 0);
     const startBtnText = isHardOnlySelection
-      ? `开始难词复测（共 ${previewQueue.length} 词 · ${hardSecText}秒限时）`
+      ? (isUsingBatch
+        ? `开始难词复测（第 ${state.selectedHardBatchIdx + 1}/${hardBatches.length} 组 · ${hardStartCount} 词 · ${hardSecText}秒限时）`
+        : `开始难词复测（共 ${hardStartCount || previewQueue.length} 词 · ${hardSecText}秒限时）`)
       : `开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）`;
+
+    const draft = isValidDraft(state.activeDraft) ? state.activeDraft : null;
+    const draftPendingStreak = draft
+      ? (draft.streakEntries || []).filter(([, v]) => Number(v) > 0).length
+      : 0;
 
     app.root.innerHTML = `
       <div class="page mc-check-page">
@@ -459,6 +536,23 @@ export async function renderMemoryCheck(app) {
           <div class="topbar-title">记忆强度检测</div>
           <div class="topbar-spacer"></div>
         </header>
+
+        ${draft ? `
+          <div class="card mc-resume-card">
+            <div class="mc-resume-head">
+              <span class="mc-resume-title">📌 上次检测未完成 · 可接着测</span>
+              <span class="mc-unit-count">${draft.index} / ${draft.queue.length}</span>
+            </div>
+            <div class="mc-resume-sub">
+              ${draft.sessionKind === 'hard-eliminate' ? '难词复测' : '单元记忆检测'}${draft.batchMeta?.label ? `（${esc(draft.batchMeta.label)}）` : ''} · 进度已自动保存${draftPendingStreak ? ` · 含 ${draftPendingStreak} 个待二次确认词` : ''}，杀后台重启也还在。
+            </div>
+            <div class="mc-resume-actions">
+              <button class="primary-btn" type="button" data-action="resume-draft">▶ 继续上次检测</button>
+              ${(draft.records || []).length > 0 ? `<button class="mini-chip" type="button" data-action="settle-draft">提前结算 (${draft.records.length})</button>` : ''}
+              <button class="mini-chip danger" type="button" data-action="discard-draft">放弃存档</button>
+            </div>
+          </div>
+        ` : ''}
 
         <div class="mc-check-tip card">
           <div class="mc-tip-title">${esc(modeMeta.label)} · 首轮 <span data-tip-sec="unit">${secText}</span>s / 复测 <span data-tip-sec="hard">${hardSecText}</span>s</div>
@@ -470,14 +564,41 @@ export async function renderMemoryCheck(app) {
           <div class="mc-hard-banner mc-tier-banner">
             <div class="mc-hard-banner-info">
               <span>📕 难词 <b>${tiers.hardList.length}</b> · ⏳ 观察中 <b>${tiers.watchingList.length}</b>${tiers.dueWatchList.length ? `（<b class="amber-txt">到期 ${tiers.dueWatchList.length}</b>）` : ''} · 🎓 毕业 <b>${tiers.graduatedList.length}</b></span>
-              <small>到期观察词优先出题 · 难词复测默认 ${hardSecText} 秒（超过 ${(state.hardTimeoutSec * HESITATE_TIME_RATIO).toFixed(1)}s 记为勉强）</small>
+              <small>到期观察词优先 · 未测难词自动排前 · 收尾自动插 ${MIN_REQUEUE_GAP} 张防误判垫词</small>
             </div>
             <div class="mc-hard-banner-actions">
               ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="import-hard-colloc">⚡ 导入搭配</button>' : ''}
               ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="open-hard">查看</button>' : ''}
-              ${dueAndHardCount > 0 ? `<button class="mini-chip active" type="button" data-action="start-hard-review">复测(${dueAndHardCount})</button>` : ''}
+              ${dueAndHardCount > 0 ? `<button class="mini-chip active" type="button" data-action="start-hard-review">${hardBatches.length > 1 ? `复测第${state.selectedHardBatchIdx + 1}组(${activeBatch.length})` : `复测(${dueAndHardCount})`}</button>` : ''}
               ${tiers.waitingWatchList.length > 0 ? `<button class="mini-chip" type="button" data-action="start-hard-all">含未到期(${hardWords.length})</button>` : ''}
             </div>
+            ${dueAndHardCount >= MIN_HARD_BATCH_SIZE ? `
+              <div class="mc-batch-bar">
+                <div class="mc-batch-head">
+                  <span>难词分组（最低 ${MIN_HARD_BATCH_SIZE} 词/组，防瞬时记忆误判）</span>
+                </div>
+                <div class="mc-batch-presets">
+                  ${HARD_BATCH_PRESETS.map((sz) => `
+                    <button class="wl-tab ${state.hardBatchSize === sz ? 'active' : ''}" type="button" data-hard-batch-size="${sz}">
+                      ${sz === 0 ? '全部' : (sz === DEFAULT_HARD_BATCH_SIZE ? `${sz}词·推荐` : `${sz}词`)}
+                    </button>
+                  `).join('')}
+                  <label class="mc-batch-custom">
+                    <span>自定</span>
+                    <input class="mc-batch-input" type="number" min="${MIN_HARD_BATCH_SIZE}" max="${MAX_HARD_BATCH_SIZE}" step="1" value="${state.hardBatchSize === 0 ? DEFAULT_HARD_BATCH_SIZE : state.hardBatchSize}" data-hard-batch-input aria-label="自定义每组难词数量" />
+                  </label>
+                </div>
+                ${hardBatches.length > 1 ? `
+                  <div class="mc-batch-pills">
+                    ${hardBatches.map((grp, gi) => `
+                      <button class="mini-chip ${state.selectedHardBatchIdx === gi ? 'active' : ''}" type="button" data-hard-batch-idx="${gi}">
+                        第 ${gi + 1} 组 (${grp.length})
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
           </div>
         ` : ''}
 
@@ -601,6 +722,65 @@ export async function renderMemoryCheck(app) {
     `;
 
     app.root.querySelector('[data-action="back"]')?.addEventListener('click', () => app.navigate('home'));
+    app.root.querySelector('[data-action="resume-draft"]')?.addEventListener('click', () => {
+      if (draft) resumeFromDraft(draft);
+    });
+    app.root.querySelector('[data-action="settle-draft"]')?.addEventListener('click', async () => {
+      if (!draft) return;
+      state.sessionKind = draft.sessionKind || 'units';
+      state.mode = normalizeMemoryCheckMode(draft.mode);
+      state.timeoutSec = normalizeMemoryCheckSec(draft.timeoutSec);
+      state.hardTimeoutSec = normalizeMemoryCheckSec(draft.hardTimeoutSec ?? HARD_CHECK_DEFAULT_SEC);
+      state.queue = draft.queue || [];
+      state.index = draft.index || 0;
+      state.records = draft.records || [];
+      state.streakMap = new Map(draft.streakEntries || []);
+      state.pendingWrites = [];
+      state.hardAddedCount = Number(draft.hardAddedCount) || 0;
+      state.toWatchCount = Number(draft.toWatchCount) || 0;
+      state.graduatedCount = Number(draft.graduatedCount) || 0;
+      await finishSession();
+    });
+    app.root.querySelector('[data-action="discard-draft"]')?.addEventListener('click', async () => {
+      await clearMemoryCheckDraft();
+      state.activeDraft = null;
+      toast('已放弃未完成的检测存档');
+      renderSetup();
+    });
+
+    app.root.querySelectorAll('[data-hard-batch-size]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextSize = normalizeHardBatchSize(btn.dataset.hardBatchSize);
+        if (nextSize === state.hardBatchSize) return;
+        state.hardBatchSize = nextSize;
+        state.selectedHardBatchIdx = 0;
+        persistPrefs({ hardBatchSize: nextSize });
+        renderSetup();
+      });
+    });
+
+    const batchInput = app.root.querySelector('[data-hard-batch-input]');
+    if (batchInput) {
+      batchInput.addEventListener('change', () => {
+        const raw = Number(batchInput.value);
+        const clamped = normalizeHardBatchSize(raw);
+        if (raw > 0 && raw < MIN_HARD_BATCH_SIZE) {
+          toast(`每组最低 ${MIN_HARD_BATCH_SIZE} 词（防止瞬时记忆误判），已自动调整`);
+        }
+        state.hardBatchSize = clamped;
+        state.selectedHardBatchIdx = 0;
+        persistPrefs({ hardBatchSize: clamped });
+        renderSetup();
+      });
+    }
+
+    app.root.querySelectorAll('[data-hard-batch-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedHardBatchIdx = Number(btn.dataset.hardBatchIdx) || 0;
+        renderSetup();
+      });
+    });
+
     app.root.querySelector('[data-action="open-hard"]')?.addEventListener('click', async () => {
       if (!state.hardInfo?.bank?.id) return;
       await app.setCurrentBankId(state.hardInfo.bank.id);
@@ -647,7 +827,9 @@ export async function renderMemoryCheck(app) {
         persistPrefs({ hardMemoryCheckSec: normalized });
         if (isHardOnlySelection) {
           app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
-            startBtn.textContent = `开始难词复测（共 ${previewQueue.length} 词 · ${formatSecLabel(state.hardTimeoutSec)}秒限时）`;
+            startBtn.textContent = isUsingBatch
+              ? `开始难词复测（第 ${state.selectedHardBatchIdx + 1}/${hardBatches.length} 组 · ${hardStartCount} 词 · ${formatSecLabel(state.hardTimeoutSec)}秒限时）`
+              : `开始难词复测（共 ${hardStartCount || previewQueue.length} 词 · ${formatSecLabel(state.hardTimeoutSec)}秒限时）`;
           });
         }
       } else {
@@ -714,7 +896,80 @@ export async function renderMemoryCheck(app) {
       });
     });
 
-    async function launchSession(kind, entries, btn, { pullPartners = false, allowShuffle = false } = {}) {
+    async function resumeFromDraft(draftToRestore) {
+      try {
+        await refreshHardInfo();
+        if (disposed) return;
+        let queue = Array.isArray(draftToRestore.queue) ? draftToRestore.queue.map((q) => ({ ...q, word: { ...(q.word || {}) } })) : [];
+        const kind = draftToRestore.sessionKind === 'hard-eliminate' ? 'hard-eliminate' : 'units';
+        let startIdx = Math.max(0, Math.min(queue.length, Number(draftToRestore.index) || 0));
+
+        if (kind === 'hard-eliminate') {
+          const currentHardByKey = new Map();
+          for (const w of state.hardInfo?.track?.words || []) {
+            const k = normalizeWordKey(w?.word);
+            if (k) currentHardByKey.set(k, w);
+          }
+          const past = queue.slice(0, startIdx);
+          const upcoming = [];
+          for (const q of queue.slice(startIdx)) {
+            if (q.isConfusableCompanion) {
+              upcoming.push(q);
+              continue;
+            }
+            const latest = currentHardByKey.get(q.key);
+            if (latest) {
+              upcoming.push({ ...q, word: { ...q.word, id: latest.id } });
+            }
+          }
+          queue = [...past, ...upcoming];
+        }
+
+        if (!queue.length || startIdx >= queue.length) {
+          state.records = Array.isArray(draftToRestore.records) ? draftToRestore.records : [];
+          state.sessionKind = kind;
+          state.queue = queue;
+          state.index = startIdx;
+          if (state.records.length > 0) {
+            await finishSession();
+          } else {
+            await clearMemoryCheckDraft();
+            state.activeDraft = null;
+            toast('存档里的单词已全部处理完');
+            renderSetup();
+          }
+          return;
+        }
+
+        const enrichedMap = await enrichWords(queue.map((q) => q.word));
+        if (disposed) return;
+        state.sessionKind = kind;
+        state.mode = normalizeMemoryCheckMode(draftToRestore.mode);
+        state.timeoutSec = normalizeMemoryCheckSec(draftToRestore.timeoutSec);
+        state.hardTimeoutSec = normalizeMemoryCheckSec(draftToRestore.hardTimeoutSec ?? HARD_CHECK_DEFAULT_SEC);
+        state.shuffle = !!draftToRestore.shuffle;
+        state.selectedIds = new Set(Array.isArray(draftToRestore.selectedIds) ? draftToRestore.selectedIds : state.selectedIds);
+        state.batchMeta = draftToRestore.batchMeta || null;
+        state.queue = queue;
+        state.enrichedMap = enrichedMap;
+        state.index = startIdx;
+        state.records = Array.isArray(draftToRestore.records) ? draftToRestore.records : [];
+        state.history = Array.isArray(draftToRestore.history) ? draftToRestore.history : [];
+        state.streakMap = new Map(Array.isArray(draftToRestore.streakEntries) ? draftToRestore.streakEntries : []);
+        state.pendingWrites = [];
+        state.hardAddedCount = Number(draftToRestore.hardAddedCount) || 0;
+        state.toWatchCount = Number(draftToRestore.toWatchCount) || 0;
+        state.graduatedCount = Number(draftToRestore.graduatedCount) || 0;
+        state.sessionId += 1;
+        toast(`已恢复进度：第 ${startIdx + 1} / ${queue.length} 词`);
+        renderCard();
+      } catch (err) {
+        toast(err?.message || '恢复检测存档失败');
+        renderSetup();
+      }
+    }
+
+    async function launchSession(kind, entries, btn, { pullPartners = false, allowShuffle = false, batchMeta = null } = {}) {
       const rawQueue = buildMemoryCheckQueue(entries, {
         shuffle: kind === 'hard-eliminate' ? (allowShuffle && state.shuffle) : state.shuffle,
         dedupe: true,
@@ -753,6 +1008,7 @@ export async function renderMemoryCheck(app) {
         );
 
         state.sessionKind = kind;
+        state.batchMeta = batchMeta;
         state.queue = interleaved;
         state.enrichedMap = enrichedMap;
         state.index = 0;
@@ -764,6 +1020,8 @@ export async function renderMemoryCheck(app) {
         state.toWatchCount = 0;
         state.graduatedCount = 0;
         state.sessionId += 1;
+        state.view = 'testing';
+        await persistActiveDraft();
         renderCard();
       } catch (err) {
         toast(err?.message || '启动检测失败');
@@ -776,17 +1034,25 @@ export async function renderMemoryCheck(app) {
         const picked = getSelectedEntries();
         if (picked.length === 1 && picked[0].isHardEntry) {
           await refreshHardInfo();
-          const { ordered } = buildHardReviewWords({ includeWaitingWatch: true });
+          const { ordered: dueHard } = buildHardReviewWords({ includeWaitingWatch: false });
+          const useAll = dueHard.length === 0;
+          const ordered = useAll ? buildHardReviewWords({ includeWaitingWatch: true }).ordered : dueHard;
           if (!ordered.length || !state.hardInfo?.bank) {
             toast('难词本还是空的');
             renderSetup();
             return;
           }
+          const batches = splitHardWordsIntoBatches(ordered, state.hardBatchSize);
+          const idx = useAll ? 0 : Math.min(state.selectedHardBatchIdx, batches.length - 1);
+          const batchWords = batches[idx] || ordered;
+          const batchMeta = batches.length > 1
+            ? { groupIndex: idx, totalGroups: batches.length, batchSize: state.hardBatchSize, label: `第 ${idx + 1}/${batches.length} 组` }
+            : null;
           launchSession(
             'hard-eliminate',
-            [{ bank: state.hardInfo.bank, words: ordered }],
+            [{ bank: state.hardInfo.bank, words: batchWords }],
             e.currentTarget,
-            { pullPartners: true, allowShuffle: true },
+            { pullPartners: true, allowShuffle: true, batchMeta },
           );
           return;
         }
@@ -802,7 +1068,18 @@ export async function renderMemoryCheck(app) {
         renderSetup();
         return;
       }
-      launchSession('hard-eliminate', [{ bank: state.hardInfo.bank, words: ordered }], e.currentTarget, { pullPartners: true });
+      const batches = splitHardWordsIntoBatches(ordered, state.hardBatchSize);
+      const idx = Math.min(state.selectedHardBatchIdx, batches.length - 1);
+      const batchWords = batches[idx] || ordered;
+      const batchMeta = batches.length > 1
+        ? { groupIndex: idx, totalGroups: batches.length, batchSize: state.hardBatchSize, label: `第 ${idx + 1}/${batches.length} 组` }
+        : null;
+      launchSession(
+        'hard-eliminate',
+        [{ bank: state.hardInfo.bank, words: batchWords }],
+        e.currentTarget,
+        { pullPartners: true, allowShuffle: true, batchMeta },
+      );
     });
 
     app.root.querySelector('[data-action="start-hard-all"]')?.addEventListener('click', async (e) => {
@@ -813,7 +1090,17 @@ export async function renderMemoryCheck(app) {
         renderSetup();
         return;
       }
-      launchSession('hard-eliminate', [{ bank: state.hardInfo.bank, words: ordered }], e.currentTarget, { pullPartners: true });
+      const batches = splitHardWordsIntoBatches(ordered, state.hardBatchSize);
+      const batchWords = batches[0] || ordered;
+      const batchMeta = batches.length > 1
+        ? { groupIndex: 0, totalGroups: batches.length, batchSize: state.hardBatchSize, label: `第 1/${batches.length} 组` }
+        : null;
+      launchSession(
+        'hard-eliminate',
+        [{ bank: state.hardInfo.bank, words: batchWords }],
+        e.currentTarget,
+        { pullPartners: true, allowShuffle: true, batchMeta },
+      );
     });
   }
 
@@ -937,18 +1224,46 @@ export async function renderMemoryCheck(app) {
     };
     state.records.push(record);
 
+    const gatherSpacerCandidates = () => {
+      const cf = resolveWordConfusables(display.word, confusableCtx, { autoLimit: 3 });
+      const list = [];
+      for (const c of [...(cf.manual || []), ...(cf.auto || [])]) {
+        if (!c?.word) continue;
+        list.push({
+          key: normalizeWordKey(c.word),
+          word: { word: c.word, meaning: c.meaning || '', phonetic: c.phonetic || '', pos: c.pos || '' },
+          sourceBanks: [c.bankName || '易混干扰'],
+        });
+      }
+      return list;
+    };
+
     if (step.action === 'hesitate-requeue' && step.requeuedItem) {
       state.hardMetaMap[item.key] = metaRes.entry;
-      state.queue.push(step.requeuedItem);
+      const { spacersAdded } = appendRequeuedItemWithSpacer(
+        state.queue,
+        state.index,
+        step.requeuedItem,
+        { minGap: MIN_REQUEUE_GAP, extraCandidates: gatherSpacerCandidates() },
+      );
       const write = saveHardMetaEntry(item.key, metaRes.entry).catch(() => {});
       state.pendingWrites.push(write);
-      toast('有点犹豫，先不计入连对，排到队尾再练一次');
+      toast(spacersAdded > 0
+        ? `有点犹豫，暂不计连对，已垫 ${spacersAdded} 词后重练`
+        : '有点犹豫，先不计入连对，排到队尾再练一次');
       return;
     }
 
     if (step.action === 'requeue' && step.requeuedItem) {
-      state.queue.push(step.requeuedItem);
-      toast(`干脆利落！已对上 1/${HARD_ELIMINATION_TARGET_PASSES}，排到队尾再确认一次`);
+      const { spacersAdded } = appendRequeuedItemWithSpacer(
+        state.queue,
+        state.index,
+        step.requeuedItem,
+        { minGap: MIN_REQUEUE_GAP, extraCandidates: gatherSpacerCandidates() },
+      );
+      toast(spacersAdded > 0
+        ? `已对上 1/${HARD_ELIMINATION_TARGET_PASSES}，已垫 ${spacersAdded} 词防误判后再确认`
+        : `干脆利落！已对上 1/${HARD_ELIMINATION_TARGET_PASSES}，排到队尾再确认一次`);
       return;
     }
 
@@ -1058,6 +1373,7 @@ export async function renderMemoryCheck(app) {
     }
 
     state.index = last.prevIndex;
+    await persistActiveDraft();
     toast('已返回上一词');
     renderCard({ enterFrom: 'left' });
   }
@@ -1098,15 +1414,19 @@ export async function renderMemoryCheck(app) {
     let elapsedAtRevealMs = 0;
     let lastTickAt = performance.now();
 
-    const unitPillText = item.isConfusableCompanion
-      ? `⚡ 对比 ${item.pairedWith || ''}`
-      : (hardElim
-        ? (item.word.sourceBankName || item.sourceBanks.join(' · ') || '难词本')
-        : item.sourceBanks.join(' · '));
+    const unitPillText = item.isEchoSpacer
+      ? '⚡ 防误判垫词'
+      : (item.isConfusableCompanion
+        ? `⚡ 对比 ${item.pairedWith || ''}`
+        : (hardElim
+          ? (item.word.sourceBankName || item.sourceBanks.join(' · ') || '难词本')
+          : item.sourceBanks.join(' · ')));
 
     let badgeHtml = '';
     if (hardElim) {
-      if (item.isConfusableCompanion) {
+      if (item.isEchoSpacer) {
+        badgeHtml = '<span class="mc-pass-pill companion">干扰巩固</span>';
+      } else if (item.isConfusableCompanion) {
         badgeHtml = '<span class="mc-pass-pill companion">易混对比</span>';
       } else if (isWatching) {
         badgeHtml = `<span class="mc-pass-pill watching">观察 ${(Number(meta?.watchStage) || 0) + 1}/${WATCH_TOTAL_STAGES}</span>`;
@@ -1437,8 +1757,32 @@ export async function renderMemoryCheck(app) {
         }
       }
 
+      if (state.pendingWrites.length) {
+        await Promise.all(state.pendingWrites.splice(0, state.pendingWrites.length));
+        if (disposed || sid !== state.sessionId) return;
+      }
+
       state.index += 1;
+      if (state.index < state.queue.length) {
+        await persistActiveDraft();
+      }
       renderCard();
+    }
+
+    let timerPaused = false;
+    let quitSheetOpen = false;
+    function pauseTimer() {
+      if (cardPhase !== 'recalling' || timerPaused) return;
+      timerPaused = true;
+      if (lastTickAt != null) {
+        remainingMs = Math.max(0, remainingMs - (performance.now() - lastTickAt));
+        lastTickAt = null;
+      }
+    }
+    function resumeTimer() {
+      if (disposed || sid !== state.sessionId || cardPhase !== 'recalling') return;
+      timerPaused = false;
+      lastTickAt = performance.now();
     }
 
     renderPhase();
@@ -1449,9 +1793,9 @@ export async function renderMemoryCheck(app) {
       peek2El,
       leftLabel: hardElim ? '不熟悉' : '不熟悉 · 进难词本',
       rightLabel: hardElim ? '对上了 →' : '对上了 · 下一个 →',
-      canSwipe: () => !disposed && !cardHandled && cardPhase !== 'recalling',
+      canSwipe: () => !disposed && !cardHandled && !quitSheetOpen && cardPhase !== 'recalling',
       onTapFlip: () => {
-        if (cardPhase === 'recalling') revealAnswer();
+        if (!quitSheetOpen && cardPhase === 'recalling') revealAnswer();
       },
       onBlockedSwipe: () => {
         triggerRatingHaptic('fuzzy').catch(() => {});
@@ -1469,13 +1813,15 @@ export async function renderMemoryCheck(app) {
     if (enterFrom) activeDeckCtrl?.flyInFrom(enterFrom);
 
     visibilityHandler = () => {
-      if (cardPhase !== 'recalling') return;
       if (document.visibilityState === 'hidden') {
-        if (lastTickAt != null) {
+        if (state.view === 'testing' && state.index < state.queue.length) {
+          saveMemoryCheckDraft(buildDraftPayload()).catch(() => {});
+        }
+        if (cardPhase === 'recalling' && lastTickAt != null) {
           remainingMs = Math.max(0, remainingMs - (performance.now() - lastTickAt));
           lastTickAt = null;
         }
-      } else {
+      } else if (cardPhase === 'recalling' && !timerPaused && !quitSheetOpen) {
         lastTickAt = performance.now();
       }
     };
@@ -1488,7 +1834,7 @@ export async function renderMemoryCheck(app) {
         stopTimer();
         return;
       }
-      if (lastTickAt == null) return;
+      if (lastTickAt == null || timerPaused || quitSheetOpen) return;
       const nowMs = performance.now();
       remainingMs = Math.max(0, remainingMs - (nowMs - lastTickAt));
       lastTickAt = nowMs;
@@ -1527,15 +1873,56 @@ export async function renderMemoryCheck(app) {
       return true;
     });
 
-    app.root.querySelector('[data-action="quit"]')?.addEventListener('click', async () => {
-      stopTimer();
-      clearVisibilityHandler();
+    app.root.querySelector('[data-action="quit"]')?.addEventListener('click', () => {
+      if (quitSheetOpen || disposed) return;
+      quitSheetOpen = true;
+      pauseTimer();
       stopPlaying();
-      if (state.records.length > 0) {
-        await finishSession();
-      } else {
-        renderSetup();
-      }
+      let handledExit = false;
+
+      const body = document.createElement('div');
+      body.innerHTML = `
+        <p class="dialog-message">当前已自动保存到本机，哪怕划掉后台或重启软件，下次打开也能直接接着测（保留所有 1/2 连对状态）。</p>
+        <div class="mc-quit-sheet-actions">
+          <button class="primary-btn wide" type="button" data-quit-choice="save-exit">保存进度并退出（下次接着测）</button>
+          ${state.records.length > 0 ? `<button class="ghost-btn wide" type="button" data-quit-choice="settle">提前结算已测的 ${state.records.length} 词</button>` : ''}
+          <button class="ghost-btn wide" type="button" data-quit-choice="resume">继续检测</button>
+        </div>
+      `;
+
+      const sheet = openSheet({
+        title: `暂停检测（${state.index} / ${state.queue.length}）`,
+        body,
+        onClose: () => {
+          quitSheetOpen = false;
+          if (!handledExit) resumeTimer();
+        },
+      });
+
+      body.addEventListener('click', async (e) => {
+        const choiceBtn = e.target.closest('[data-quit-choice]');
+        if (!choiceBtn) return;
+        const choice = choiceBtn.dataset.quitChoice;
+        if (choice === 'resume') {
+          sheet.close();
+          return;
+        }
+        handledExit = true;
+        if (choice === 'save-exit') {
+          await persistActiveDraft();
+          sheet.close();
+          stopTimer();
+          clearVisibilityHandler();
+          await refreshHardInfo();
+          toast('检测进度已保存，下次可接着测');
+          renderSetup();
+          return;
+        }
+        if (choice === 'settle') {
+          sheet.close();
+          await finishSession();
+        }
+      });
     });
   }
 
@@ -1555,6 +1942,8 @@ export async function renderMemoryCheck(app) {
     `;
 
     await Promise.all(state.pendingWrites);
+    await clearMemoryCheckDraft().catch(() => {});
+    state.activeDraft = null;
     await flushAll();
     if (disposed) return;
 
@@ -1569,6 +1958,8 @@ export async function renderMemoryCheck(app) {
 
     if (hardElim) {
       const tiersAfter = summarizeHardTiers(state.hardInfo?.track?.words || [], state.hardMetaMap, now());
+      const { ordered: nextOrdered } = buildHardReviewWords({ includeWaitingWatch: false });
+      const nextBatches = splitHardWordsIntoBatches(nextOrdered, state.hardBatchSize);
       const byKey = new Map();
       for (const rec of state.records) {
         if (!rec?.item?.key || rec.isCompanion) continue;
@@ -1660,8 +2051,13 @@ export async function renderMemoryCheck(app) {
           ` : ''}
 
           <div class="mc-done-actions">
+            ${nextBatches.length > 0 ? `
+              <button class="primary-btn wide" type="button" data-action="next-hard-batch">
+                ▶ 继续下一组难词复测（${nextBatches[0].length} 词 · 剩余待测 ${nextOrdered.length} 词）
+              </button>
+            ` : ''}
             ${hardBankId && totalHardBankWords > 0 ? `
-              <button class="primary-btn wide" type="button" data-action="go-hard-bank">
+              <button class="${nextBatches.length > 0 ? 'ghost-btn' : 'primary-btn'} wide" type="button" data-action="go-hard-bank">
                 查看难词本与观察区（${totalHardBankWords} 词）
               </button>
             ` : ''}
@@ -1700,6 +2096,48 @@ export async function renderMemoryCheck(app) {
         });
       });
 
+      app.root.querySelector('[data-action="next-hard-batch"]')?.addEventListener('click', async () => {
+        await refreshHardInfo();
+        const { ordered: fresh } = buildHardReviewWords({ includeWaitingWatch: false });
+        if (!fresh.length || !state.hardInfo?.bank) {
+          renderSetup();
+          return;
+        }
+        const batches = splitHardWordsIntoBatches(fresh, state.hardBatchSize);
+        const batchWords = batches[0] || fresh;
+        const rawQueue = buildMemoryCheckQueue([{ bank: state.hardInfo.bank, words: batchWords }], {
+          shuffle: state.shuffle,
+          dedupe: true,
+        });
+        const enrichedMap = await enrichWords(rawQueue.map((q) => q.word));
+        const { items: dirQueue } = prepareDirectionalQueue(
+          rawQueue,
+          (it) => (it.word.id && enrichedMap.get(it.word.id)) || it.word,
+          { mode: state.mode },
+        );
+        if (!dirQueue.length) {
+          toast('难词本缺少可用释义');
+          return;
+        }
+        state.sessionKind = 'hard-eliminate';
+        state.batchMeta = batches.length > 1
+          ? { groupIndex: 0, totalGroups: batches.length, batchSize: state.hardBatchSize, label: `剩余 ${fresh.length} 词 · 本组 ${batchWords.length} 词` }
+          : null;
+        state.queue = interleaveConfusablePairs(dirQueue, confusableCtx.pairsMap, confusableCtx.index.byKey, { pullPartners: true });
+        state.enrichedMap = enrichedMap;
+        state.index = 0;
+        state.records = [];
+        state.history = [];
+        state.streakMap = new Map();
+        state.pendingWrites = [];
+        state.hardAddedCount = 0;
+        state.toWatchCount = 0;
+        state.graduatedCount = 0;
+        state.sessionId += 1;
+        state.view = 'testing';
+        await persistActiveDraft();
+        renderCard();
+      });
       app.root.querySelector('[data-action="go-hard-bank"]')?.addEventListener('click', async () => {
         await app.setCurrentBankId(hardBankId);
         app.navigate('wordlist');

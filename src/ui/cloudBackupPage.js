@@ -116,7 +116,7 @@ export async function renderCloudBackup(app) {
 
           <div class="muted cb-tip">
             坚果云获取路径：网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用并复制专用密码（<b>不是登录密码</b>）。<br />
-            安全承诺：全盘备份包含词库、句库、学习进度、打卡、通用设置与全部发音缓存（ZIP），<b>绝不上传腾讯/百度语音密钥与本页网盘密码</b>；恢复时自动保留本机密钥。
+            安全承诺：全盘备份包含词库、句库、学习进度、打卡、通用设置与全部发音缓存（ZIP），<b>绝不上传本页网盘密码或任何历史本地密钥</b>；恢复时自动保留本机配置。
           </div>
 
           <div class="cb-btn-row">
@@ -616,7 +616,7 @@ export async function renderCloudBackup(app) {
       const item = snapshots.find((x) => x.fileName === fileName);
       const ok = await confirmDialog({
         title: '回滚到此云端快照？',
-        message: `将使用「${item?.date || fileName}${item?.note ? ` · ${item.note}` : ''}」替换当前全部词库、学习进度、通用设置与发音缓存。本机的腾讯/百度语音密钥与坚果云配置会完整保留。`,
+        message: `将使用「${item?.date || fileName}${item?.note ? ` · ${item.note}` : ''}」替换当前全部词库、学习进度、通用设置与发音缓存。本机的坚果云配置会完整保留。`,
         confirmText: '确认回滚',
         danger: true,
       });

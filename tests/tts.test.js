@@ -9,7 +9,7 @@ import {
   clearTtsCache,
   importTtsEntries,
 } from '../src/data/ttsCache.js';
-import { splitTextForTts, byteLength } from '../src/platform/baiduTts.js';
+import { splitTextForFreeTts } from '../src/platform/tts/freeOnline.js';
 
 const P = { per: 0, spd: 5, pit: 5, vol: 5 };
 
@@ -52,15 +52,15 @@ describe('语音缓存', () => {
 });
 
 describe('长文本拆段', () => {
-  it('按标点拆段且每段不超过 900 字节', () => {
-    const text = `${'这是一句测试。'.repeat(140)}`;
-    const segments = splitTextForTts(text);
+  it('按标点拆段且每段不超过 180 字符', () => {
+    const text = `${'This is a long sentence for testing free online speech. '.repeat(10)}`;
+    const segments = splitTextForFreeTts(text);
     expect(segments.length).toBeGreaterThan(1);
-    for (const seg of segments) expect(byteLength(seg)).toBeLessThanOrEqual(900);
+    for (const seg of segments) expect([...seg].length).toBeLessThanOrEqual(180);
   });
 
   it('空文本返回空数组', () => {
-    expect(splitTextForTts('   ')).toEqual([]);
-    expect(splitTextForTts('apple')).toEqual(['apple']);
+    expect(splitTextForFreeTts('   ')).toEqual([]);
+    expect(splitTextForFreeTts('apple')).toEqual(['apple']);
   });
 });

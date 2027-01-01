@@ -944,7 +944,7 @@ function openExportSheet(app) {
   body.innerHTML = `
     <label class="check-row">
       <input type="checkbox" data-include-tts checked />
-      <span><b>包含发音缓存</b><small>默认开；换手机后不用重新消耗百度额度</small></span>
+      <span><b>包含发音缓存</b><small>默认开；换手机后可直接离线播放已缓存的真人发音</small></span>
     </label>
     <label class="check-row">
       <input type="checkbox" data-include-keys />

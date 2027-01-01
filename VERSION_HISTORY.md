@@ -288,7 +288,7 @@
   - 仅勾选 `难词本` 1 项时，自动切换为 `开始难词复测（共 X 词 · 5秒限时）` 并按难词复测规则（默认 5s 独立限时、到期观察词优先、可选随机打乱、易混搭档对比）启动；只勾普通单元或「难词本 + Lesson」混选时，合并去重按首轮筛查规则（默认 3s）启动；进入页面仍默认只勾主页当前选中的词库（支持默认勾选难词本）。
 - **测试与验证**：新增 `tests/upgrade-01925.test.js`（5 项用例，含导出格式、改后释义优先、词典补全、回导无损与置顶列表验证），放宽 `upgrade-01924.test.js` 版本校验为一致性断言；Vitest **54 文件 / 405 用例通过**；Vite 221 模块构建、`cap sync android`、`gradlew.bat assembleDebug`（50s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（`19,117,865` B，SHA-256 `e4381f7e9f1cd4f2377723ce5f5115d801318136a38708ee3c8af62ebacb7b9b`，**待真机实测**）。
 
-### 2.25 `0.19.26`（R11.2.26 / `vc46`，本次提交 · `2026-12-28`）
+### 2.25 `0.19.26`（R11.2.26 / `vc46`，`648ff8c` · `2026-12-28`）
 - **免配置 4 源在线发音引擎 + 自动离线 MP3 缓存（`src/platform/tts/freeOnline.js`、`src/platform/tts/engine.js`、`src/data/settings.js`、`src/main.js`）**：
   - 移植并升级 `vocab_digest_413-v3.html` 的免密钥 4 源接力链（`有道词典语音 → 百度翻译网页语音 → DictionaryAPI 真人录音 → Google TTS`），默认设 `ttsProvider = 'free'`、`freeAccent = 'us'`、`freeRate = 1`，安装即用无需任何 API Key。
   - 支持重音词 `stripDiacritics` 双变体尝试（如 `résumé` → `resume`）、短语跳过 `dictapi`、英文长句按标点安全分段（`<= 180` 字符/段）、最多 3 跳 `301/302/303/307/308` 重定向与 Android Base64 换行清洗，以及严格音频魔数校验（`ID3` / MPEG 帧同步 / `RIFF` / `OggS` / `fLaC` 与 `>= 256` B），拦截 HTML/JSON 脏响应污染离线缓存。
@@ -298,6 +298,20 @@
 - **设置「发音」抽屉极简化与兼容性保留（`src/ui/ttsSettings.js`、`src/styles.css`）**：
   - 切换栏改为 2×2 网格并置顶 **`免配置在线`**，新增 **`美音 (US)` / `英音 (UK)`** 切换、**`0.75x–1.35x` 播放语速**滑块、`试听 apple` 与 `检测在线音源`，直接复用整库/全库离线预下载与清理缓存；清理逻辑统一按 `provider.cacheParams(config).voiceId` 精准区分口音/音色；完整保留 `手机本地`、`百度密钥`、`腾讯密钥` 高级选项。
 - **测试与验证**：新增 `tests/upgrade-01926.test.js`（8 项用例），更新 `tests/r10.test.js`、`tests/tts-provider.test.js` 与放宽 `tests/upgrade-01925.test.js` 版本校验；Vitest **55 文件 / 413 用例通过**；Vite 222 模块构建、`cap sync android`、`gradlew.bat assembleDebug`（51s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（`19,122,100` B，SHA-256 `e2108db681dc979c52fdb7cefeb61c1ca6b2d024ede94ad76bd8d736965512ba`，**待真机实测**）。
+
+### 2.26 `0.19.27`（R11.2.27 / `vc47`，本次提交 · `2027-01-01`）
+- **检测进度实时存档与防误滑保护（`src/data/db.js`、`src/ui/memoryCheck.js`、`src/ui/home.js`、`src/styles.css`）**：
+  - 新增 `kv['memoryCheckDraft']` 持久化存档（`saveMemoryCheckDraft`/`getMemoryCheckDraft`/`clearMemoryCheckDraft`，导出备份时自动排除），每答一词、每次撤回、切后台及离开页面均自动落盘保存队列、当前题号、`1/2` 连对状态（`streakEntries`）、已测记录、最近 20 步撤回栈与当前分组信息；重新打开 App 即可一键「▶ 继续上次检测」（首页「记忆检测」按钮同步显示 `续 X/Y` 角标），并在恢复时与最新难词本自动对齐跳过已删词。
+  - 检测过程中侧滑返回或点击 `‹` 时先暂停倒计时，弹出底部确认面板（`保存进度并退出` / `提前结算已测词` / `继续检测`），彻底防止手滑丢进度。
+- **难词本分组攻克 + 双重「防短时记忆误判」（`src/core/memoryCheck.js`、`src/data/hardMeta.js`、`src/ui/memoryCheck.js`）**：
+  - 新增 `normalizeHardBatchSize` 与 `splitHardWordsIntoBatches`（默认 `30 词/组`，预设 `25 / 30·推荐 / 50 / 全部`，自定义强制下限 `MIN_HARD_BATCH_SIZE = 20`）；尾组不足 `20` 词自动与前一组融合或均分，杜绝碎片小组造成瞬时记忆误判。
+  - `hardMeta.js` 新增 `lastCheckedAt`，`summarizeHardTiers` 自动将到期观察词、未测难词与最久未测难词排在前面，配合结算页「▶ 继续下一组难词复测」实现丝滑轮转。
+  - 新增 `appendRequeuedItemWithSpacer` 收尾防连撞垫词机制（`MIN_REQUEUE_GAP = 6`）：当某词拿到 `1/2` 连对排到队尾时若剩余不足 `6` 张卡，自动从易混词/本组已测词中插入 `6` 张 `干扰巩固` 垫词隔开（标注 `⚡ 防误判垫词`，不修改难词状态机，支持随撤回栈一键截断回滚）。
+- **删除百度与腾讯付费语音（`src/platform/tts/engine.js`、`freeOnline.js`、`src/data/settings.js`、`src/ui/ttsSettings.js`）**：
+  - 删除 `src/platform/baiduTts.js`、`src/platform/tts/baidu.js`、`src/platform/tts/tencent.js` 及冗余密钥/参数设置；发音抽屉精简为 **`在线语音`** | **`手机本地语音`** 二选一，彻底告别 API Key 与计费提示。历史存档中的 `baidu`/`tencent` 自动无感归并到 `free` 并清理过期 `baiduToken`（保留旧备份导入过滤器兼容性）。
+- **删除大模型 `CPU+GPU 混合 (hybrid)` 模式（`src/platform/llm/backendPolicy.js`、`src/data/modelSettings.js`、`src/ui/modelCenter.js`）**：
+  - 推理后端精简为 `CPU` / `GPU/Vulkan` / `自动` 三模式；`自动` 模式内存受限时安全回退 `CPU`；旧本地配置中的 `hybrid` 自动归一化为 `auto`。
+- **测试与验证**：新增 `tests/upgrade-01927.test.js`（5 项用例），更新 `tts.test.js`、`tts-provider.test.js`、`r10.test.js`、`r11-tts-speed.test.js`、`r11-2-backend.test.js`、`r11-2-1-chat.test.js`、`upgrade-01926.test.js`；Vitest **56 文件 / 411 用例通过**；Vite 219 模块构建（JS 主包 `853.9 → 842.6 kB`）、`cap sync android`、`gradlew.bat assembleDebug`（50s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（`19,118,957` B，SHA-256 `45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445`，**待真机实测**）。
 
 ---
 
@@ -332,7 +346,8 @@
 | **R11.2.23** | `0.19.23` / `43` | `19,113,061` | `2a8071379224903ccf9b493d14f02fddcc4767d5e34b9de454740daa89914f2e` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.23.apk` |
 | **R11.2.24** | `0.19.24` / `44` | `19,116,460` | `6e44fb2a43f381473559194f438193a10e006dcd409d43c00580c7b6843f11df` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.24.apk` |
 | **R11.2.25** | `0.19.25` / `45` | `19,117,865` | `e4381f7e9f1cd4f2377723ce5f5115d801318136a38708ee3c8af62ebacb7b9b` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.25.apk` |
-| **R11.2.26**（当前） | **`0.19.26` / `46`** | **`19,122,100`** | **`e2108db681dc979c52fdb7cefeb61c1ca6b2d024ede94ad76bd8d736965512ba`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.26.apk` |
+| **R11.2.26** | `0.19.26` / `46` | `19,122,100` | `e2108db681dc979c52fdb7cefeb61c1ca6b2d024ede94ad76bd8d736965512ba` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.26.apk` |
+| **R11.2.27**（当前） | **`0.19.27` / `47`** | **`19,118,957`** | **`45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.27.apk` |
 
 - **共同签名信息（20 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
 - 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.15 十八个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
@@ -341,7 +356,7 @@
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 46`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 47`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

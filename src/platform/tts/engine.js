@@ -1,4 +1,4 @@
-import { kvGet, kvSet } from '../../data/db.js';
+import { kvGet, kvSet, kvDelete } from '../../data/db.js';
 import { getSettings, saveSettings, SETTINGS_KEY } from '../../data/settings.js';
 import {
   normalizeTtsText,
@@ -19,26 +19,6 @@ import {
   normalizeFreeRate,
 } from './freeOnline.js';
 import {
-  BAIDU_PROVIDER_ID,
-  BAIDU_PROVIDER_LABEL,
-  getBaiduConfig,
-  getBaiduKeys,
-  isBaiduConfigured,
-  splitBaiduText,
-  synthesizeBaidu,
-  testBaiduConnection,
-  baiduCacheParams,
-  baiduSummary,
-} from './baidu.js';
-import {
-  getTencentConfig,
-  getTencentKeys,
-  isTencentConfigured,
-  splitTextForTencent,
-  synthesizeTencentSegment,
-  testTencentConnection,
-} from './tencent.js';
-import {
   getSystemTtsStatus,
   isSystemTtsSupported,
   speakSystem,
@@ -46,11 +26,9 @@ import {
 } from './system.js';
 
 export const TTS_PROVIDER_FREE = FREE_PROVIDER_ID;
-export const TTS_PROVIDER_BAIDU = BAIDU_PROVIDER_ID;
-export const TTS_PROVIDER_TENCENT = 'tencent';
 export const TTS_PROVIDER_SYSTEM = 'system';
 
-const TTS_FREE_MIGRATION_KEY = 'ttsFreeMigratedV1';
+const TTS_FREE_MIGRATION_KEY = 'ttsFreeMigratedV2';
 
 const PROVIDERS = {
   [FREE_PROVIDER_ID]: {
@@ -63,35 +41,6 @@ const PROVIDERS = {
     test: testFreeConnection,
     cacheParams: freeCacheParams,
     summary: freeSummary,
-  },
-  [BAIDU_PROVIDER_ID]: {
-    id: BAIDU_PROVIDER_ID,
-    label: BAIDU_PROVIDER_LABEL,
-    getConfig: getBaiduConfig,
-    isConfigured: isBaiduConfigured,
-    splitText: splitBaiduText,
-    synthesize: synthesizeBaidu,
-    test: testBaiduConnection,
-    cacheParams: baiduCacheParams,
-    summary: baiduSummary,
-  },
-  [TTS_PROVIDER_TENCENT]: {
-    id: TTS_PROVIDER_TENCENT,
-    label: '腾讯云语音',
-    getConfig: getTencentConfig,
-    isConfigured: isTencentConfigured,
-    splitText: splitTextForTencent,
-    synthesize: synthesizeTencentSegment,
-    test: testTencentConnection,
-    cacheParams: (config) => ({
-      voiceId: String(config.voiceType),
-      speed: config.speed,
-      volume: config.volume,
-      pitch: null,
-      language: String(config.language),
-      format: config.codec || 'mp3',
-    }),
-    summary: (config) => `VoiceType ${config.voiceType} · Speed ${config.speed} · Volume ${config.volume} · ${config.language === 1 ? '中文' : '英文'}`,
   },
   [TTS_PROVIDER_SYSTEM]: {
     id: TTS_PROVIDER_SYSTEM,
@@ -125,34 +74,26 @@ const PROVIDERS = {
 };
 
 export function normalizeProviderId(value) {
-  if (value === TTS_PROVIDER_TENCENT) return TTS_PROVIDER_TENCENT;
-  if (value === TTS_PROVIDER_SYSTEM) return TTS_PROVIDER_SYSTEM;
-  if (value === BAIDU_PROVIDER_ID) return BAIDU_PROVIDER_ID;
-  return FREE_PROVIDER_ID;
+  return value === TTS_PROVIDER_SYSTEM ? TTS_PROVIDER_SYSTEM : FREE_PROVIDER_ID;
 }
 
 /**
- * 覆盖升级一次性迁移：仅当旧版停留在未配置密钥的云端 TTS 时，自动切到「免配置在线语音」。
- * 已填写百度/腾讯密钥或已主动选择手机本地语音的用户配置保持不变。
+ * 覆盖升级一次性迁移：移除百度/腾讯付费语音后，将旧版存档里的 baidu/tencent
+ * 自动归并到「在线语音 (free)」，并清理过期 baiduToken；保留用户主动选择的 system。
  */
 export async function migrateUnconfiguredCloudTtsToFree() {
   const migrated = await kvGet(TTS_FREE_MIGRATION_KEY, false);
   if (migrated) return false;
+  await kvDelete('baiduToken').catch(() => {});
   const saved = await kvGet(SETTINGS_KEY, null);
-  let shouldSwitch = false;
+  let switched = false;
   const current = saved?.ttsProvider;
-  if (!saved || !current || current === BAIDU_PROVIDER_ID) {
-    const baiduKeys = await getBaiduKeys();
-    if (!(baiduKeys.apiKey && baiduKeys.secretKey)) shouldSwitch = true;
-  } else if (current === TTS_PROVIDER_TENCENT) {
-    const tencentKeys = await getTencentKeys();
-    if (!(tencentKeys.secretId && tencentKeys.secretKey)) shouldSwitch = true;
-  }
-  if (shouldSwitch) {
+  if (current && current !== FREE_PROVIDER_ID && current !== TTS_PROVIDER_SYSTEM) {
     await saveSettings({ ttsProvider: FREE_PROVIDER_ID });
+    switched = true;
   }
   await kvSet(TTS_FREE_MIGRATION_KEY, true);
-  return shouldSwitch;
+  return switched;
 }
 
 export function getActiveProviderId(settings = {}) {
@@ -182,8 +123,7 @@ export async function testProviderConnection(settingsInput = null) {
   }
   try {
     if (provider.id === TTS_PROVIDER_SYSTEM) await provider.test();
-    else if (provider.id === TTS_PROVIDER_TENCENT || provider.id === FREE_PROVIDER_ID) await provider.test(config);
-    else await provider.test();
+    else await provider.test(config);
     return { ok: true, message: '连接成功' };
   } catch (err) {
     return { ok: false, message: err.message || '连接失败', code: err.code };

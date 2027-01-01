@@ -103,7 +103,7 @@ describe('R11.2.1 聊天模块导入完整性', () => {
   });
 });
 
-describe('R11.2.1 混合模式层数边界', () => {
+describe('R11.2.1 后端模式层数边界（已移除 hybrid）', () => {
   const GPU_INFO = {
     vulkanCompiled: true,
     vulkanApiVersion: '1.3.0',
@@ -115,12 +115,9 @@ describe('R11.2.1 混合模式层数边界', () => {
   const spec = getModelSpec('qwen2.5-3b-instruct');
   const layers = backendPolicy.modelLayerCount(spec);
 
-  it('混合模式默认给 GPU 一半层，且始终保留至少一层给 CPU', () => {
-    for (const gpuLayers of [-1, 0, 1, 8, 99, NaN]) {
-      const n = backendPolicy.computeGpuLayers('hybrid', spec, { gpuLayers }, cap);
-      expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThan(layers);
-    }
+  it('BACKEND_MODES 仅保留 cpu / gpu / auto，旧 hybrid 安全回退到 auto', () => {
+    expect(backendPolicy.BACKEND_MODES.map((m) => m.id)).toEqual(['cpu', 'gpu', 'auto']);
+    expect(backendPolicy.normalizeMode('hybrid')).toBe('auto');
   });
 
   it('GPU 模式允许 -1（全部层），且不会超过模型层数', () => {
@@ -131,15 +128,15 @@ describe('R11.2.1 混合模式层数边界', () => {
   it('CPU 模式或 GPU 不可用时 nGpuLayers 必须为 0', () => {
     expect(backendPolicy.computeGpuLayers('cpu', spec, { gpuLayers: -1 }, cap)).toBe(0);
     const noGpu = backendPolicy.gpuCapability({ vulkanCompiled: true, gpuDeviceFound: false });
-    expect(backendPolicy.computeGpuLayers('hybrid', spec, { gpuLayers: 8 }, noGpu)).toBe(0);
+    expect(backendPolicy.computeGpuLayers('gpu', spec, { gpuLayers: 8 }, noGpu)).toBe(0);
   });
 
-  it('混合模式在无 GPU 设备时解析为 CPU 计划，不会把非法层数传给 native', () => {
+  it('无 GPU 设备时 legacy hybrid 配置安全解析为 CPU 计划', () => {
     modelSettings.saveModelRuntimeSettings(spec.id, { backendMode: 'hybrid' });
     const plan = modelSettings.resolveLoadPlan(spec.id, {}, 0);
     expect(plan.backendMode).toBe('cpu');
     expect(plan.nGpuLayers).toBe(0);
-    expect(plan.decision.degraded).toBe(true);
+    expect(plan.requestedMode).toBe('auto');
   });
 });
 

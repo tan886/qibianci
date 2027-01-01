@@ -53,12 +53,19 @@ describe('R11.2 后端能力判定', () => {
     expect(cap.device).toContain('Adreno');
   });
 
-  it('混合模式默认划分一半层，且至少保留一层给 CPU', () => {
+  it('后端模式已精简为 CPU / GPU / 自动，不包含 hybrid', () => {
+    expect(gpuCapability(GPU_INFO).available).toBe(true);
     const spec = getModelSpec('qwen2.5-3b-instruct');
-    const layers = modelLayerCount(spec);
-    const gpu = computeGpuLayers('hybrid', spec, { gpuLayers: -1 }, gpuCapability(GPU_INFO));
-    expect(gpu).toBe(Math.round(layers / 2));
-    expect(gpu).toBeLessThan(layers);
+    expect(modelLayerCount(spec)).toBeGreaterThan(0);
+    expect(computeGpuLayers('gpu', spec, { gpuLayers: -1 }, gpuCapability(GPU_INFO))).toBe(-1);
+    expect(computeGpuLayers('cpu', spec, { gpuLayers: -1 }, gpuCapability(GPU_INFO))).toBe(0);
+    expect(decideBackend({
+      requestedMode: 'hybrid',
+      spec,
+      settings: {},
+      backendInfo: GPU_INFO,
+      availMem: 8e9,
+    }).requestedMode).toBe('auto');
   });
 });
 
@@ -165,18 +172,20 @@ describe('R11.2 每个模型独立后端配置', () => {
     expect(getModelRuntimeSettings('qwen2.5-3b-instruct').perf.cpu).toBeUndefined();
   });
 
-  it('恢复默认只影响指定模型', () => {
+  it('恢复默认只影响指定模型，旧 hybrid 自动归一化为 auto', () => {
     saveModelRuntimeSettings('qwen2.5-0.5b-instruct', { backendMode: 'hybrid', gpuLayers: 10 });
+    expect(getModelRuntimeSettings('qwen2.5-0.5b-instruct').backendMode).toBe('auto');
+    saveModelRuntimeSettings('qwen2.5-0.5b-instruct', { backendMode: 'cpu', gpuLayers: 0 });
     saveModelRuntimeSettings('qwen2.5-1.5b-instruct', { backendMode: 'gpu', gpuLayers: 20 });
     resetModelRuntimeSettings('qwen2.5-0.5b-instruct');
     expect(getModelRuntimeSettings('qwen2.5-0.5b-instruct').backendMode).toBe('auto');
     expect(getModelRuntimeSettings('qwen2.5-1.5b-instruct').gpuLayers).toBe(20);
   });
 
-  it('resolveLoadPlan 把自动模式解析成 native 可执行的层数', () => {
+  it('resolveLoadPlan 把自动模式解析成 cpu 或 gpu 层数（不再出现 hybrid）', () => {
     saveModelRuntimeSettings('qwen2.5-3b-instruct', { backendMode: 'auto', contextSize: 2048 });
     const plan = resolveLoadPlan('qwen2.5-3b-instruct', GPU_INFO, 6.5e9);
-    expect(['cpu', 'gpu', 'hybrid']).toContain(plan.backendMode);
+    expect(['cpu', 'gpu']).toContain(plan.backendMode);
     expect(plan.nGpuLayers).toBeGreaterThanOrEqual(-1);
     expect(plan.nCtx).toBe(2048);
   });

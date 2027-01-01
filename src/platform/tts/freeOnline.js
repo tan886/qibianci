@@ -2,7 +2,7 @@ import { CapacitorHttp } from '@capacitor/core';
 import { normalizeTtsText } from '../../data/ttsCache.js';
 
 export const FREE_PROVIDER_ID = 'free';
-export const FREE_PROVIDER_LABEL = '免配置在线语音';
+export const FREE_PROVIDER_LABEL = '在线语音';
 export const MAX_FREE_SEGMENT_CHARS = 180;
 
 const DICT_CACHE_MAX = 500;

@@ -160,7 +160,7 @@ function cardHtml(m, currentModelId) {
 }
 
 function modeButtonHtml(mode, selected, cap, settings) {
-  const enabled = mode.id !== 'gpu' && mode.id !== 'hybrid' ? true : cap.available;
+  const enabled = mode.id !== 'gpu' ? true : cap.available;
   const title = enabled ? mode.desc : `${mode.desc}（当前不可用：${cap.reason}）`;
   const perf = settings?.perf?.[mode.id];
   const verified = perf ? (perf.ok ? '已实测' : '实测失败') : '未验证';

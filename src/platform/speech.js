@@ -33,7 +33,7 @@ export function cleanCollocationSpeech(phrase) {
 
 /**
  * 兼容旧调用：同步返回是否提交了朗读任务。
- * 内部按当前设置选择百度/腾讯云，先缓存，再合成，再系统 TTS；失败时内部 toast。
+ * 内部按当前设置选择在线语音（自动缓存离线 MP3，断网未缓存自动回退系统 TTS）或手机本地语音；失败时内部 toast。
  */
 export function speak(text) {
   const value = String(text || '').trim();

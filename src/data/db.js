@@ -738,6 +738,20 @@ export function getStudyDraft(trackId) {
   return kvGet(draftKey(trackId), null);
 }
 
+export const MEMORY_CHECK_DRAFT_KEY = 'memoryCheckDraft';
+
+export async function saveMemoryCheckDraft(draft) {
+  await kvSet(MEMORY_CHECK_DRAFT_KEY, { ...draft, savedAt: now() });
+}
+
+export function getMemoryCheckDraft() {
+  return kvGet(MEMORY_CHECK_DRAFT_KEY, null);
+}
+
+export function clearMemoryCheckDraft() {
+  return kvDelete(MEMORY_CHECK_DRAFT_KEY);
+}
+
 export function clearStudyDraft(trackId) {
   return kvDelete(draftKey(trackId));
 }
@@ -1625,6 +1639,7 @@ export async function exportAll({ includeKeys = false } = {}) {
       kv: (kvReq.result || []).filter((row) => {
         const key = String(row?.key || '');
         if (key.startsWith('studyDraft:')) return false;
+        if (key === MEMORY_CHECK_DRAFT_KEY) return false;
         if (key === 'baiduToken') return false;
         if (key === 'webdavConfig' || key === 'cloudBackupState') return false;
         if (!includeKeys && (key === 'baiduKeys' || key === 'tencentTtsKeys')) return false;

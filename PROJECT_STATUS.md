@@ -1,4 +1,4 @@
-# 项目状态（已同步至 2026-12-28 / `0.19.26` / `vc46`）
+# 项目状态（已同步至 2027-01-01 / `0.19.27` / `vc47`）
 
 > 详尽状态请优先查看根目录 **[FEATURE_STATUS.md](FEATURE_STATUS.md)**、**[VERSION_HISTORY.md](VERSION_HISTORY.md)** 与 **[PROJECT_HANDOVER.md](PROJECT_HANDOVER.md)**。
 
@@ -8,8 +8,8 @@
 |---|---|
 | 应用名 | 七遍词 |
 | applicationId | `com.qibianci.app` |
-| versionName | `0.19.26`（`R11.2.26`） |
-| versionCode | `46` |
+| versionName | `0.19.27`（`R11.2.27`） |
+| versionCode | `47` |
 | ABI | `arm64-v8a` |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 36 |
 | 包类型 | Capacitor 8 混合应用（Web 前端 + Android 原生插件 + JNI/llama.cpp） |
@@ -35,8 +35,7 @@
 - 句子查询/语法说明/拆分弹窗。
 
 ### TTS
-- 四个提供方：免配置 4 源在线语音（默认 `free`，安装即用并自动离线缓存 MP3，断网未缓存自动回退系统 TTS）、Android 系统 TTS、百度智能云、腾讯云（`src/platform/tts/engine.js`、`freeOnline.js`）。
-- 百度/腾讯密钥仅在手动启用时于设置页填写，保存在本机，不写入源码。
+- 两个提供方：免配置 4 源在线语音（默认 `free`，安装即用并自动离线缓存 MP3，断网未缓存自动回退系统 TTS）与 Android 手机本地语音（`system`）；`0.19.27` 已移除百度/腾讯付费语音（`src/platform/tts/engine.js`、`freeOnline.js`）。
 - TTS 音频缓存（IndexedDB `tts` store）、批量朗读、语速/音色设置。
 
 ### AI 助手
@@ -57,10 +56,10 @@
 
 | 类别 | 状态 |
 |---|---|
-| 前端单元测试 | 当前源码实测：**55 文件 / 413 用例全部通过** |
+| 前端单元测试 | 当前源码实测：**56 文件 / 411 用例全部通过** |
 | 前端生产构建 | 当前源码实测：`vite build` 成功（见本次交付记录） |
 | Android JVM 单测 | 17 个项目 `@Test` 用例（协调器 14 + 错误码 3，另含模板 1 个） |
-| APK 构建 | 本机已完成至 `0.19.26 (vc46)` 的 `assembleDebug` 编译与签名校验（待真机实测） |
+| APK 构建 | 本机已完成至 `0.19.27 (vc47)` 的 `assembleDebug` 编译与签名校验（待真机实测） |
 | 真机功能 | `0.19.3` 已实测常规学习及 CPU/GPU/自动 AI 正常（混合模式暂搁置）；`0.19.9` 已 Via 浏览器覆盖安装并配好坚果云；**`0.19.11` 新增功能尚待真机验证** |
 | 四模式真实聊天 | `0.19.3` 真机反馈 CPU/GPU/自动正常，混合模式报错（设备兼容性限制） |
 | Vulkan 真实加速与 tok/s | 实测可用（`0.19.3` 反馈正常），具体长期压测数值待补充 |
@@ -77,6 +76,6 @@
 
 ## 五、交付物对应关系
 
-- 最新 APK：仓外 `qibianci-android-github-artifacts/apk/qibianci-r11.2.26.apk`（`0.19.26 / versionCode 46`）。
+- 最新 APK：仓外 `qibianci-android-github-artifacts/apk/qibianci-r11.2.27.apk`（`0.19.27 / versionCode 47`）。
 - 最新源码：本仓库根目录（同步记录见 `RELEASES/README.md` 与 `RELEASES/SHA256SUMS.txt`）。
 - 详细修复说明：`VERSION_HISTORY.md`、`FEATURE_STATUS.md`、`PROJECT_HANDOVER.md`、`DOCUMENTATION_AUDIT.md` 与 `DIAGNOSTICS/`。

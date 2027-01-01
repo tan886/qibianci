@@ -41,7 +41,7 @@ function writeAll(obj) {
 function cleanPerf(input) {
   if (!input || typeof input !== 'object') return {};
   const out = {};
-  for (const mode of ['cpu', 'gpu', 'auto', 'hybrid']) {
+  for (const mode of ['cpu', 'gpu', 'auto']) {
     const r = input[mode];
     if (!r || typeof r !== 'object') continue;
     out[mode] = {

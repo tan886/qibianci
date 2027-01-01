@@ -37,6 +37,7 @@ export function blankHardMeta(word = '', sourceBankName = '', meaning = '') {
     nextCheckAt: 0,
     failCount: 0,
     hesitateCount: 0,
+    lastCheckedAt: 0,
     graduatedAt: 0,
     updatedAt: 0,
   };
@@ -96,6 +97,7 @@ export function advanceHardMeta(
   if (meaning && !base.meaning) base.meaning = String(meaning).trim();
   if (sourceBankName && !base.sourceBankName) base.sourceBankName = String(sourceBankName).trim();
   base.updatedAt = nowTs;
+  base.lastCheckedAt = nowTs;
 
   const tier = base.tier === 'watching' || base.tier === 'graduated' ? base.tier : 'hard';
 
@@ -209,7 +211,8 @@ export function summarizeHardTiers(hardWords = [], metaMap = {}, nowTs = now()) 
   const dueWatchList = [];
   const waitingWatchList = [];
 
-  for (const w of hardWords || []) {
+  for (let i = 0; i < (hardWords || []).length; i += 1) {
+    const w = hardWords[i];
     const key = normalizeWordKey(w?.word);
     if (!key) continue;
     const meta = metaMap?.[key] || null;
@@ -219,9 +222,15 @@ export function summarizeHardTiers(hardWords = [], metaMap = {}, nowTs = now()) 
       if (isWatchDue(meta, nowTs)) dueWatchList.push(wrapped);
       else waitingWatchList.push(wrapped);
     } else {
-      hardList.push({ word: w, meta });
+      hardList.push({ word: w, meta, _idx: i });
     }
   }
+
+  hardList.sort((a, b) => (
+    (Number(a.meta?.lastCheckedAt) || 0) - (Number(b.meta?.lastCheckedAt) || 0)
+    || (a._idx - b._idx)
+  ));
+  for (const item of hardList) delete item._idx;
 
   dueWatchList.sort((a, b) => (Number(a.meta?.nextCheckAt) || 0) - (Number(b.meta?.nextCheckAt) || 0));
   waitingWatchList.sort((a, b) => (Number(a.meta?.nextCheckAt) || 0) - (Number(b.meta?.nextCheckAt) || 0));

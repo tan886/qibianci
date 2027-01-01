@@ -13,6 +13,7 @@ import {
   mergeBanksToNewBank,
   kvGet,
   kvSet,
+  getMemoryCheckDraft,
 } from '../data/db.js';
 import { animateNumber, checkSvgHtml } from './motion.js';
 import { isBankCompleted, bankCompleteHint } from '../core/stats.js';
@@ -115,17 +116,22 @@ async function buildHomeDataForKind(kind, shared) {
     markedCount,
     freeCount,
     hasProgress: Object.values(progress).some((p) => p && Number(p.stage) >= 2),
+    mcDraft: kind === 'word' ? (shared.mcDraft || null) : null,
   };
 }
 
 async function loadHomePair() {
-  const [allBanks, rawKind, savedCurrentId, savedWordId, savedSentenceId] = await Promise.all([
+  const [allBanks, rawKind, savedCurrentId, savedWordId, savedSentenceId, rawMcDraft] = await Promise.all([
     listBanks(),
     kvGet('homeKind', 'word'),
     kvGet('currentBankId', ''),
     kvGet('currentBankId:word', ''),
     kvGet('currentBankId:sentence', ''),
+    getMemoryCheckDraft().catch(() => null),
   ]);
+  const mcDraft = rawMcDraft && Array.isArray(rawMcDraft.queue) && rawMcDraft.queue.length > 0 && rawMcDraft.index < rawMcDraft.queue.length
+    ? rawMcDraft
+    : null;
   const activeKind = rawKind === 'sentence' ? 'sentence' : 'word';
   const ts = now();
   const [wordTrends, sentenceTrends] = await Promise.all([
@@ -134,7 +140,7 @@ async function loadHomePair() {
       ? Promise.resolve(null)
       : getTrendPair(trendRangeByKind.sentence, ts),
   ]);
-  const sharedBase = { allBanks, savedCurrentId, savedWordId, savedSentenceId, ts };
+  const sharedBase = { allBanks, savedCurrentId, savedWordId, savedSentenceId, ts, mcDraft };
   const [word, sentence] = await Promise.all([
     buildHomeDataForKind('word', {
       ...sharedBase,
@@ -365,7 +371,7 @@ function homeHtml(data) {
           <button class="mini-chip" type="button" data-action="quickbrush">速刷</button>
           <button class="mini-chip" type="button" data-action="wordlist">${sentence ? '句表' : '词表'}</button>
           ${sentence ? '' : '<button class="mini-chip" type="button" data-action="selftest">自测</button>'}
-          ${sentence ? '' : '<button class="mini-chip" type="button" data-action="memory-check">记忆检测</button>'}
+          ${sentence ? '' : `<button class="mini-chip" type="button" data-action="memory-check">记忆检测${data.mcDraft ? ` <span class="mc-home-resume-tag">续 ${data.mcDraft.index}/${data.mcDraft.queue.length}</span>` : ''}</button>`}
         </div>
         <div class="mc-percent">${pct}%</div>
         <div class="mc-percent-label">掌握度</div>

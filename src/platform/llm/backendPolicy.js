@@ -24,13 +24,7 @@ export const BACKEND_MODES = [
     id: 'auto',
     name: '自动',
     short: '自动',
-    desc: '根据 Vulkan 可用性、设备内存、模型规模和该模型的历史性能选择配置。稳定优先。',
-  },
-  {
-    id: 'hybrid',
-    name: 'CPU+GPU 混合',
-    short: '混合',
-    desc: '一部分层交给 GPU，其余层由 CPU 执行。llama.cpp 通过层划分实现，不保证比纯 CPU/纯 GPU 快。',
+    desc: '根据 Vulkan 可用性、设备内存、模型规模和该模型的历史性能在完整 GPU 与纯 CPU 之间选择。稳定优先。',
   },
 ];
 
@@ -88,15 +82,6 @@ export function computeGpuLayers(mode, spec, settings, cap) {
   if (mode === 'gpu') {
     return clampLayers(settings?.gpuLayers, layers, -1);
   }
-  if (mode === 'hybrid') {
-    // 混合模式必须真正留下至少一层给 CPU，否则和纯 GPU 没有区别。
-    const maxHybrid = Math.max(1, layers - 1);
-    const requested = Number(settings?.gpuLayers);
-    if (Number.isFinite(requested) && requested > 0) {
-      return Math.max(1, Math.min(maxHybrid, Math.round(requested)));
-    }
-    return Math.max(1, Math.min(maxHybrid, Math.round(layers * 0.5)));
-  }
   return 0;
 }
 
@@ -109,7 +94,7 @@ function estimateNeedGb(spec, contextSize) {
 
 /**
  * 自动模式决策。
- * perf: { cpu?: {ok,tps}, gpu?: {ok,tps}, hybrid?: {ok,tps} }
+ * perf: { cpu?: {ok,tps}, gpu?: {ok,tps} }
  */
 export function decideBackend({ requestedMode, spec, settings, backendInfo, availMem, perf }) {
   const requested = normalizeMode(requestedMode);
@@ -145,24 +130,6 @@ export function decideBackend({ requestedMode, spec, settings, backendInfo, avai
       mode: 'gpu',
       gpuLayers: computeGpuLayers('gpu', spec, settings, cap),
       reason: '手动选择 GPU/Vulkan',
-    };
-  }
-
-  if (requested === 'hybrid') {
-    if (!cap.available) {
-      return {
-        ...base,
-        mode: 'cpu',
-        gpuLayers: 0,
-        degraded: true,
-        reason: `GPU 不可用：${cap.reason}，无法进行 CPU+GPU 混合，已回退 CPU`,
-      };
-    }
-    return {
-      ...base,
-      mode: 'hybrid',
-      gpuLayers: computeGpuLayers('hybrid', spec, settings, cap),
-      reason: '手动选择 CPU+GPU 混合',
     };
   }
 
@@ -237,9 +204,8 @@ export function decideBackend({ requestedMode, spec, settings, backendInfo, avai
   }
   return {
     ...base,
-    mode: 'hybrid',
-    gpuLayers: Math.max(1, Math.min(layers - 1, Math.round(layers * 0.5))),
-    unverified: true,
-    reason: '内存余量有限，自动选择 CPU+GPU 各执行一半层（尚未真机验证）',
+    mode: 'cpu',
+    gpuLayers: 0,
+    reason: '内存余量有限，自动选择最稳妥的 CPU 模式',
   };
 }

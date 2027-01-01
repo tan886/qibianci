@@ -6,6 +6,11 @@ export const HARD_CHECK_DEFAULT_SEC = 5;
 export const HARD_CHECK_PRESET_SECS = [3, 5, 8, 10];
 export const MEMORY_CHECK_MODES = ['en-cn', 'cn-en', 'mixed', 'audio'];
 export const HARD_ELIMINATION_TARGET_PASSES = 2;
+export const MIN_HARD_BATCH_SIZE = 20;
+export const MAX_HARD_BATCH_SIZE = 200;
+export const DEFAULT_HARD_BATCH_SIZE = 30;
+export const HARD_BATCH_PRESETS = [25, 30, 50, 0];
+export const MIN_REQUEUE_GAP = 6;
 
 export const MEMORY_CHECK_MODE_META = {
   'en-cn': {
@@ -48,6 +53,104 @@ export function memoryCheckSecToMs(sec) {
 export function formatSecLabel(sec) {
   const s = normalizeMemoryCheckSec(sec);
   return Number.isInteger(s) ? String(s) : s.toFixed(1);
+}
+
+/** 归一化难词分组大小：0 表示全部一起测；其余强制落在 [20, 200]，防止组过小造成瞬时记忆误判 */
+export function normalizeHardBatchSize(raw) {
+  if (raw === 0 || raw === '0' || raw === 'all') return 0;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return DEFAULT_HARD_BATCH_SIZE;
+  return Math.min(MAX_HARD_BATCH_SIZE, Math.max(MIN_HARD_BATCH_SIZE, Math.round(n)));
+}
+
+/**
+ * 将难词数组切分为若干组：
+ * - 当尾组不足 MIN_HARD_BATCH_SIZE (20) 时，与前一组自动合并；
+ * - 若合并后 >= 40 词，再均分为两组，确保每组都 >= 20 词。
+ */
+export function splitHardWordsIntoBatches(words = [], batchSize = DEFAULT_HARD_BATCH_SIZE) {
+  const list = Array.isArray(words) ? words : [];
+  if (!list.length) return [];
+  const size = normalizeHardBatchSize(batchSize);
+  if (size === 0 || list.length <= size) return [list.slice()];
+
+  const chunks = [];
+  for (let i = 0; i < list.length; i += size) {
+    chunks.push(list.slice(i, i + size));
+  }
+  if (chunks.length >= 2 && chunks[chunks.length - 1].length < MIN_HARD_BATCH_SIZE) {
+    const tail = chunks.pop();
+    const prev = chunks.pop();
+    const combined = [...prev, ...tail];
+    if (combined.length >= MIN_HARD_BATCH_SIZE * 2) {
+      const half = Math.ceil(combined.length / 2);
+      chunks.push(combined.slice(0, half), combined.slice(half));
+    } else {
+      chunks.push(combined);
+    }
+  }
+  return chunks;
+}
+
+/**
+ * 将答对 1/2 次或犹豫待重练的难词追加到队尾；
+ * 若当前位置到队尾不足 minGap 张卡，自动从易混候选词/本组已测词中插入干扰垫词，
+ * 避免“刚答对第一遍、几秒后马上再考一遍”的瞬时记忆误判。
+ */
+export function appendRequeuedItemWithSpacer(
+  queue,
+  currentIndex,
+  requeuedItem,
+  { minGap = MIN_REQUEUE_GAP, extraCandidates = [] } = {},
+) {
+  if (!Array.isArray(queue) || !requeuedItem) return { spacersAdded: 0 };
+  const remainingAhead = Math.max(0, queue.length - 1 - Math.max(0, currentIndex));
+  const needed = Math.max(0, minGap - remainingAhead);
+  let spacersAdded = 0;
+
+  if (needed > 0) {
+    const blockedKeys = new Set([
+      requeuedItem.key,
+      ...queue.slice(Math.max(0, currentIndex + 1)).map((x) => x?.key).filter(Boolean),
+    ]);
+    const pool = [];
+    const seenPoolKeys = new Set();
+
+    const pushCandidate = (cand) => {
+      if (!cand?.word?.word) return;
+      const key = String(cand.key || cleanWordText(cand.word.word).toLowerCase()).trim();
+      if (!key || blockedKeys.has(key) || seenPoolKeys.has(key)) return;
+      seenPoolKeys.add(key);
+      pool.push({ ...cand, key });
+    };
+
+    for (const c of extraCandidates || []) pushCandidate(c);
+    const pastNonSpacers = [];
+    const pastSpacers = [];
+    for (let i = Math.max(0, currentIndex - 1); i >= 0; i -= 1) {
+      const row = queue[i];
+      if (!row?.word?.word) continue;
+      if (row.isEchoSpacer) pastSpacers.push(row);
+      else pastNonSpacers.push(row);
+    }
+    for (const row of pastNonSpacers) pushCandidate(row);
+    for (const row of pastSpacers) pushCandidate(row);
+
+    for (let i = 0; i < Math.min(needed, pool.length); i += 1) {
+      const cand = pool[i];
+      queue.push({
+        ...cand,
+        cardMode: cand.cardMode || requeuedItem.cardMode || 'en-cn',
+        isConfusableCompanion: true,
+        isEchoSpacer: true,
+        pairedWith: requeuedItem.word?.word || '',
+      });
+      spacersAdded += 1;
+    }
+  }
+
+  queue.push(requeuedItem);
+  return { spacersAdded };
 }
 
 const MERGEABLE_FIELDS = [

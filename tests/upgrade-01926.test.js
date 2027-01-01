@@ -17,8 +17,6 @@ vi.mock('@capacitor/core', async (importOriginal) => {
 import { deleteDB, kvSet, kvGet } from '../src/data/db.js';
 import { saveSettings, getSettings, SETTINGS_KEY } from '../src/data/settings.js';
 import { providerCacheKey, clearTtsCache, getTtsStats } from '../src/data/ttsCache.js';
-import { saveBaiduKeys } from '../src/platform/tts/baidu.js';
-import { saveTencentKeys } from '../src/platform/tts/tencent.js';
 import {
   buildFreeOnlineSources,
   clearDictApiAudioCache,
@@ -225,32 +223,24 @@ describe('v0.19.26 免配置多源在线发音与离线缓存', () => {
     expect(spoken[0].rate).toBeCloseTo(1.15, 5);
   });
 
-  it('migrates unconfigured legacy baidu/tencent once to free while preserving configured keys and system mode', async () => {
-    // 1. 旧版默认 baidu 且无密钥 → 自动迁到 free
+  it('migrates legacy baidu/tencent once to free, clears baiduToken, and preserves system mode', async () => {
+    await kvSet('baiduToken', { token: 'stale' });
     await kvSet(SETTINGS_KEY, { ttsProvider: 'baidu', freeAccent: 'us' });
     expect(await migrateUnconfiguredCloudTtsToFree()).toBe(true);
     expect((await getSettings()).ttsProvider).toBe('free');
-    expect(await kvGet('ttsFreeMigratedV1')).toBe(true);
-    // 幂等：再次执行不会覆盖用户后续手动选择
-    await saveSettings({ ttsProvider: 'baidu' });
-    expect(await migrateUnconfiguredCloudTtsToFree()).toBe(false);
-    expect((await getSettings()).ttsProvider).toBe('baidu');
+    expect(await kvGet('baiduToken')).toBeNull();
+    expect(await kvGet('ttsFreeMigratedV2')).toBe(true);
 
-    // 2. 已填百度密钥 → 保留 baidu
-    await deleteDB();
-    await saveBaiduKeys('ak-1', 'sk-1');
-    await kvSet(SETTINGS_KEY, { ttsProvider: 'baidu' });
+    // 幂等：迁移完成后再次执行不覆盖
     expect(await migrateUnconfiguredCloudTtsToFree()).toBe(false);
-    expect((await getSettings()).ttsProvider).toBe('baidu');
 
-    // 3. 已填腾讯密钥 → 保留 tencent
+    // legacy tencent -> free
     await deleteDB();
-    await saveTencentKeys({ secretId: 'sid', secretKey: 'skey' });
     await kvSet(SETTINGS_KEY, { ttsProvider: 'tencent' });
-    expect(await migrateUnconfiguredCloudTtsToFree()).toBe(false);
-    expect((await getSettings()).ttsProvider).toBe('tencent');
+    expect(await migrateUnconfiguredCloudTtsToFree()).toBe(true);
+    expect((await getSettings()).ttsProvider).toBe('free');
 
-    // 4. 用户选择 system → 保留 system
+    // 用户主动选择 system -> 保留 system
     await deleteDB();
     await kvSet(SETTINGS_KEY, { ttsProvider: 'system' });
     expect(await migrateUnconfiguredCloudTtsToFree()).toBe(false);
@@ -289,9 +279,8 @@ describe('v0.19.26 免配置多源在线发音与离线缓存', () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const gradle = readFileSync(resolve('android/app/build.gradle'), 'utf8');
     const diag = readFileSync(resolve('src/ui/diagnosticsPage.js'), 'utf8');
-    expect(pkg.version).toBe('0.19.26');
-    expect(gradle.match(/versionName\s+"([^"]+)"/)?.[1]).toBe('0.19.26');
-    expect(diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1]).toBe('0.19.26');
-    expect(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])).toBe(46);
+    expect(gradle.match(/versionName\s+"([^"]+)"/)?.[1]).toBe(pkg.version);
+    expect(diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1]).toBe(pkg.version);
+    expect(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])).toBeGreaterThanOrEqual(46);
   });
 });

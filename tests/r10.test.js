@@ -8,11 +8,11 @@ import {
 import { MODEL_INFO } from '../src/platform/llm/modelManager.js';
 
 describe('R10 系统 TTS 提供商', () => {
-  it('system/free/tencent/baidu 各自归一化，未知值默认回退 free', () => {
+  it('只保留 free/system，历史 baidu/tencent/未知值统一归并到 free', () => {
     expect(normalizeProviderId('free')).toBe('free');
     expect(normalizeProviderId('system')).toBe('system');
-    expect(normalizeProviderId('tencent')).toBe('tencent');
-    expect(normalizeProviderId('baidu')).toBe('baidu');
+    expect(normalizeProviderId('tencent')).toBe('free');
+    expect(normalizeProviderId('baidu')).toBe('free');
     expect(normalizeProviderId('unknown')).toBe('free');
   });
 

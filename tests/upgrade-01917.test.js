@@ -92,7 +92,8 @@ describe('0.19.17 Neumorphism segmented tab bar, drag-to-reorder banks & clickab
 
     expect(homeJs).toContain('attachDragReorder');
     expect(homeJs).toContain('reorderBanks');
-    expect(homeJs).toContain('data-drag-handle');
+    expect(homeJs).not.toContain('data-drag-handle');
+    expect(homeJs).toContain('handleSelector: null');
     expect(homeJs).not.toContain('data-move-bank=');
     expect(homeJs).not.toContain('data-move-dir=');
 

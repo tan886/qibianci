@@ -38,6 +38,7 @@ const trendSelectedByKind = { word: null, sentence: null };
 const trendViewByKind = { word: null, sentence: null };
 let tabController = null;
 let pagerSwipeCtrl = null;
+let pagerMotion = null;
 let activeHomeKind = 'word';
 let latestHomePair = { word: null, sentence: null };
 let homeSwitchSeq = 0;
@@ -456,14 +457,132 @@ function setActivePaneClass(shellEl, kind) {
   });
 }
 
+function clamp01(v) {
+  return Math.max(0, Math.min(1, Number(v) || 0));
+}
+
+/** 临界阻尼页面滑动步进（严格限制在 [0, 1]，零过冲、零回弹晃动）。 */
+export function stepCriticalPager({ value = 0, velocity = 0, target = 0, stiffness = 320 } = {}, dt = 1 / 60) {
+  const clampedDt = Math.min(0.04, Math.max(0.001, Number(dt) || 1 / 60));
+  const t = clamp01(target);
+  const k = Math.max(100, Number(stiffness) || 320);
+  const c = 2 * Math.sqrt(k);
+  const substeps = Math.max(1, Math.ceil(clampedDt / (1 / 240)));
+  const h = clampedDt / substeps;
+  let x = clamp01(value);
+  let v = Number(velocity) || 0;
+  for (let i = 0; i < substeps; i += 1) {
+    v += (-k * (x - t) - c * v) * h;
+    x += v * h;
+  }
+  if (x <= 0 && v < 0) { x = 0; v = 0; }
+  if (x >= 1 && v > 0) { x = 1; v = 0; }
+  x = clamp01(x);
+  const settled = Math.abs(t - x) < 0.0012 && Math.abs(v) < 0.01;
+  return {
+    value: settled ? t : x,
+    velocity: settled ? 0 : v,
+    settled,
+  };
+}
+
 function applyPagerProgress(shellEl, progress) {
   const viewportEl = shellEl?.querySelector('[data-home-body]');
   const trackEl = shellEl?.querySelector('[data-home-pager-track]');
   if (!viewportEl || !trackEl) return;
-  const p = Math.max(-0.08, Math.min(1.08, Number(progress) || 0));
+  const p = clamp01(progress);
   trackEl.style.transform = `translate3d(${(-p * 50).toFixed(3)}%, 0, 0)`;
   const isSliding = Math.abs(p - Math.round(p)) > 0.002;
   viewportEl.classList.toggle('is-sliding', isSliding);
+}
+
+function createHomePagerMotion(shellEl, initialKind = 'word') {
+  const state = {
+    value: initialKind === 'sentence' ? 1 : 0,
+    velocity: 0,
+    target: initialKind === 'sentence' ? 1 : 0,
+    stiffness: 300,
+  };
+  let rafId = 0;
+  let lastTs = 0;
+  let disposed = false;
+
+  const stop = () => {
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    rafId = 0;
+  };
+
+  const ensureLoop = () => {
+    if (disposed || rafId) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      const next = stepCriticalPager(state, 0.016);
+      state.value = next.value;
+      state.velocity = next.velocity;
+      applyPagerProgress(shellEl, state.value);
+      return;
+    }
+    lastTs = performance.now();
+    const tick = (nowMs) => {
+      rafId = 0;
+      if (disposed) return;
+      const dt = Math.min(0.04, Math.max(0.004, (nowMs - lastTs) / 1000));
+      lastTs = nowMs;
+      const next = stepCriticalPager(state, dt);
+      state.value = next.value;
+      state.velocity = next.velocity;
+      applyPagerProgress(shellEl, state.value);
+      if (!next.settled) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+  };
+
+  return {
+    syncFromDock(progress, view) {
+      if (disposed) return;
+      if (view?.externalScrub) {
+        stop();
+        const p = clamp01(progress);
+        state.value = p;
+        state.target = p;
+        state.velocity = 0;
+        applyPagerProgress(shellEl, p);
+        return;
+      }
+      if (view?.down) {
+        // 用户正在底栏按住/来回拖动玻璃：页面用临界阻尼柔顺追随，绝不瞬移或抖出边界
+        state.target = clamp01(progress);
+        state.stiffness = 420;
+        ensureLoop();
+        return;
+      }
+      // 松手或单击切换：完全忽略底栏玻璃的欠阻尼果冻回弹，页面只朝目标做一次稳顺滑动
+      const target = view?.idx === 1 ? 1 : 0;
+      state.target = target;
+      state.stiffness = 300;
+      if (Math.abs(state.value - target) < 0.0012 && Math.abs(state.velocity) < 0.01) {
+        state.value = target;
+        state.velocity = 0;
+        applyPagerProgress(shellEl, target);
+        stop();
+        return;
+      }
+      ensureLoop();
+    },
+    snap(kind) {
+      stop();
+      const p = kind === 'sentence' ? 1 : 0;
+      state.value = p;
+      state.target = p;
+      state.velocity = 0;
+      applyPagerProgress(shellEl, p);
+    },
+    destroy() {
+      disposed = true;
+      stop();
+    },
+  };
 }
 
 function persistActiveKindSwitch(nextKind) {
@@ -646,10 +765,13 @@ export async function renderHome(app) {
 
   const navEl = shellEl.querySelector('[data-home-tabs]');
   if (!tabController && navEl) {
+    if (!pagerMotion) {
+      pagerMotion = createHomePagerMotion(shellEl, pair.kind);
+    }
     tabController = mountLiquidTabBar(navEl, {
       kind: pair.kind,
-      onProgress: (progress) => {
-        applyPagerProgress(shellEl, progress);
+      onProgress: (progress, view) => {
+        pagerMotion?.syncFromDock(progress, view);
       },
       onSwitch: (nextKind) => {
         setActivePaneClass(shellEl, nextKind);
@@ -657,6 +779,9 @@ export async function renderHome(app) {
       },
     });
   } else {
+    if (!pagerMotion) {
+      pagerMotion = createHomePagerMotion(shellEl, pair.kind);
+    }
     tabController?.setKind(pair.kind, { animate: false });
   }
 
@@ -665,7 +790,7 @@ export async function renderHome(app) {
   renderHomePane(wordPane, pair.word, { animateNum: isFreshShell && pair.kind === 'word' });
   renderHomePane(sentencePane, pair.sentence, { animateNum: isFreshShell && pair.kind === 'sentence' });
   setActivePaneClass(shellEl, pair.kind);
-  applyPagerProgress(shellEl, pair.kind === 'sentence' ? 1 : 0);
+  pagerMotion.snap(pair.kind);
 
   if (!pagerSwipeCtrl) {
     pagerSwipeCtrl = attachHomePagerSwipe(shellEl.querySelector('[data-home-body]'), shellEl);
@@ -674,6 +799,8 @@ export async function renderHome(app) {
   app.setCleanup(() => {
     pagerSwipeCtrl?.destroy?.();
     pagerSwipeCtrl = null;
+    pagerMotion?.destroy?.();
+    pagerMotion = null;
     tabController?.destroy?.();
     tabController = null;
   });
@@ -942,7 +1069,6 @@ async function openBankSwitcher(data) {
             </span>
             ${bank.id === data.bank.id ? '<span class="check">✓</span>' : ''}
           </button>
-          ${canReorder ? `<button class="bank-drag-handle" type="button" data-drag-handle aria-label="拖动排序${esc(bank.name)}">⠿</button>` : ''}
           <button class="bank-export-btn" type="button" data-export-bank="${bank.id}" ${count === 0 ? 'disabled' : ''} aria-label="导出${esc(bank.name)}">导出</button>
           <button class="bank-del-btn" type="button" data-delete-bank="${bank.id}" aria-label="删除${esc(bank.name)}">删除</button>
         </div>
@@ -954,7 +1080,7 @@ async function openBankSwitcher(data) {
   let dragCtrl = null;
   const sheet = openSheet({
     title: `切换${bankWord}`,
-    subtitle: canReorder ? '按住右侧 ⠿ 或长按卡片拖动排序' : '',
+    subtitle: canReorder ? '长按任意词库卡片即可上下拖动排序' : '',
     body: wrap,
     footer: canReorder
       ? `<button class="btn-primary" type="button" data-merge>合并${bankWord}</button><button class="btn-ghost" type="button" data-cancel>取消</button>`
@@ -970,6 +1096,8 @@ async function openBankSwitcher(data) {
       listEl,
       scrollEl: sheet.content,
       statusEl,
+      handleSelector: null,
+      longPressMs: 260,
       excludeSelector: '[data-delete-bank], [data-export-bank]',
       onCommit: async (orderedIds) => {
         const res = await reorderBanks(orderedIds, data.kind || 'word');
@@ -993,10 +1121,6 @@ async function openBankSwitcher(data) {
   listEl.addEventListener('click', async (e) => {
     if (dragCtrl?.wasRecentlyDragging() || dragCtrl?.isDragging()) {
       e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    if (e.target.closest('[data-drag-handle]')) {
       e.stopPropagation();
       return;
     }

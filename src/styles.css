@@ -5275,6 +5275,8 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
 
 .mc-check-page {
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -5282,6 +5284,34 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
 .mc-check-tip {
   padding: 12px 14px;
   margin-bottom: 12px;
+}
+
+.mc-check-tip-compact {
+  padding: 10px 13px;
+  margin-bottom: 10px;
+}
+
+.mc-tip-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.mc-tip-compact-row .mc-tip-title {
+  margin-bottom: 0;
+}
+
+.mc-tip-secs {
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-tip-secs b {
+  color: var(--primary);
 }
 
 .mc-tip-title {
@@ -5303,16 +5333,66 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
 
 .mc-hard-banner {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 10px;
-  padding: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
   margin-bottom: 12px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--amber-soft);
   border: 1px solid rgba(251, 191, 106, 0.32);
   font-size: 12px;
   color: var(--amber);
+}
+
+.mc-hard-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+}
+
+.mc-hard-stat-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-hard-stat-line b {
+  color: var(--text);
+}
+
+.mc-hard-top-ops {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.mc-hard-top-ops .mini-chip {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.mc-hard-banner-note {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-2);
+  opacity: 0.9;
+  margin-top: -4px;
 }
 
 .mc-order-tabs {
@@ -5434,6 +5514,14 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
   margin-top: 0;
   margin-bottom: 14px;
   padding-top: 0;
+}
+
+.mc-setup-foot .primary-btn {
+  font-size: 14.5px;
+  padding: 13px 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mc-hard-pill {
@@ -5782,12 +5870,64 @@ html[data-theme-preset="claude-light"] .home-dock-glass {
   color: var(--hint);
 }
 
+.mc-time-card {
+  padding: 11px 12px;
+  margin-bottom: 12px;
+}
+
+.mc-time-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.mc-time-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.mc-time-scope-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.mc-time-scope-tab {
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-time-scope-tab.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .mc-time-bar {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 12px;
   margin-bottom: 12px;
+}
+
+.mc-time-bar-inner {
+  padding: 0;
+  margin-bottom: 0;
 }
 
 .mc-time-presets {
@@ -7001,23 +7141,35 @@ html[data-glass="1"][data-theme="light"] .home-dock-glass {
 }
 
 .mc-hard-banner-info {
+  flex: 1 1 175px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
 .mc-hard-banner-info small {
-  font-size: 10.5px;
+  font-size: 11px;
+  line-height: 1.4;
   color: var(--text-2);
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
 .mc-hard-banner-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mc-hard-go-btn {
+  flex: 1 1 160px;
+  text-align: center;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
 }
 
 .mc-pass-pill {
@@ -8432,8 +8584,11 @@ html[data-motion="off"] .settings-drawer-head {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 0;
+  padding-top: 10px;
   border-top: 1px dashed var(--divider);
 }
 

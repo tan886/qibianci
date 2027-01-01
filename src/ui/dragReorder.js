@@ -520,7 +520,7 @@ export function attachDragReorder({
     pressItem = item;
     pointerId = e.pointerId;
 
-    const isHandle = !!e.target.closest?.(handleSelector);
+    const isHandle = Boolean(handleSelector && e.target.closest?.(handleSelector));
     if (isHandle) {
       e.preventDefault();
       try {

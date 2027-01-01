@@ -403,6 +403,7 @@ export async function renderMemoryCheck(app) {
     hardTimeoutSec: normalizeMemoryCheckSec(settings.hardMemoryCheckSec ?? HARD_CHECK_DEFAULT_SEC),
     hardBatchSize: normalizeHardBatchSize(settings.hardBatchSize ?? DEFAULT_HARD_BATCH_SIZE),
     selectedHardBatchIdx: 0,
+    timeTab: null,
     batchMeta: null,
     activeDraft: isValidDraft(savedDraft) ? savedDraft : null,
     shuffle: settings.memoryCheckOrder === 'rnd',
@@ -454,6 +455,9 @@ export async function renderMemoryCheck(app) {
   function syncTimeControlsInDom(scope, val, updateInput = true) {
     const secText = formatSecLabel(val);
     app.root.querySelectorAll(`[data-tip-sec="${scope}"]`).forEach((el) => {
+      el.textContent = secText;
+    });
+    app.root.querySelectorAll(`[data-time-tab-sec="${scope}"]`).forEach((el) => {
       el.textContent = secText;
     });
     app.root.querySelectorAll(`[data-time-preset="${scope}"]`).forEach((btn) => {
@@ -520,9 +524,15 @@ export async function renderMemoryCheck(app) {
       : (allHardBatches[0]?.length || 0);
     const startBtnText = isHardOnlySelection
       ? (isUsingBatch
-        ? `开始难词复测（第 ${state.selectedHardBatchIdx + 1}/${hardBatches.length} 组 · ${hardStartCount} 词 · ${hardSecText}秒限时）`
-        : `开始难词复测（共 ${hardStartCount || previewQueue.length} 词 · ${hardSecText}秒限时）`)
-      : `开始检测（共 ${previewQueue.length} 词 · ${secText}秒限时）`;
+        ? `开始难词复测 · 第 ${state.selectedHardBatchIdx + 1}/${hardBatches.length} 组 (${hardStartCount}词 · ${hardSecText}s)`
+        : `开始难词复测 · 共 ${hardStartCount || previewQueue.length} 词 (${hardSecText}s)`)
+      : `开始检测 · 共 ${previewQueue.length} 词 (${secText}s)`;
+
+    const activeTimeScope = state.timeTab || (isHardOnlySelection ? 'hard' : 'unit');
+    const activeTimePresets = activeTimeScope === 'hard' ? HARD_CHECK_PRESET_SECS : MEMORY_CHECK_PRESET_SECS;
+    const activeTimeVal = activeTimeScope === 'hard' ? state.hardTimeoutSec : state.timeoutSec;
+    const activeTimeText = activeTimeScope === 'hard' ? hardSecText : secText;
+    const activeTimeAria = activeTimeScope === 'hard' ? '难词复测限时秒数' : '首轮限时秒数';
 
     const draft = isValidDraft(state.activeDraft) ? state.activeDraft : null;
     const draftPendingStreak = draft
@@ -554,28 +564,32 @@ export async function renderMemoryCheck(app) {
           </div>
         ` : ''}
 
-        <div class="mc-check-tip card">
-          <div class="mc-tip-title">${esc(modeMeta.label)} · 首轮 <span data-tip-sec="unit">${secText}</span>s / 复测 <span data-tip-sec="hard">${hardSecText}</span>s</div>
-          <div class="mc-tip-line">• ${esc(modeMeta.desc)}。</div>
-          <div class="mc-tip-line">• <b>三层防回潮</b>：难词连对 2 次 → 进<b>观察中</b>（<b>隔天 / 第3天 / 第7天</b>）→ 3 关全过才毕业；耗时超 70% 自动判定犹豫再巩固一次。</div>
+        <div class="mc-check-tip mc-check-tip-compact card">
+          <div class="mc-tip-compact-row">
+            <span class="mc-tip-title">${esc(modeMeta.label)}</span>
+            <span class="mc-tip-secs">单元 <b data-tip-sec="unit">${secText}</b>s · 难词 <b data-tip-sec="hard">${hardSecText}</b>s</span>
+          </div>
+          <div class="mc-tip-line">难词连对 2 次进观察区，隔天 / 第3天 / 第7天全过毕业；耗时超 70% 自动判犹豫再巩固。</div>
         </div>
 
         ${(hardWords.length > 0 || tiers.graduatedList.length > 0) ? `
           <div class="mc-hard-banner mc-tier-banner">
-            <div class="mc-hard-banner-info">
-              <span>📕 难词 <b>${tiers.hardList.length}</b> · ⏳ 观察中 <b>${tiers.watchingList.length}</b>${tiers.dueWatchList.length ? `（<b class="amber-txt">到期 ${tiers.dueWatchList.length}</b>）` : ''} · 🎓 毕业 <b>${tiers.graduatedList.length}</b></span>
-              <small>到期观察词优先 · 未测难词自动排前 · 收尾自动插 ${MIN_REQUEUE_GAP} 张防误判垫词</small>
+            <div class="mc-hard-top-row">
+              <div class="mc-hard-stat-line">
+                <span>📕 难词 <b>${tiers.hardList.length}</b></span>
+                <span>⏳ 观察中 <b>${tiers.watchingList.length}</b>${tiers.dueWatchList.length ? `（<b class="amber-txt">到期 ${tiers.dueWatchList.length}</b>）` : ''}</span>
+                <span>🎓 毕业 <b>${tiers.graduatedList.length}</b></span>
+              </div>
+              <div class="mc-hard-top-ops">
+                ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="import-hard-colloc">⚡搭配</button>' : ''}
+                ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="open-hard">查看</button>' : ''}
+              </div>
             </div>
-            <div class="mc-hard-banner-actions">
-              ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="import-hard-colloc">⚡ 导入搭配</button>' : ''}
-              ${hardWords.length > 0 ? '<button class="mini-chip" type="button" data-action="open-hard">查看</button>' : ''}
-              ${dueAndHardCount > 0 ? `<button class="mini-chip active" type="button" data-action="start-hard-review">${hardBatches.length > 1 ? `复测第${state.selectedHardBatchIdx + 1}组(${activeBatch.length})` : `复测(${dueAndHardCount})`}</button>` : ''}
-              ${tiers.waitingWatchList.length > 0 ? `<button class="mini-chip" type="button" data-action="start-hard-all">含未到期(${hardWords.length})</button>` : ''}
-            </div>
+            <div class="mc-hard-banner-note">到期优先 · 未测排前 · 收尾自动插 ${MIN_REQUEUE_GAP} 张防误判垫词</div>
             ${dueAndHardCount >= MIN_HARD_BATCH_SIZE ? `
               <div class="mc-batch-bar">
                 <div class="mc-batch-head">
-                  <span>难词分组（最低 ${MIN_HARD_BATCH_SIZE} 词/组，防瞬时记忆误判）</span>
+                  <span>每组词数（最低 ${MIN_HARD_BATCH_SIZE} 词，防瞬时记忆误判）</span>
                 </div>
                 <div class="mc-batch-presets">
                   ${HARD_BATCH_PRESETS.map((sz) => `
@@ -592,11 +606,17 @@ export async function renderMemoryCheck(app) {
                   <div class="mc-batch-pills">
                     ${hardBatches.map((grp, gi) => `
                       <button class="mini-chip ${state.selectedHardBatchIdx === gi ? 'active' : ''}" type="button" data-hard-batch-idx="${gi}">
-                        第 ${gi + 1} 组 (${grp.length})
+                        第${gi + 1}组 · ${grp.length}
                       </button>
                     `).join('')}
                   </div>
                 ` : ''}
+              </div>
+            ` : ''}
+            ${(dueAndHardCount > 0 || tiers.waitingWatchList.length > 0) ? `
+              <div class="mc-hard-banner-actions">
+                ${dueAndHardCount > 0 ? `<button class="mini-chip active mc-hard-go-btn" type="button" data-action="start-hard-review">${hardBatches.length > 1 ? `▶ 复测第 ${state.selectedHardBatchIdx + 1}/${hardBatches.length} 组 (${activeBatch.length}词)` : `▶ 复测难词 (${dueAndHardCount}词)`}</button>` : ''}
+                ${tiers.waitingWatchList.length > 0 ? `<button class="mini-chip" type="button" data-action="start-hard-all">含未到期(${hardWords.length})</button>` : ''}
               </div>
             ` : ''}
           </div>
@@ -615,61 +635,44 @@ export async function renderMemoryCheck(app) {
           }).join('')}
         </div>
 
-        <div class="section-title">首轮单元筛查限时（1–30 秒，默认 3 秒）</div>
-        <div class="card mc-time-bar">
-          <div class="mc-time-presets">
-            ${MEMORY_CHECK_PRESET_SECS.map((sec) => `
-              <button
-                class="wl-tab ${state.timeoutSec === sec ? 'active' : ''}"
-                type="button"
-                data-time-preset="unit"
-                data-sec="${sec}"
-              >${sec}秒</button>
-            `).join('')}
+        <div class="card mc-time-card">
+          <div class="mc-time-card-head">
+            <span class="mc-time-card-title">限时设置（1–30秒）</span>
+            <div class="mc-time-scope-tabs" role="tablist" aria-label="切换限时配置项">
+              <button class="mc-time-scope-tab ${activeTimeScope === 'unit' ? 'active' : ''}" type="button" role="tab" aria-selected="${activeTimeScope === 'unit' ? 'true' : 'false'}" data-time-tab="unit">
+                单元 <span data-time-tab-sec="unit">${secText}</span>s
+              </button>
+              <button class="mc-time-scope-tab ${activeTimeScope === 'hard' ? 'active' : ''}" type="button" role="tab" aria-selected="${activeTimeScope === 'hard' ? 'true' : 'false'}" data-time-tab="hard">
+                难词 <span data-time-tab-sec="hard">${hardSecText}</span>s
+              </button>
+            </div>
           </div>
-          <div class="mc-time-stepper">
-            <button class="mc-time-step-btn" type="button" data-time-step="unit" data-delta="-0.5" aria-label="减少0.5秒">−</button>
-            <input
-              class="mc-time-input"
-              type="number"
-              min="${MEMORY_CHECK_MIN_SEC}"
-              max="${MEMORY_CHECK_MAX_SEC}"
-              step="0.5"
-              value="${secText}"
-              data-time-input="unit"
-              aria-label="首轮限时秒数"
-            >
-            <span class="mc-time-unit">秒</span>
-            <button class="mc-time-step-btn" type="button" data-time-step="unit" data-delta="0.5" aria-label="增加0.5秒">+</button>
-          </div>
-        </div>
-
-        <div class="section-title">难词 & 观察区复测限时（1–30 秒，默认 5 秒）</div>
-        <div class="card mc-time-bar">
-          <div class="mc-time-presets">
-            ${HARD_CHECK_PRESET_SECS.map((sec) => `
-              <button
-                class="wl-tab ${state.hardTimeoutSec === sec ? 'active' : ''}"
-                type="button"
-                data-time-preset="hard"
-                data-sec="${sec}"
-              >${sec}秒</button>
-            `).join('')}
-          </div>
-          <div class="mc-time-stepper">
-            <button class="mc-time-step-btn" type="button" data-time-step="hard" data-delta="-0.5" aria-label="减少0.5秒">−</button>
-            <input
-              class="mc-time-input"
-              type="number"
-              min="${MEMORY_CHECK_MIN_SEC}"
-              max="${MEMORY_CHECK_MAX_SEC}"
-              step="0.5"
-              value="${hardSecText}"
-              data-time-input="hard"
-              aria-label="难词复测限时秒数"
-            >
-            <span class="mc-time-unit">秒</span>
-            <button class="mc-time-step-btn" type="button" data-time-step="hard" data-delta="0.5" aria-label="增加0.5秒">+</button>
+          <div class="mc-time-bar mc-time-bar-inner">
+            <div class="mc-time-presets">
+              ${activeTimePresets.map((sec) => `
+                <button
+                  class="wl-tab ${activeTimeVal === sec ? 'active' : ''}"
+                  type="button"
+                  data-time-preset="${activeTimeScope}"
+                  data-sec="${sec}"
+                >${sec}秒</button>
+              `).join('')}
+            </div>
+            <div class="mc-time-stepper">
+              <button class="mc-time-step-btn" type="button" data-time-step="${activeTimeScope}" data-delta="-0.5" aria-label="减少0.5秒">−</button>
+              <input
+                class="mc-time-input"
+                type="number"
+                min="${MEMORY_CHECK_MIN_SEC}"
+                max="${MEMORY_CHECK_MAX_SEC}"
+                step="0.5"
+                value="${activeTimeText}"
+                data-time-input="${activeTimeScope}"
+                aria-label="${activeTimeAria}"
+              >
+              <span class="mc-time-unit">秒</span>
+              <button class="mc-time-step-btn" type="button" data-time-step="${activeTimeScope}" data-delta="0.5" aria-label="增加0.5秒">+</button>
+            </div>
           </div>
         </div>
 
@@ -828,8 +831,8 @@ export async function renderMemoryCheck(app) {
         if (isHardOnlySelection) {
           app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
             startBtn.textContent = isUsingBatch
-              ? `开始难词复测（第 ${state.selectedHardBatchIdx + 1}/${hardBatches.length} 组 · ${hardStartCount} 词 · ${formatSecLabel(state.hardTimeoutSec)}秒限时）`
-              : `开始难词复测（共 ${hardStartCount || previewQueue.length} 词 · ${formatSecLabel(state.hardTimeoutSec)}秒限时）`;
+              ? `开始难词复测 · 第 ${state.selectedHardBatchIdx + 1}/${hardBatches.length} 组 (${hardStartCount}词 · ${formatSecLabel(state.hardTimeoutSec)}s)`
+              : `开始难词复测 · 共 ${hardStartCount || previewQueue.length} 词 (${formatSecLabel(state.hardTimeoutSec)}s)`;
           });
         }
       } else {
@@ -837,12 +840,21 @@ export async function renderMemoryCheck(app) {
         persistPrefs({ memoryCheckSec: normalized });
         if (!isHardOnlySelection) {
           app.root.querySelectorAll('[data-action="start"]').forEach((startBtn) => {
-            startBtn.textContent = `开始检测（共 ${previewQueue.length} 词 · ${formatSecLabel(state.timeoutSec)}秒限时）`;
+            startBtn.textContent = `开始检测 · 共 ${previewQueue.length} 词 (${formatSecLabel(state.timeoutSec)}s)`;
           });
         }
       }
       syncTimeControlsInDom(scope, normalized, syncInput);
     };
+
+    app.root.querySelectorAll('[data-time-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.timeTab === 'hard' ? 'hard' : 'unit';
+        if (nextTab === activeTimeScope && state.timeTab === nextTab) return;
+        state.timeTab = nextTab;
+        renderSetup();
+      });
+    });
 
     app.root.querySelectorAll('[data-time-preset]').forEach((btn) => {
       btn.addEventListener('click', () => applyTimeout(btn.dataset.timePreset, Number(btn.dataset.sec), true));
@@ -878,11 +890,13 @@ export async function renderMemoryCheck(app) {
 
     app.root.querySelector('[data-action="select-all"]')?.addEventListener('click', () => {
       state.selectedIds = new Set(nonEmptyEntries.map((u) => u.bank.id));
+      state.timeTab = null;
       renderSetup();
     });
 
     app.root.querySelector('[data-action="clear-all"]')?.addEventListener('click', () => {
       state.selectedIds = new Set();
+      state.timeTab = null;
       renderSetup();
     });
 
@@ -892,6 +906,7 @@ export async function renderMemoryCheck(app) {
         if (!id) return;
         if (state.selectedIds.has(id)) state.selectedIds.delete(id);
         else state.selectedIds.add(id);
+        state.timeTab = null;
         renderSetup();
       });
     });

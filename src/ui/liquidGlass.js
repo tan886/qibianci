@@ -192,7 +192,18 @@ export class CoolApkDockSim {
       S.tapPulse = Math.max(0, S.tapPulse - clampedDt);
     }
 
-    if (S.down) {
+    if (S.down && !S.externalScrub) {
+      const nx = Math.max(lo, Math.min(hi, S.fx));
+      const kf = 1444;
+      const cf = 2 * Math.sqrt(kf);
+      const substeps = Math.max(1, Math.ceil(clampedDt / (1 / 240)));
+      const h = clampedDt / substeps;
+      for (let i = 0; i < substeps; i += 1) {
+        S.v += (-kf * (S.x - nx) - cf * S.v) * h;
+        S.x += S.v * h;
+      }
+      S.vel += (S.v - S.vel) * Math.min(1, clampedDt * 20);
+    } else if (S.down) {
       const nx = Math.max(lo, Math.min(hi, S.fx));
       const v = (nx - S.x) / Math.max(clampedDt, 1e-3);
       S.vel += (v - S.vel) * Math.min(1, clampedDt * 18);
@@ -265,6 +276,8 @@ export class CoolApkDockSim {
       disp: P.disp,
       sw: S.sw.slice(),
       progress: this.getProgress(),
+      down: S.down,
+      externalScrub: S.externalScrub,
     };
   }
 }
@@ -743,10 +756,22 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch, onProgress }
   let activeKind = kind === 'sentence' ? 'sentence' : 'word';
   let dragging = false;
   let dragEngaged = false;
+  let pressedOnActive = false;
+  let longPressed = false;
+  let longPressTimer = 0;
   let moved = false;
   let startX = 0;
+  let pressStartLocalX = 0;
+  let pressAnchorGlassX = 0;
   let downBtn = null;
   let pointerId = null;
+
+  const clearLongPress = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = 0;
+    }
+  };
 
   const getBarW = () => Math.max(160, navEl.clientWidth || (typeof window !== 'undefined' ? Math.min(448, window.innerWidth - 32) : 320));
   const sim = new CoolApkDockSim(getBarW(), activeKind === 'sentence' ? 1 : 0);
@@ -827,21 +852,38 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch, onProgress }
   const onPointerDown = (e) => {
     if (disposed || (e.button !== undefined && e.button !== 0)) return;
     downBtn = e.target.closest?.('[data-home-kind]') || null;
+    clearLongPress();
     dragging = true;
     dragEngaged = false;
+    pressedOnActive = false;
+    longPressed = false;
     moved = false;
     pointerId = e.pointerId;
     startX = e.clientX;
     sim.setWidth(getBarW());
     glRenderer?.syncSize(sim.barW);
     const localX = getLocalX(e.clientX);
+    pressStartLocalX = localX;
+    pressAnchorGlassX = sim.S.x;
     const activeIdx = activeKind === 'sentence' ? 1 : 0;
-    // 只有按在当前已选中栏上才立即弹出透镜；按在另一侧先不瞬移，等确认点击后平滑滑过去
+    // 按在当前已选中栏上：原地弹出透镜，后续按手指相对位移平滑跟手（不会误跳到另一侧）
     if (sim.nearest(localX) === activeIdx) {
       dragEngaged = true;
-      sim.press(sim.slotX(activeIdx));
+      pressedOnActive = true;
+      sim.press(sim.S.x);
       navEl.classList.add('is-pressed');
       ensureLoop();
+    } else {
+      // 按在另一侧：短按走平滑单击切换，长按超过 150ms 则平滑追随滑动过去（零瞬移）
+      longPressTimer = setTimeout(() => {
+        longPressTimer = 0;
+        if (disposed || !dragging || moved) return;
+        longPressed = true;
+        dragEngaged = true;
+        sim.press(pressStartLocalX);
+        navEl.classList.add('is-pressed');
+        ensureLoop();
+      }, 150);
     }
     try {
       navEl.setPointerCapture?.(e.pointerId);
@@ -854,12 +896,17 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch, onProgress }
     if (!dragging || disposed) return;
     if (pointerId != null && e.pointerId !== pointerId) return;
     const localX = getLocalX(e.clientX);
-    if (Math.abs(e.clientX - startX) > 6) moved = true;
+    if (Math.abs(e.clientX - startX) > 6) {
+      moved = true;
+      clearLongPress();
+    }
     if (moved) {
       if (!dragEngaged) {
         dragEngaged = true;
         sim.press(localX);
         navEl.classList.add('is-pressed');
+      } else if (pressedOnActive) {
+        sim.move(pressAnchorGlassX + (localX - pressStartLocalX));
       } else {
         sim.move(localX);
       }
@@ -869,9 +916,13 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch, onProgress }
 
   const finishDrag = (cancelled = false) => {
     if (!dragging) return;
+    clearLongPress();
     dragging = false;
     const wasEngaged = dragEngaged;
+    const wasLongPressed = longPressed;
     dragEngaged = false;
+    pressedOnActive = false;
+    longPressed = false;
     pointerId = null;
     navEl.classList.remove('is-pressed');
 
@@ -885,7 +936,7 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch, onProgress }
 
     const activeIdx = activeKind === 'sentence' ? 1 : 0;
     let targetIdx;
-    if (moved && wasEngaged) {
+    if ((moved || wasLongPressed) && wasEngaged) {
       targetIdx = sim.release();
     } else {
       sim.S.down = false;
@@ -991,6 +1042,7 @@ export function mountLiquidTabBar(navEl, { kind = 'word', onSwitch, onProgress }
     },
     destroy() {
       disposed = true;
+      clearLongPress();
       if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
       rafId = 0;
       themeObserver?.disconnect();

@@ -299,7 +299,7 @@
   - 切换栏改为 2×2 网格并置顶 **`免配置在线`**，新增 **`美音 (US)` / `英音 (UK)`** 切换、**`0.75x–1.35x` 播放语速**滑块、`试听 apple` 与 `检测在线音源`，直接复用整库/全库离线预下载与清理缓存；清理逻辑统一按 `provider.cacheParams(config).voiceId` 精准区分口音/音色；完整保留 `手机本地`、`百度密钥`、`腾讯密钥` 高级选项。
 - **测试与验证**：新增 `tests/upgrade-01926.test.js`（8 项用例），更新 `tests/r10.test.js`、`tests/tts-provider.test.js` 与放宽 `tests/upgrade-01925.test.js` 版本校验；Vitest **55 文件 / 413 用例通过**；Vite 222 模块构建、`cap sync android`、`gradlew.bat assembleDebug`（51s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（`19,122,100` B，SHA-256 `e2108db681dc979c52fdb7cefeb61c1ca6b2d024ede94ad76bd8d736965512ba`，**待真机实测**）。
 
-### 2.26 `0.19.27`（R11.2.27 / `vc47`，本次提交 · `2027-01-01`）
+### 2.26 `0.19.27`（R11.2.27 / `vc47` · `98fe27b` · `2027-01-01`）
 - **检测进度实时存档与防误滑保护（`src/data/db.js`、`src/ui/memoryCheck.js`、`src/ui/home.js`、`src/styles.css`）**：
   - 新增 `kv['memoryCheckDraft']` 持久化存档（`saveMemoryCheckDraft`/`getMemoryCheckDraft`/`clearMemoryCheckDraft`，导出备份时自动排除），每答一词、每次撤回、切后台及离开页面均自动落盘保存队列、当前题号、`1/2` 连对状态（`streakEntries`）、已测记录、最近 20 步撤回栈与当前分组信息；重新打开 App 即可一键「▶ 继续上次检测」（首页「记忆检测」按钮同步显示 `续 X/Y` 角标），并在恢复时与最新难词本自动对齐跳过已删词。
   - 检测过程中侧滑返回或点击 `‹` 时先暂停倒计时，弹出底部确认面板（`保存进度并退出` / `提前结算已测词` / `继续检测`），彻底防止手滑丢进度。
@@ -313,9 +313,20 @@
   - 推理后端精简为 `CPU` / `GPU/Vulkan` / `自动` 三模式；`自动` 模式内存受限时安全回退 `CPU`；旧本地配置中的 `hybrid` 自动归一化为 `auto`。
 - **测试与验证**：新增 `tests/upgrade-01927.test.js`（5 项用例），更新 `tts.test.js`、`tts-provider.test.js`、`r10.test.js`、`r11-tts-speed.test.js`、`r11-2-backend.test.js`、`r11-2-1-chat.test.js`、`upgrade-01926.test.js`；Vitest **56 文件 / 411 用例通过**；Vite 219 模块构建（JS 主包 `853.9 → 842.6 kB`）、`cap sync android`、`gradlew.bat assembleDebug`（50s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（`19,118,957` B，SHA-256 `45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445`，**待真机实测**）。
 
+### 2.27 `0.19.28`（R11.2.28 / `vc48`，本次提交 · `2027-01-01`）
+- **记忆强度检测设置页排版彻底重构（`src/ui/memoryCheck.js`、`src/styles.css`）**：
+  - 修复 `.mc-hard-banner` 原单行横向 Flex 未换行导致统计文字挤压成 1 字竖条及 `.mc-batch-bar` 溢出屏幕右边界的严重 UI 崩塌；`.mc-check-page` 锁死 `overflow-x: hidden`，难词面板改为纵向三层卡片（第 1 行横排统计 `难词/观察中/毕业` + 右上 `⚡搭配`/`查看` + 独立全宽说明行、第 2 行自动换行分组档位与选组胶囊、第 3 行主按钮 `复测第 X/Y 组` + `含未到期`）。
+  - 顶部 5 行冗长说明浓缩为紧凑单行提示；上下重复的两块限时框合并为单张联动选项卡（`单元 3s | 难词 5s`，随选库自动切换并支持点标签手调）；顶/底开始按钮精简为单行清爽文案不折行。
+- **切换词库移除 `⠿` 六点手柄，仅留长按拖动排序（`src/ui/home.js`、`src/ui/dragReorder.js`）**：
+  - 删除词库行右侧零延迟起拖的 `⠿` 按钮及点击拦截逻辑，避免上下滑列表或点 `导出`/`删除` 时误触拖动；`attachDragReorder` 增加 `Boolean(handleSelector && ...)` 安全保护，传入 `handleSelector: null`、`longPressMs: 260`，副标题更新为「长按任意词库卡片即可上下拖动排序」。
+- **首页「单词 ↔ 句子」切换防晃动与无瞬移来回过渡（`src/ui/liquidGlass.js`、`src/ui/home.js`）**：
+  - **动效解耦**：保留底栏酷安液态玻璃胶囊本身的欠阻尼果冻回弹（`stiff=260, damp=0.55`），新增 `stepCriticalPager` 临界阻尼页面滑动控制器（`ζ=1.0`，严格锁在 `[0, 1]`，零过冲、零切边晃动）。
+  - **消除长按/微动单帧瞬移**：将 `CoolApkDockSim.step` 按下态（`S.down && !S.externalScrub`）的 `S.x = nx` 硬赋值改为临界阻尼追随弹簧（`kf=1444`），`view()` 透出 `down` / `externalScrub`；按住当前栏改为手指相对位移跟手（微动不再跳去另一侧），按住异侧超过 `150ms` 长按平滑滑入过渡，来回拖拽全程连续跟手无闪现。
+- **验证与构建**：新增 `tests/upgrade-01928.test.js`（6 用例），同步 `tests/upgrade-01917.test.js` 与 `tests/upgrade-01927.test.js`；Vitest **57 文件 / 417 用例通过**，Vite 构建通过，Playwright 在 `390×844` 手机尺寸实拍确认 `scrollWidth === 390`、排版清爽且无 `⠿` 手柄；`qibianci-r11.2.28.apk`（`19,120,702` B，SHA-256 `6c10e79ddf7584d8be8be8192d40dc0fce028efba661136cae1f5f05cc2ac5ae`）已通过 `aapt` 与 `apksigner v2+v3` 同证书校验（`738c7b68...`）。
+
 ---
 
-## 三、本机留存 APK 实测档案（R11.2.25 为最新包，其余历史行见 `RELEASES/README.md`）
+## 三、本机留存 APK 实测档案（R11.2.28 为最新包，其余历史行见 `RELEASES/README.md`）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -347,7 +358,8 @@
 | **R11.2.24** | `0.19.24` / `44` | `19,116,460` | `6e44fb2a43f381473559194f438193a10e006dcd409d43c00580c7b6843f11df` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.24.apk` |
 | **R11.2.25** | `0.19.25` / `45` | `19,117,865` | `e4381f7e9f1cd4f2377723ce5f5115d801318136a38708ee3c8af62ebacb7b9b` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.25.apk` |
 | **R11.2.26** | `0.19.26` / `46` | `19,122,100` | `e2108db681dc979c52fdb7cefeb61c1ca6b2d024ede94ad76bd8d736965512ba` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.26.apk` |
-| **R11.2.27**（当前） | **`0.19.27` / `47`** | **`19,118,957`** | **`45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.27.apk` |
+| **R11.2.27** | `0.19.27` / `47` | `19,118,957` | `45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.27.apk` |
+| **R11.2.28**（当前） | **`0.19.28` / `48`** | **`19,120,702`** | **`6c10e79ddf7584d8be8be8192d40dc0fce028efba661136cae1f5f05cc2ac5ae`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.28.apk` |
 
 - **共同签名信息（20 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
 - 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.15 十八个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
@@ -356,7 +368,7 @@
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 47`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 48`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

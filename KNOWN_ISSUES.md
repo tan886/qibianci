@@ -1,19 +1,19 @@
-# 七遍词已知问题与技术状态清单（基于 `0.19.27` / `R11.2.27` / `vc47` 审计）
+# 七遍词已知问题与技术状态清单（基于 `0.19.28` / `R11.2.28` / `vc48` 审计）
 
-> **更新日期**：`2027-01-01`｜**代码基线**：`0.19.27`（`R11.2.27` / `versionCode 47`）｜**发布审计**：见 [`RELEASE_POST_BACKFILL_AUDIT.md`](RELEASE_POST_BACKFILL_AUDIT.md) 与 [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md)。
+> **更新日期**：`2027-01-01`｜**代码基线**：`0.19.28`（`R11.2.28` / `versionCode 48`）｜**发布审计**：见 [`RELEASE_POST_BACKFILL_AUDIT.md`](RELEASE_POST_BACKFILL_AUDIT.md) 与 [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md)。
 > 本清单严格区分：**已确认（源码 / 自动化 / 线上 API）**、**真机实测与待验证边界**、**已知局限与技术债**、**文档冲突记录**。
 
 ---
 
-## 一、当前技术状态总览（`v0.19.27 / vc47`）
+## 一、当前技术状态总览（`v0.19.28 / vc48`）
 
 | 维度 | 当前实测状态 | 依据与边界 |
 |---|---|---|
-| **版本号三处同步** | ✅ 一致：`0.19.27` / `versionCode 47` | `package.json:4`、`android/app/build.gradle:44-45`、`src/ui/diagnosticsPage.js:13` |
-| **签名方案（Signing）** | ✅ `debug` 显式配置 **`v1 + v2 + v3`**；全系列同证书<br>⚠️ `release` 无独立 `signingConfig` | `android/app/build.gradle:29-38` 使用仓外 `qibianci-debug.keystore`（`enableV1Signing = true`、`enableV2Signing = true`、`enableV3Signing = true`），全系列证书 SHA-256 为 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；`v0.19.10`–`v0.19.27` 发布说明记录 `apksigner` 实测 `v2+v3` 通过 |
+| **版本号三处同步** | ✅ 一致：`0.19.28` / `versionCode 48` | `package.json:4`、`android/app/build.gradle:44-45`、`src/ui/diagnosticsPage.js:13` |
+| **签名方案（Signing）** | ✅ `debug` 显式配置 **`v1 + v2 + v3`**；全系列同证书<br>⚠️ `release` 无独立 `signingConfig` | `android/app/build.gradle:29-38` 使用仓外 `qibianci-debug.keystore`（`enableV1Signing = true`、`enableV2Signing = true`、`enableV3Signing = true`），全系列证书 SHA-256 为 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；`v0.19.10`–`v0.19.28` 发布说明记录 `apksigner` 实测 `v2+v3` 通过 |
 | **R8 压缩与混淆** | ❌ **未启用** | `android/app/build.gradle:70-73` 中 `release` 构建类型配置 `minifyEnabled false`，且当前全部发布 APK 均通过 `assembleDebug` 构建 |
 | **Mixed CPU+GPU（`hybrid` 模式）** | ✅ **已于 `0.19.27` 移除** | `BACKEND_MODES`、`modelSettings.js` 与 `modelCenter.js` 已精简为 `cpu / gpu / auto` 三模式，历史 `hybrid` 配置自动归一化为 `auto` |
-| **真机验证状态** | ⏳ **`v0.19.27 (vc47)` 待真机实测** | `v0.19.27` 已通过 Vitest **56 文件 / 411 用例**、Vite `219` 模块、Gradle `assembleDebug`、`apksigner v2+v3` 与 `aapt` 校验（`19,118,957` B），**尚未记录真机安装 `qibianci-r11.2.27.apk` 后的实测报告** |
+| **真机验证状态** | ⏳ **`v0.19.28 (vc48)` 待真机实测** | `v0.19.28` 已通过 Vitest **57 文件 / 417 用例**、Vite `219` 模块、`390×844` Playwright 截图核验、Gradle `assembleDebug`、`apksigner v2+v3` 与 `aapt` 校验（`19,120,702` B），**尚未记录真机安装 `qibianci-r11.2.28.apk` 后的实测报告** |
 | **GitHub 仓库可见性** | **Public**（`private: false`） | `2026-12-25/26` 实时 GitHub API 实测确认；纠正旧版文档记载早期 Private 的过时表述 |
 
 ---

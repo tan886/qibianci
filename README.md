@@ -1,18 +1,18 @@
 # 七遍词（Qibianci）· 离线优先 Android 英语背词与句子学习工程
 
-> **当前源码基线**：**`0.19.28`**（`R11.2.28` / `versionCode 48`）｜`applicationId`：`com.qibianci.app`
+> **当前源码基线**：**`0.19.29`**（`R11.2.29` / `versionCode 49`）｜`applicationId`：`com.qibianci.app`
 > **远程仓库**：`https://github.com/tan886/qibianci`（主分支 `main`，当前 API 实测可见性：**Public**；历史文档曾记载早期为 Private）
 > **基线说明**：原 `0.18.0`（R11-0）说明已归档至 `R11交付说明.md` 与 `VERSION_HISTORY.md`。本说明已同步至 **2027-01-01** 当前源码、线上 GitHub Releases 审计结果（含双 DeepSeek 历史档案整合），并严格区分「源码实现 / 自动化测试 / 真机实测」三类状态。
 
 | 核心指标 | 当前实测基线 |
 |---|---|
-| 应用版本 | `versionName = 0.19.28` / `versionCode = 48`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
+| 应用版本 | `versionName = 0.19.29` / `versionCode = 49`（`package.json`、`android/app/build.gradle`、`src/ui/diagnosticsPage.js` 三处同步） |
 | 平台与架构 | Capacitor `8.6.2` + Vite `7.1.5` + 原生 ES Module 前端 + Android Java（18 个原生类，含 OkHttp WebDAV、AppIcon & 原生 AlarmClock 提醒插件）+ JNI / `llama.cpp 1.1.0` (`ggml 1.1.1`) |
 | Android 约束 | `minSdk 24` / `targetSdk 36` / `compileSdk 36` / 仅 `arm64-v8a` |
 | 本地数据库 | IndexedDB `qibianci` **v3**（`banks`、`tracks`、`kv`、`tts`、`dict`，自 R5/R9 以来未破坏性变更） |
-| 调试签名 | `qibianci-debug.keystore`（仓外保管，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`，`v2+v3` 签名，Stage 2–R11.2.28 全系列同证书） |
-| 自动化测试 | 前端 Vitest **57 文件 / 417 用例通过**；Android 项目 JVM JUnit **17 用例**（另含模板 1 用例） |
-| 最新测试包 | `qibianci-r11.2.28.apk`（`19,120,702` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
+| 调试签名 | `qibianci-debug.keystore`（仓外保管，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`，`v2+v3` 签名，Stage 2–R11.2.29 全系列同证书） |
+| 自动化测试 | 前端 Vitest **58 文件 / 420 用例通过**；Android 项目 JVM JUnit **17 用例**（另含模板 1 用例；注：非 ASCII 中文路径 `映像文件` 下直接运行 `gradlew testDebugUnitTest` 会触发 `ClassNotFoundException`） |
+| 最新测试包 | `qibianci-r11.2.29.apk`（`19,124,872` B，APK 不入 Git 仓库，见 [RELEASES/README.md](RELEASES/README.md)） |
 
 ---
 
@@ -20,7 +20,7 @@
 
 | 导航入口 | 直达链接 / 文档 | 说明 |
 |---|---|---|
-| **最新稳定版本** | [`v0.19.28` (`R11.2.28 / vc48`)](https://github.com/tan886/qibianci/releases/tag/v0.19.28) | `qibianci-r11.2.28.apk`（`19,120,702` B，SHA-256 `6c10e79d...`，同证书直接覆盖升级） |
+| **最新稳定版本** | [`v0.19.29` (`R11.2.29 / vc49`)](https://github.com/tan886/qibianci/releases/tag/v0.19.29) | `qibianci-r11.2.29.apk`（`19,124,872` B，SHA-256 `b51ed68d...`，同证书直接覆盖升级） |
 | **完整历史版本** | [docs/history/VERSION_LEDGER.md](docs/history/VERSION_LEDGER.md) · [VERSION_HISTORY.md](VERSION_HISTORY.md) | 覆盖 `Stage 1` → `Stage 2–7` → `R1–R10` → `0.18.x` → `0.19.0–0.19.23` 共 **45 条记录**（42 正式版 + 3 非正式记录） |
 | **历史 APK 下载** | [GitHub Releases 总页](https://github.com/tan886/qibianci/releases) · [按 `versionCode` 排序索引](docs/history/VERSION_INDEX_BY_VC.md) · [排序审计](docs/history/RELEASES_SORT_AUDIT.md) · [docs/history/RELEASE_HISTORY.md](docs/history/RELEASE_HISTORY.md) | **当前在线 43 个 Release**（42 个独立正式版本 + 1 个历史归档合集 `archive-r9-to-r11.2.1`，`Latest` 为 `v0.19.23 / vc43`；20 个早期历史版本已于 `2026-12-26` 完成补录，其中 `Stage 2 / Stage 4 / 0.18.0 / 0.19.0` 仅含 APK 缺精确源码，详见 [RELEASE_POST_BACKFILL_AUDIT.md](RELEASE_POST_BACKFILL_AUDIT.md) 与 [RELEASE_BACKFILL_PLAN.md](RELEASE_BACKFILL_PLAN.md)）。**严禁直接安装低 `versionCode` 旧包覆盖降级** |
 | **项目开发历程** | [docs/history/PROJECT_HISTORY.md](docs/history/PROJECT_HISTORY.md) · [FEATURE_MATRIX.md](docs/history/FEATURE_MATRIX.md) | 四阶段演进路线图与三棒档案（第一 DeepSeek → 第二 DeepSeek → GitHub）衔接说明 |
@@ -33,7 +33,8 @@
 
 | `vc` | 版本号 | 阶段标识 | Release 链接 | 原始日期 | 源码状态 |
 |---:|---|---|---|---|---|
-| `48` | `0.19.28` | R11.2.28 | [`v0.19.28`](https://github.com/tan886/qibianci/releases/tag/v0.19.28) **`Latest`** | `2027-01-01` | Git 完整源码 |
+| `49` | `0.19.29` | R11.2.29 | [`v0.19.29`](https://github.com/tan886/qibianci/releases/tag/v0.19.29) **`Latest`** | `2027-01-02` | Git 完整源码 |
+| `48` | `0.19.28` | R11.2.28 | [`v0.19.28`](https://github.com/tan886/qibianci/releases/tag/v0.19.28) | `2027-01-01` | Git 完整源码 |
 | `47` | `0.19.27` | R11.2.27 | [`v0.19.27`](https://github.com/tan886/qibianci/releases/tag/v0.19.27) | `2027-01-01` | Git 完整源码 |
 | `46` | `0.19.26` | R11.2.26 | [`v0.19.26`](https://github.com/tan886/qibianci/releases/tag/v0.19.26) | `2026-12-28` | Git 完整源码 |
 | `45` | `0.19.25` | R11.2.25 | [`v0.19.25`](https://github.com/tan886/qibianci/releases/tag/v0.19.25) | `2026-12-27` | Git 完整源码 |
@@ -154,7 +155,8 @@
 | `0.19.25`（R11.2.25） | 45 | `ca9ccd1` 新增**一键导出任意词库为 `<词库名字>.txt`**（`src/platform/bankExport.js`，格式 `apple  n.苹果；v.苹果` 双空格分隔一行一词、复用 `enrichWords()` 所见即所得导出、改后释义优先、支持无损回导；首页切换词库列表、词表页工具栏与本词库管理抽屉 3 处入口，原生 UTF-8 写入分享并自动清理缓存）；**记忆检测单元列表置顶 `📕 难词本` 排在第 1 位**（首个 Lesson 之前，单选难词本按 5s 难词复测规则启动并支持随机打乱，混选/普通单元按 3s 筛查规则启动） |
 | `0.19.26`（R11.2.26） | 46 | `648ff8c` 新增**免配置 4 源在线发音引擎 + 自动离线 MP3 缓存**（`src/platform/tts/freeOnline.js`，默认 `ttsProvider = 'free'`、`freeAccent = 'us'`、`freeRate = 1`）：按 `有道词典 → 百度翻译 → DictionaryAPI → Google 语音` 自动接力、音频魔数校验防脏缓存、IndexedDB 离线 MP3 持久化、`us`/`uk` 隔离与 `0.75x–1.35x` 实时变速复用缓存、断网未缓存静默回退系统 TTS、全 5 场景 `prefetchTts` 预取 |
 | `0.19.27`（R11.2.27） | 47 | `98fe27b` **检测进度实时存档防误滑**（`kv['memoryCheckDraft']`，含队列/`1/2` 连对/撤回栈，切后台与杀后台重进均自动续测，侧滑返回弹暂停确认，首页「记忆检测」显示 `续 X/Y` 角标）；**难词本分组攻克 + 双重防瞬时记忆误判**（`25 / 30(推荐) / 50 / 自定义最低 20 词 / 全部`，尾组 `<20` 自动合并/均分，基于 `lastCheckedAt` 自动轮转未测难词，收尾剩余 `<6` 张卡自动插入 `6` 张易混/本组干扰垫词，结算页一键继续下一组）；**彻底删除百度与腾讯付费语音**（仅保留 `在线语音` + `手机本地语音`，旧存档自动归并 `free` 并清 `baiduToken`）；**彻底移除大模型 `CPU+GPU 混合 (hybrid)` 模式**（仅保留 `CPU / GPU / 自动`，旧配置自动归一化 `auto`） |
-| `0.19.28`（R11.2.28） | 48 | **记忆强度检测设置页排版彻底重构**：修复 `.mc-hard-banner` 单行横向 Flex 挤压与横向溢出 bug（`overflow-x: hidden` + 纵向三层卡片：`难词/观察中/毕业` 单行统计+右上 `⚡搭配`/`查看`、全宽说明行、自动换行分组档位与选组胶囊、`复测第 X/Y 组` + `含未到期`）；顶部说明精简为一行，双限时框合并为单张联动选项卡（`单元 3s | 难词 5s`），顶/底开始按钮精简为单行不折行；**切换词库移除 `⠿` 六点手柄**（仅保留长按卡片 `260ms` 拖动排序，杜绝滑列表/点导出误触）；**首页「单词 ↔ 句子」切换防晃动与无瞬移来回过渡**（动效解耦：果冻弹性仅留底栏玻璃胶囊，上方主页改用临界阻尼 `stepCriticalPager` 零过冲严锁 `[0, 1]`；底栏 `down && !externalScrub` 改为平滑追随弹簧 `kf=1444` 消灭单帧瞬移，当前栏相对位移跟手 + 异侧 `150ms` 长按平滑滑入；已完成 57 文件/417 用例单测、`390×844` 手机尺寸截图核验与构建签名校验，待真机实测） |
+| `0.19.28`（R11.2.28） | 48 | `04e0f82` **记忆强度检测设置页排版彻底重构**：修复 `.mc-hard-banner` 单行横向 Flex 挤压与横向溢出 bug（`overflow-x: hidden` + 纵向三层卡片：`难词/观察中/毕业` 单行统计+右上 `⚡搭配`/`查看`、全宽说明行、自动换行分组档位与选组胶囊、`复测第 X/Y 组` + `含未到期`）；顶部说明精简为一行，双限时框合并为单张联动选项卡（`单元 3s | 难词 5s`），顶/底开始按钮精简为单行不折行；**切换词库移除 `⠿` 六点手柄**（仅保留长按卡片 `260ms` 拖动排序，杜绝滑列表/点导出误触）；**首页「单词 ↔ 句子」切换防晃动与无瞬移来回过渡**（动效解耦：果冻弹性仅留底栏玻璃胶囊，上方主页改用临界阻尼 `stepCriticalPager` 零过冲严锁 `[0, 1]`；底栏 `down && !externalScrub` 改为平滑追随弹簧 `kf=1444` 消灭单帧瞬移，当前栏相对位移跟手 + 异侧 `150ms` 长按平滑滑入） |
+| `0.19.29`（R11.2.29） | 49 | **记忆强度检测打开概率闪退四重加固**：① `liquidGlass.js` 安全解绑 WebGL 资源并调用 `WEBGL_lose_context.loseContext()`、`canvas` 缩 `1×1` 及 `webglcontextlost` 兜底（零 GPU 句柄泄漏）；② `MainActivity.java` 注册 `WebViewListener.onRenderProcessGone` 返回 `true` 并原地 `recreate()` 自愈防系统强杀；③ `memoryCheck.js` 修复 `state`/`activeDeckCtrl` TDZ 清理竞态、同步渲染 `0ms` 骨架卸掉首页 WebGL 图层、单次读库预检替代双倍全库扫描，易混词索引与搭配表推迟到开测懒加载；④ 首页自动云备份延后 `5s` 并在活跃背词/检测页自动避让。**难词本四档进度严格分池独立检测与查看**：`hardMeta.js` 新增 `HARD_PROGRESS_BUCKETS` / `watchStages` / `pickDefaultHardBucket` / `resolveHardBucketWords`，面板改为 2×2 分池卡（`📕 未过难词` 默认优先 / `⏳ 第1关·隔天` / `⏳ 第2关·第3天` / `🎓 第3关·毕业关`），分组/顶栏/存档/结算页「继续下一组」全程锁死同进度档零混测（本档清零后再提供一键切去下一档）；`wordlist.js`「观察中」新增 `第1关 / 第2关 / 第3关` 筛选胶囊（已完成 58 文件/420 用例单测、`390×844` 手机尺寸截图核验与构建签名校验，待真机实测） |
 
 ---
 

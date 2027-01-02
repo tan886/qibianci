@@ -549,6 +549,9 @@ export async function restoreCloudSnapshot(fileName, { onProgress } = {}) {
 
 export async function maybeAutoCloudBackup({ reason = 'auto' } = {}) {
   if (!isWebDavSupported() || activeJob) return { ran: false, reason: 'skipped' };
+  if (typeof location !== 'undefined' && /^#\/?(memory-check|study|review-session|self-test|quickbrush)\b/.test(location.hash || '')) {
+    return { ran: false, reason: 'busy_scene' };
+  }
   const [config, state] = await Promise.all([getCloudBackupConfig(), getCloudBackupState()]);
   const client = getWebDavClient();
   const net = await client.getNetworkStatus();

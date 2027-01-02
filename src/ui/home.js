@@ -39,6 +39,7 @@ const trendViewByKind = { word: null, sentence: null };
 let tabController = null;
 let pagerSwipeCtrl = null;
 let pagerMotion = null;
+let homeAutoBackupTimer = 0;
 let activeHomeKind = 'word';
 let latestHomePair = { word: null, sentence: null };
 let homeSwitchSeq = 0;
@@ -797,6 +798,10 @@ export async function renderHome(app) {
   }
 
   app.setCleanup(() => {
+    if (homeAutoBackupTimer) {
+      clearTimeout(homeAutoBackupTimer);
+      homeAutoBackupTimer = 0;
+    }
     pagerSwipeCtrl?.destroy?.();
     pagerSwipeCtrl = null;
     pagerMotion?.destroy?.();
@@ -805,7 +810,11 @@ export async function renderHome(app) {
     tabController = null;
   });
 
-  maybeAutoCloudBackup({ reason: 'home' }).catch(() => {});
+  if (homeAutoBackupTimer) clearTimeout(homeAutoBackupTimer);
+  homeAutoBackupTimer = setTimeout(() => {
+    homeAutoBackupTimer = 0;
+    maybeAutoCloudBackup({ reason: 'home' }).catch(() => {});
+  }, 5000);
 }
 
 function wireHome(bodyEl, data) {

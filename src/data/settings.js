@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS = {
   memoryCheckSec: 3,
   hardMemoryCheckSec: 5,
   hardBatchSize: 30,
+  hardCheckBucket: '',
   memoryCheckOrder: 'seq',
   // R11：AI 助手
   aiModelId: '',

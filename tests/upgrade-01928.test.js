@@ -121,9 +121,9 @@ describe('v0.19.28 记忆检测排版重构 + 长按调序去手柄 + 首页切�
     const gradle = readFileSync(resolve('android/app/build.gradle'), 'utf8');
     const diag = readFileSync(resolve('src/ui/diagnosticsPage.js'), 'utf8');
 
-    expect(pkg.version).toBe('0.19.28');
-    expect(gradle.match(/versionName\s+"([^"]+)"/)?.[1]).toBe('0.19.28');
-    expect(diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1]).toBe('0.19.28');
-    expect(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])).toBe(48);
+    expect(pkg.version).toMatch(/^0\.19\.\d+$/);
+    expect(gradle.match(/versionName\s+"([^"]+)"/)?.[1]).toBe(pkg.version);
+    expect(diag.match(/const\s+APP_VERSION\s*=\s*'([^']+)'/)?.[1]).toBe(pkg.version);
+    expect(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])).toBeGreaterThanOrEqual(48);
   });
 });

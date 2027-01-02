@@ -613,6 +613,13 @@ class CoolApkDockGL {
     });
     if (!gl) throw new Error('WebGL unavailable');
     this.gl = gl;
+    this.disposed = false;
+    this.contextLost = false;
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+    };
+    canvas.addEventListener?.('webglcontextlost', this._onContextLost);
 
     const compile = (type, src) => {
       const s = gl.createShader(type);
@@ -660,6 +667,7 @@ class CoolApkDockGL {
   }
 
   syncSize(barW, forceTexture = false) {
+    if (this.disposed || this.contextLost || !this.gl || this.gl.isContextLost?.()) return;
     const nextW = Math.max(160, Number(barW) || 320);
     const sizeChanged = Math.abs(nextW - this.barW) >= 0.5;
     this.barW = nextW;
@@ -680,6 +688,7 @@ class CoolApkDockGL {
   }
 
   rebuildIcons() {
+    if (this.disposed || this.contextLost || !this.gl || this.gl.isContextLost?.()) return;
     const { gl } = this;
     this.palette = readDockPalette();
     const atlas = makeIconAtlas(this.barW / SLOTS, BAR_H, this.dpr, this.palette);
@@ -696,6 +705,7 @@ class CoolApkDockGL {
   }
 
   render(v) {
+    if (this.disposed || this.contextLost || !this.gl || this.gl.isContextLost?.()) return;
     const { gl, U, palette } = this;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
@@ -725,13 +735,43 @@ class CoolApkDockGL {
   }
 
   destroy() {
-    const { gl } = this;
-    if (this.texIcon) gl.deleteTexture(this.texIcon);
-    if (this.buf) gl.deleteBuffer(this.buf);
-    if (this.vs) gl.deleteShader(this.vs);
-    if (this.fs) gl.deleteShader(this.fs);
-    if (this.prog) gl.deleteProgram(this.prog);
+    if (this.disposed) return;
+    this.disposed = true;
+    const { gl, canvas } = this;
+    try {
+      if (canvas) {
+        if (this._onContextLost) canvas.removeEventListener?.('webglcontextlost', this._onContextLost);
+        canvas.style.visibility = 'hidden';
+      }
+      if (gl && !gl.isContextLost?.()) {
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        gl.useProgram(null);
+        if (this.texIcon) gl.deleteTexture(this.texIcon);
+        if (this.buf) gl.deleteBuffer(this.buf);
+        if (this.vs) gl.deleteShader(this.vs);
+        if (this.fs) gl.deleteShader(this.fs);
+        if (this.prog) gl.deleteProgram(this.prog);
+        gl.getExtension?.('WEBGL_lose_context')?.loseContext?.();
+      }
+    } catch {
+      // 忽略 WebGL 上下文销毁时的驱动异常
+    }
+    try {
+      if (canvas) {
+        canvas.width = 1;
+        canvas.height = 1;
+      }
+    } catch {
+      // 忽略
+    }
+    this._onContextLost = null;
     this.texIcon = null;
+    this.buf = null;
+    this.vs = null;
+    this.fs = null;
+    this.prog = null;
+    this.gl = null;
   }
 }
 

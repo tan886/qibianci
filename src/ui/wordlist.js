@@ -118,9 +118,11 @@ export async function renderWordList(app) {
   const partCount = plan?.partCount || Math.max(0, ...track.words.map((w) => Number(w.part) || 0));
   const order = new Map(track.words.map((w, i) => [w.id, i]));
   const reqTab = app.getQuery?.()?.get('tab');
+  const reqStage = app.getQuery?.()?.get('stage');
   const state = {
     tab: (reqTab === 'marked' || reqTab === 'known') ? reqTab : 'all',
     part: 0,
+    watchStageFilter: (reqStage === '0' || reqStage === '1' || reqStage === '2') ? Number(reqStage) : -1,
     sort: 'default',
     search: '',
     showWord: true,
@@ -206,7 +208,15 @@ export async function renderWordList(app) {
     if (unifiedHard && state.tab === 'hard') {
       list = list.filter((w) => (hardMetaMap[normalizeWordKey(w.word)]?.tier || 'hard') !== 'watching');
     } else if (unifiedHard && state.tab === 'watching') {
-      list = list.filter((w) => hardMetaMap[normalizeWordKey(w.word)]?.tier === 'watching');
+      list = list.filter((w) => {
+        const hm = hardMetaMap[normalizeWordKey(w.word)];
+        if (hm?.tier !== 'watching') return false;
+        if (state.watchStageFilter >= 0) {
+          const st = Math.max(0, Math.min(WATCH_TOTAL_STAGES - 1, Number(hm.watchStage) || 0));
+          return st === state.watchStageFilter;
+        }
+        return true;
+      });
     } else {
       if (state.tab === 'marked') list = list.filter((w) => progress[w.id]?.marked);
       if (state.tab === 'known') list = list.filter((w) => progress[w.id]?.known);
@@ -353,6 +363,17 @@ export async function renderWordList(app) {
   }
 
   function renderParts() {
+    if (unifiedHard && state.tab === 'watching') {
+      const tc = tierCounts();
+      partsEl.hidden = false;
+      partsEl.innerHTML = [
+        `<button class="part-chip ${state.watchStageFilter === -1 ? 'active' : ''}" type="button" data-watch-stage="-1">全部 ${tc.watchingList.length}</button>`,
+        `<button class="part-chip ${state.watchStageFilter === 0 ? 'active' : ''}" type="button" data-watch-stage="0">第1关 ${tc.watchStages[0].allList.length}</button>`,
+        `<button class="part-chip ${state.watchStageFilter === 1 ? 'active' : ''}" type="button" data-watch-stage="1">第2关 ${tc.watchStages[1].allList.length}</button>`,
+        `<button class="part-chip ${state.watchStageFilter === 2 ? 'active' : ''}" type="button" data-watch-stage="2">第3关 ${tc.watchStages[2].allList.length}</button>`,
+      ].join('');
+      return;
+    }
     if (unifiedHard || partCount <= 1) {
       partsEl.innerHTML = '';
       partsEl.hidden = true;
@@ -391,6 +412,13 @@ export async function renderWordList(app) {
   }
 
   partsEl.addEventListener('click', (e) => {
+    const wsBtn = e.target.closest('[data-watch-stage]');
+    if (wsBtn) {
+      state.watchStageFilter = Number(wsBtn.dataset.watchStage);
+      renderParts();
+      renderRows({ resetLimit: true });
+      return;
+    }
     if (e.target.closest('[data-part-more]')) {
       openPartsSheet();
       return;
@@ -406,6 +434,7 @@ export async function renderWordList(app) {
     btn.addEventListener('click', () => {
       state.tab = btn.dataset.tab;
       app.root.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderParts();
       renderRows({ resetLimit: true });
     });
   });

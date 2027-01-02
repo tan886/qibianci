@@ -313,7 +313,7 @@
   - 推理后端精简为 `CPU` / `GPU/Vulkan` / `自动` 三模式；`自动` 模式内存受限时安全回退 `CPU`；旧本地配置中的 `hybrid` 自动归一化为 `auto`。
 - **测试与验证**：新增 `tests/upgrade-01927.test.js`（5 项用例），更新 `tts.test.js`、`tts-provider.test.js`、`r10.test.js`、`r11-tts-speed.test.js`、`r11-2-backend.test.js`、`r11-2-1-chat.test.js`、`upgrade-01926.test.js`；Vitest **56 文件 / 411 用例通过**；Vite 219 模块构建（JS 主包 `853.9 → 842.6 kB`）、`cap sync android`、`gradlew.bat assembleDebug`（50s）、`apksigner v2+v3` 与 `aapt dump badging` 通过（`19,118,957` B，SHA-256 `45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445`，**待真机实测**）。
 
-### 2.27 `0.19.28`（R11.2.28 / `vc48`，本次提交 · `2027-01-01`）
+### 2.27 `0.19.28`（R11.2.28 / `vc48` · `04e0f82` · `2027-01-01`）
 - **记忆强度检测设置页排版彻底重构（`src/ui/memoryCheck.js`、`src/styles.css`）**：
   - 修复 `.mc-hard-banner` 原单行横向 Flex 未换行导致统计文字挤压成 1 字竖条及 `.mc-batch-bar` 溢出屏幕右边界的严重 UI 崩塌；`.mc-check-page` 锁死 `overflow-x: hidden`，难词面板改为纵向三层卡片（第 1 行横排统计 `难词/观察中/毕业` + 右上 `⚡搭配`/`查看` + 独立全宽说明行、第 2 行自动换行分组档位与选组胶囊、第 3 行主按钮 `复测第 X/Y 组` + `含未到期`）。
   - 顶部 5 行冗长说明浓缩为紧凑单行提示；上下重复的两块限时框合并为单张联动选项卡（`单元 3s | 难词 5s`，随选库自动切换并支持点标签手调）；顶/底开始按钮精简为单行清爽文案不折行。
@@ -324,9 +324,21 @@
   - **消除长按/微动单帧瞬移**：将 `CoolApkDockSim.step` 按下态（`S.down && !S.externalScrub`）的 `S.x = nx` 硬赋值改为临界阻尼追随弹簧（`kf=1444`），`view()` 透出 `down` / `externalScrub`；按住当前栏改为手指相对位移跟手（微动不再跳去另一侧），按住异侧超过 `150ms` 长按平滑滑入过渡，来回拖拽全程连续跟手无闪现。
 - **验证与构建**：新增 `tests/upgrade-01928.test.js`（6 用例），同步 `tests/upgrade-01917.test.js` 与 `tests/upgrade-01927.test.js`；Vitest **57 文件 / 417 用例通过**，Vite 构建通过，Playwright 在 `390×844` 手机尺寸实拍确认 `scrollWidth === 390`、排版清爽且无 `⠿` 手柄；`qibianci-r11.2.28.apk`（`19,120,702` B，SHA-256 `6c10e79ddf7584d8be8be8192d40dc0fce028efba661136cae1f5f05cc2ac5ae`）已通过 `aapt` 与 `apksigner v2+v3` 同证书校验（`738c7b68...`）。
 
+### 2.28 `0.19.29`（R11.2.29 / `vc49`，本次提交 · `2027-01-02`）
+- **记忆强度检测打开概率闪退四重加固**：
+  - `src/ui/liquidGlass.js`：监听 `webglcontextlost`、`destroy()` 安全解绑纹理/缓冲/着色器后显式调用 `WEBGL_lose_context.loseContext()` 并将 `<canvas>` 隐藏缩至 `1×1`，杜绝多次进出首页积累泄漏 GPU 上下文。
+  - `android/app/src/main/java/com/qibianci/app/MainActivity.java`：注册 `WebViewListener.onRenderProcessGone` 返回 `true` 并原地 `recreate()` 恢复，防止 WebView 渲染/GPU 进程重启时系统强杀整个 App。
+  - `src/ui/memoryCheck.js`：前置声明 `state` / `activeDeckCtrl` 修复 TDZ 清理竞态；进入页面第 `0ms` 同步渲染骨架屏卸掉首页 WebGL 图层；合并为单次读库并内存预检是否需同步难词（不再重复扫描 31+ 个词库 2 遍）；易混词索引与搭配缓存推迟到真正开测时懒加载；草稿历史栈裁剪至 12 步。
+  - `src/ui/home.js` & `src/platform/cloudBackup.js`：首页自动云备份延后 `5000ms` 并在离开首页时取消，同时在 `memory-check/study/review-session/self-test/quickbrush` 活跃页面自动避让，避免 ZIP 压缩与前台抢内存。
+- **难词本四档进度严格分池独立检测与查看**：
+  - `src/data/hardMeta.js`：新增 `HARD_PROGRESS_BUCKETS`、`normalizeHardBucketId`、`getHardBucketMeta`、`pickDefaultHardBucket`、`resolveHardBucketWords`，并在 `summarizeHardTiers` 中新增按关划分的 `watchStages[0..2]`（兼容既有返回字段）。
+  - `src/ui/memoryCheck.js` & `src/styles.css`：难词面板改用 2×2 四档进度分池卡（`📕 未过难词` 默认优先 / `⏳ 第1关·隔天` / `⏳ 第2关·第3天` / `🎓 第3关·毕业关`），分组栏/顶栏/断点存档/结算页「继续下一组」全程锁死同进度档零混测；某档清零后提供一键切去下一档按钮；无到期词的观察关提供本关独立提前抽查入口。
+  - `src/ui/wordlist.js`：`观察中` 标签页新增 `全部 / 第1关 / 第2关 / 第3关` 筛选胶囊，并支持 `?tab=watching&stage=0|1|2` 直达。
+- **验证与构建**：新增 `tests/upgrade-01929.test.js`（3 用例），放宽 `tests/upgrade-01928.test.js` 版本断言；Vitest **58 文件 / 420 用例通过**，Vite 219 模块构建通过，Playwright 在 `390×844` 实拍核验三页 `scrollWidth === 390`（`0` 控制台错误）；`qibianci-r11.2.29.apk`（`19,124,872` B，SHA-256 `b51ed68d8122c14b37cd5fae0d42e4f3004e113257989c464dad40fd25e5aa58`）已通过 `aapt` 与 `apksigner v2+v3` 同证书校验（`738c7b68...`）。注：Android Java 编译通过，但非 ASCII 路径 `映像文件` 下直接运行 `gradlew testDebugUnitTest` 仍触发 JVM `ClassNotFoundException`。
+
 ---
 
-## 三、本机留存 APK 实测档案（R11.2.28 为最新包，其余历史行见 `RELEASES/README.md`）
+## 三、本机留存 APK 实测档案（R11.2.29 为最新包，其余历史行见 `RELEASES/README.md`）
 
 | 版本 | `versionName` / `vc` | 大小（字节） | APK SHA-256 | 本机位置 |
 |---|---|---:|---|---|
@@ -359,7 +371,8 @@
 | **R11.2.25** | `0.19.25` / `45` | `19,117,865` | `e4381f7e9f1cd4f2377723ce5f5115d801318136a38708ee3c8af62ebacb7b9b` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.25.apk` |
 | **R11.2.26** | `0.19.26` / `46` | `19,122,100` | `e2108db681dc979c52fdb7cefeb61c1ca6b2d024ede94ad76bd8d736965512ba` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.26.apk` |
 | **R11.2.27** | `0.19.27` / `47` | `19,118,957` | `45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.27.apk` |
-| **R11.2.28**（当前） | **`0.19.28` / `48`** | **`19,120,702`** | **`6c10e79ddf7584d8be8be8192d40dc0fce028efba661136cae1f5f05cc2ac5ae`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.28.apk` |
+| **R11.2.28** | `0.19.28` / `48` | `19,120,702` | `6c10e79ddf7584d8be8be8192d40dc0fce028efba661136cae1f5f05cc2ac5ae` | `qibianci-android-github-artifacts/apk/qibianci-r11.2.28.apk` |
+| **R11.2.29**（当前） | **`0.19.29` / `49`** | **`19,124,872`** | **`b51ed68d8122c14b37cd5fae0d42e4f3004e113257989c464dad40fd25e5aa58`** | `qibianci-android-github-artifacts/apk/qibianci-r11.2.29.apk` |
 
 - **共同签名信息（20 个包全部一致）**：`Signer #1 certificate DN: C=US, O=Android, CN=Android Debug`，证书 SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`；对应 keystore 位于仓外 `C:\Users\aikun\Desktop\qibianci-android-github-artifacts\signing\qibianci-debug.keystore`（文件 SHA-256：`a1ed6b1178bfd67a0ec7c8c6daff6d0c156c0eaca6145f508d409cc0bd33bd46`）。
 - 注：R9 与 R10 APK 在 `aapt dump badging` 探测中未输出 `package:` 摘要（原因未深究），其 `versionCode` 与 `versionName` 来自对应版本的 `build.gradle` 与审计报告；R11 至 R11.2.15 十八个 APK 均由 `aapt` 直接输出验证 `com.qibianci.app`、`minSdk=24`、`targetSdk=36`、`arm64-v8a`。
@@ -368,7 +381,7 @@
 
 ## 四、历史成果保护与升级兼容性铁律
 
-1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 48`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
+1. **同证书覆盖安装原则**：必须保留 `qibianci-debug.keystore` 且保证 `versionCode > 49`、`applicationId = "com.qibianci.app"`，才能在不丢失手机本地 IndexedDB 学习记录与 TTS 缓存的前提下覆盖升级。
 2. **禁止直接覆盖降级**：Android 会拒绝低 `versionCode` 的包（`INSTALL_FAILED_VERSION_DOWNGRADE`）；若强行卸载重装会导致 IndexedDB 永久清空（除非先用 APP 内 ZIP 备份导出）。
 3. **禁止复用 R10 原生 `.so`**：R11 起 `nativeLoad`/`nativeStart` JNI 签名已变更，并新增 `nativeStats`/`nativeLastErrorDetail`/`nativeDrainLogs`，旧版 `.so` 会导致运行时崩溃。
 4. **历史文档只读归档**：`docs/history/` 下已保存 R5–R11.2.2 的原文快照，后续不得修改或删除历史版本纪录与旧 APK 档案。

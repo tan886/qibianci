@@ -4,6 +4,7 @@
 
 | 文件 | versionName | versionCode | 大小（字节） | SHA-256 |
 |---|---|---:|---:|---|
+| `qibianci-r11.2.29.apk` | 0.19.29 | 49 | 19,124,872 | `b51ed68d8122c14b37cd5fae0d42e4f3004e113257989c464dad40fd25e5aa58` |
 | `qibianci-r11.2.28.apk` | 0.19.28 | 48 | 19,120,702 | `6c10e79ddf7584d8be8be8192d40dc0fce028efba661136cae1f5f05cc2ac5ae` |
 | `qibianci-r11.2.27.apk` | 0.19.27 | 47 | 19,118,957 | `45b12669ec12dee024f69201624b2426344fdb4eac1840d71b7cdc138ec20445` |
 | `qibianci-r11.2.26.apk` | 0.19.26 | 46 | 19,122,100 | `e2108db681dc979c52fdb7cefeb61c1ca6b2d024ede94ad76bd8d736965512ba` |
@@ -36,11 +37,11 @@
 | `qibianci-r11.apk` | 0.18.1 | 19 | 8,727,521 | `dc21868b837babb39b7e775de777a81c0766944f663b3875f759391bdb77ea7a` |
 
 - 九个 R11 系列 APK（连同 R9/R10 共 11 个，及后续 R11.2.7–R11.2.23 合计 28 个）使用同一证书：`CN=Android Debug`，SHA-256 `738c7b68d0af535be19234b480d5ec83235e69521aba614cec14147f8ead9eed`。
-- 当前测试版为 `qibianci-r11.2.28.apk`（0.19.28 / versionCode 48，记忆检测排版重构 + 长按调序去六点手柄 + 首页切换防晃动与无瞬移来回过渡，已完成 57/417 单元测试、`390×844` 视觉截图核验与构建签名校验，待真机实测）；上一版为 `qibianci-r11.2.27.apk`（0.19.27 / versionCode 47）。
+- 当前测试版为 `qibianci-r11.2.29.apk`（0.19.29 / versionCode 49，记忆检测防闪退四重加固 + 难词本四档进度严格分池独立检测与查看，已完成 58/420 单元测试、`390×844` 视觉截图核验与构建签名校验，待真机实测）；上一版为 `qibianci-r11.2.28.apk`（0.19.28 / versionCode 48）。
 - **安装与升级规则**：
-  - 所有版本共享 `com.qibianci.app` 与同一调试签名，满足 `versionCode` 单调递增时（如从 `vc47` 升至 `vc48`）可直接覆盖安装，IndexedDB 学习数据、词库与 TTS 缓存保留不丢失。
+  - 所有版本共享 `com.qibianci.app` 与同一调试签名，满足 `versionCode` 单调递增时（如从 `vc48` 升至 `vc49`）可直接覆盖安装，IndexedDB 学习数据、词库与 TTS 缓存保留不丢失。
   - **严禁直接安装低 `versionCode` 旧包或卸载重装**：Android 拒绝覆盖降级，卸载会永久清空本地 IndexedDB 与 `files/models/`；如需回退请先在 APP 设置页导出 ZIP 备份或云端备份。
 - 校验：`sha256sum -c SHA256SUMS.txt` 或 PowerShell `Get-FileHash`。
 - **在线分发与归档（GitHub Releases）**：
-  - 全系列安装包（`0.16.0` R9 至 `0.19.28` R11.2.28）托管于 `https://github.com/tan886/qibianci/releases`（`v0.19.28` 标记为 `Latest`；`0.16.0–0.19.1` 归档于 `archive-r9-to-r11.2.1`），方便跨设备直接下载。
+  - 全系列安装包（`0.16.0` R9 至 `0.19.29` R11.2.29）托管于 `https://github.com/tan886/qibianci/releases`（`v0.19.29` 标记为 `Latest`；`0.16.0–0.19.1` 归档于 `archive-r9-to-r11.2.1`），方便跨设备直接下载。
   - **长期发版规范**：今后每次改动代码并构建新版本后，必须同步创建 `v<versionName>` Tag 并将最新 APK、更新后的 `SHA256SUMS.txt` 及**全部细节改动**上传至 GitHub Releases（严禁上传签名私钥）。

@@ -22,6 +22,26 @@ export const WATCH_STAGE_LABELS = [
 ];
 export const WATCH_TOTAL_STAGES = 3;
 
+/** 四档独立进度池：未过难词与观察 3 关彻底分开，互不混测 */
+export const HARD_PROGRESS_BUCKETS = [
+  { id: 'hard', icon: '📕', shortLabel: '未过难词', title: '未过难词', sub: '待过第1遍 · 补进度' },
+  { id: 'watch-0', watchStage: 0, icon: '⏳', shortLabel: '第1关·隔天', title: '第1关 · 隔天复测', sub: '已过1遍 · 今日第2遍' },
+  { id: 'watch-1', watchStage: 1, icon: '⏳', shortLabel: '第2关·第3天', title: '第2关 · 第3天复测', sub: '已过2遍 · 第3天巩固' },
+  { id: 'watch-2', watchStage: 2, icon: '🎓', shortLabel: '第3关·毕业关', title: '第3关 · 第7天毕业', sub: '已过3遍 · 过关即毕业' },
+];
+
+const VALID_HARD_BUCKET_IDS = new Set(HARD_PROGRESS_BUCKETS.map((b) => b.id));
+
+export function normalizeHardBucketId(id) {
+  const s = String(id || '').trim();
+  return VALID_HARD_BUCKET_IDS.has(s) ? s : '';
+}
+
+export function getHardBucketMeta(id) {
+  const norm = normalizeHardBucketId(id) || 'hard';
+  return HARD_PROGRESS_BUCKETS.find((b) => b.id === norm) || HARD_PROGRESS_BUCKETS[0];
+}
+
 export function normalizeWordKey(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
@@ -204,12 +224,20 @@ export function advanceHardMeta(
   };
 }
 
-/** 汇总统一难词本当前三层分布 */
+/** 汇总统一难词本当前三层及四档进度池分布 */
 export function summarizeHardTiers(hardWords = [], metaMap = {}, nowTs = now()) {
   const hardList = [];
   const watchingList = [];
   const dueWatchList = [];
   const waitingWatchList = [];
+  const watchStages = [0, 1, 2].map((stage) => ({
+    stage,
+    id: `watch-${stage}`,
+    label: WATCH_STAGE_LABELS[stage],
+    allList: [],
+    dueList: [],
+    waitingList: [],
+  }));
 
   for (let i = 0; i < (hardWords || []).length; i += 1) {
     const w = hardWords[i];
@@ -218,9 +246,17 @@ export function summarizeHardTiers(hardWords = [], metaMap = {}, nowTs = now()) 
     const meta = metaMap?.[key] || null;
     if (meta?.tier === 'watching') {
       const wrapped = { word: w, meta };
+      const stageIdx = Math.max(0, Math.min(WATCH_TOTAL_STAGES - 1, Number(meta.watchStage) || 0));
+      const ws = watchStages[stageIdx];
       watchingList.push(wrapped);
-      if (isWatchDue(meta, nowTs)) dueWatchList.push(wrapped);
-      else waitingWatchList.push(wrapped);
+      ws.allList.push(wrapped);
+      if (isWatchDue(meta, nowTs)) {
+        dueWatchList.push(wrapped);
+        ws.dueList.push(wrapped);
+      } else {
+        waitingWatchList.push(wrapped);
+        ws.waitingList.push(wrapped);
+      }
     } else {
       hardList.push({ word: w, meta, _idx: i });
     }
@@ -234,6 +270,10 @@ export function summarizeHardTiers(hardWords = [], metaMap = {}, nowTs = now()) 
 
   dueWatchList.sort((a, b) => (Number(a.meta?.nextCheckAt) || 0) - (Number(b.meta?.nextCheckAt) || 0));
   waitingWatchList.sort((a, b) => (Number(a.meta?.nextCheckAt) || 0) - (Number(b.meta?.nextCheckAt) || 0));
+  for (const ws of watchStages) {
+    ws.dueList.sort((a, b) => (Number(a.meta?.nextCheckAt) || 0) - (Number(b.meta?.nextCheckAt) || 0));
+    ws.waitingList.sort((a, b) => (Number(a.meta?.nextCheckAt) || 0) - (Number(b.meta?.nextCheckAt) || 0));
+  }
 
   const graduatedList = Object.values(metaMap || {})
     .filter((m) => m && m.tier === 'graduated')
@@ -244,7 +284,65 @@ export function summarizeHardTiers(hardWords = [], metaMap = {}, nowTs = now()) 
     watchingList,
     dueWatchList,
     waitingWatchList,
+    watchStages,
     graduatedList,
+  };
+}
+
+/**
+ * 选择默认进度池：
+ * - 若用户偏好档当前有待测词（hard 或 dueList > 0）则保留；
+ * - 否则只要「未过难词」还有词，优先默认选中它（方便先补齐昨日剩余）；
+ * - 否则依次选第一个有到期词的观察关；
+ * - 若全部无到期词，则选第一个有未到期词的观察关；兜底 'hard'。
+ */
+export function pickDefaultHardBucket(tiers, preferredBucket = '') {
+  const pref = normalizeHardBucketId(preferredBucket);
+  const stages = Array.isArray(tiers?.watchStages) ? tiers.watchStages : [];
+  if (pref === 'hard' && (tiers?.hardList?.length || 0) > 0) return 'hard';
+  if (pref.startsWith('watch-')) {
+    const idx = Number(pref.slice(6));
+    if ((stages[idx]?.dueList?.length || 0) > 0) return pref;
+  }
+  if ((tiers?.hardList?.length || 0) > 0) return 'hard';
+  for (const s of stages) {
+    if ((s?.dueList?.length || 0) > 0) return s.id;
+  }
+  if (pref.startsWith('watch-')) {
+    const idx = Number(pref.slice(6));
+    if ((stages[idx]?.waitingList?.length || 0) > 0) return pref;
+  }
+  for (const s of stages) {
+    if ((s?.waitingList?.length || 0) > 0) return s.id;
+  }
+  return 'hard';
+}
+
+/** 严格按单一进度池提取待测词（绝不跨池混测）。 */
+export function resolveHardBucketWords(tiers, bucketId, { includeWaiting = false } = {}) {
+  const norm = normalizeHardBucketId(bucketId) || 'hard';
+  const meta = getHardBucketMeta(norm);
+  if (norm === 'hard') {
+    const list = Array.isArray(tiers?.hardList) ? tiers.hardList : [];
+    return {
+      bucketId: 'hard',
+      meta,
+      words: list.map((x) => x.word),
+      dueCount: list.length,
+      waitingCount: 0,
+      totalCount: list.length,
+    };
+  }
+  const stageIdx = Number(norm.slice(6)) || 0;
+  const ws = tiers?.watchStages?.[stageIdx] || { allList: [], dueList: [], waitingList: [] };
+  const picked = includeWaiting ? [...ws.dueList, ...ws.waitingList] : ws.dueList;
+  return {
+    bucketId: norm,
+    meta,
+    words: picked.map((x) => x.word),
+    dueCount: ws.dueList.length,
+    waitingCount: ws.waitingList.length,
+    totalCount: ws.allList.length,
   };
 }
 
